@@ -159,7 +159,11 @@ QtObject {
             "images": [],
             "items": [
                 {
-                    "text": "<b>Spotify in Lucid's colours.</b> Lucid has a Spicetify theme of its own: Spotify in Material You, laid out like Lumen, with Material icons, a seek bar that waves while it plays, and Lucid's motion. It recolours with every wallpaper or theme change while Spotify is open. The installer puts it in place whenever Spicetify is installed, and the Lucid look switches Spotify to it, unless you already chose another Spicetify theme.",
+                    "text": "<b>Spotify in Lucid's colours.</b> Lucid has a Spicetify theme of its own: Spotify in Material You, laid out like Lumen, with Material icons, a seek bar that waves while it plays, and Lucid's motion. It recolours with every wallpaper or theme change while Spotify is open. With the Lucid look, the installer brings Spicetify along wherever Spotify is and switches Spotify to the theme, unless you already chose another Spicetify theme.",
+                    "code": ""
+                },
+                {
+                    "text": "<b>Spotify on Wayland.</b> The Lucid look also has Spotify run as a native Wayland app with smooth scrolling (two lines in <code>~/.config/spotify-flags.conf</code>, for the <code>spotify</code> package), so its pointer follows Lucid's like every other window's instead of keeping the colours it started with.",
                     "code": ""
                 },
                 {

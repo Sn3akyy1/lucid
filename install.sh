@@ -187,6 +187,8 @@ PKG_REQUIRED=(hyprland quickshell qt6-5compat qt6-declarative qt6-multimedia qt6
 # each of these backs one feature; missing ones degrade that feature only
 PKG_FEATURES=(
     matugen jq imagemagick
+    # importing a colour scheme from a git url clones it (add-theme.py)
+    git
     networkmanager qrencode bluez bluez-utils bluez-obex
     kdeconnect sshfs python-gobject
     libpulse wireplumber brightnessctl upower hypridle hyprsunset
@@ -256,6 +258,7 @@ declare -A PKG_ALTS=(
     [qt6ct]="qt6ct-kde"
     [xdg-desktop-portal-gtk]="xdg-desktop-portal-gnome xdg-desktop-portal-kde"
     [kimageformats]="qt6-avif-image-plugin"
+    [spicetify-cli]="spicetify-cli-git"
 )
 
 # a couple of the dock's AUR packages need something in place before the build
@@ -351,6 +354,14 @@ if [[ $WITH_APPS -eq 1 ]]; then
         fi
         WANTED+=("$p")
     done
+fi
+
+# lucid's spotify theme is a spicetify one, and the look puts it on: with
+# spotify coming or already here, spicetify comes with it. one installed by its
+# own script (into ~/.spicetify) counts
+if [[ $WITH_LOOK -eq 1 ]] && ! command -v spicetify &>/dev/null && [[ ! -x "$HOME/.spicetify/spicetify" ]] \
+    && { [[ " ${WANTED[*]} " == *" spotify "* ]] || have_pkg spotify; }; then
+    WANTED+=(spicetify-cli)
 fi
 
 # named in the same transaction as steam, so pacman never has to pick. a re-run
@@ -1756,7 +1767,18 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                 spicetify -q config current_theme Lucid color_scheme lucid inject_css 1 replace_colors 1 inject_theme_js 1 || true
                 spice_app=$(spicetify config spotify_path 2>/dev/null || true)
                 spice_app="${spice_app%/}"
-                if [[ -n "$spice_app" && -d "$spice_app/Apps" ]]; then
+                spice_prefs=$(spicetify config prefs_path 2>/dev/null || true)
+                if [[ -n "$spice_app" && -d "$spice_app/Apps" && ( -z "$spice_prefs" || ! -f "$spice_prefs" ) ]]; then
+                    # spicetify reads the prefs file spotify writes on its first
+                    # start, and patches nothing before it: a spotify installed a
+                    # minute ago has none yet
+                    say "  ${dim}spotify takes Lucid's theme after its first start: open it once, close it, then${r}"
+                    if [[ -w "$spice_app/Apps" ]]; then
+                        say "  ${dim}  spicetify backup apply${r}"
+                    else
+                        say "  ${dim}  sudo chown -R \$USER $spice_app/Apps && spicetify backup apply${r}"
+                    fi
+                elif [[ -n "$spice_app" && -d "$spice_app/Apps" ]]; then
                     if [[ ! -w "$spice_app/Apps" ]] \
                         && ask "  Let Spicetify theme Spotify? (makes you the owner of $spice_app/Apps, needs sudo)"; then
                         sudo chown -R "$USER" "$spice_app/Apps" || warn "  could not take $spice_app/Apps"
@@ -1776,6 +1798,30 @@ if [[ $WITH_THEMING -eq 1 ]]; then
             else
                 say "  ${dim}spicetify uses $spice_theme; Lucid's: spicetify config current_theme Lucid color_scheme lucid && spicetify apply${r}"
             fi
+        fi
+
+        # spotify's own launcher (the aur package's /usr/bin/spotify) takes its
+        # flags from spotify-flags.conf: native wayland, so Hyprland draws its
+        # pointer from the shell's theme (under xwayland Spotify keeps the
+        # colours it started with), and smooth wheel scrolling, which chromium
+        # keeps off on linux. a flag of that name already there stays as it is
+        if grep -qs 'spotify-flags.conf' /usr/bin/spotify; then
+            spotify_flags="${XDG_CONFIG_HOME:-$HOME/.config}/spotify-flags.conf"
+            spotify_added=()
+            # a last line without its newline would run into what is added
+            [[ -s "$spotify_flags" && -n "$(tail -c1 "$spotify_flags")" ]] && printf '\n' >> "$spotify_flags"
+            if ! grep -qs -- '^--enable-smooth-scrolling' "$spotify_flags"; then
+                printf '%s\n' "# added by Lucid: smooth wheel scrolling (Chromium keeps it off on Linux)" \
+                    "--enable-smooth-scrolling" >> "$spotify_flags"
+                spotify_added+=(smooth-scrolling)
+            fi
+            if ! grep -qs -- '^--ozone-platform' "$spotify_flags"; then
+                printf '%s\n' "# added by Lucid: native Wayland, so Hyprland draws the pointer from the shell's own theme" \
+                    "# (under XWayland Spotify keeps the cursor colours it loaded at start)" \
+                    "--ozone-platform=wayland" >> "$spotify_flags"
+                spotify_added+=(wayland)
+            fi
+            (( ${#spotify_added[@]} )) && say "  spotify flags   -> $spotify_flags (${spotify_added[*]})"
         fi
 
         # starship - the prompt shape ships here; sync-starship.sh rewrites

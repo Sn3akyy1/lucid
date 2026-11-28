@@ -780,7 +780,8 @@ Lumen and Lens run as their own processes with launchers of their own:
 
 **The Hyprland config and the look** (unless `--no-hypr` / `--no-look`): `kitty`
 · `fish` · `playerctl` · `gnome-calculator` · `starship` ·
-`ttf-jetbrains-mono-nerd` · `adw-gtk-theme` · `papirus-icon-theme`
+`ttf-jetbrains-mono-nerd` · `adw-gtk-theme` · `papirus-icon-theme`, and
+`spicetify-cli` for Spotify's theme wherever Spotify is
 
 **The dock's default pins** (unless `--no-apps`): `zen-browser-bin` ·
 `vscodium-bin` · `spotify` · `vesktop` · `steam` · `proton-vpn-gtk-app`. An

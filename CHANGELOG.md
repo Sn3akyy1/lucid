@@ -137,9 +137,13 @@ you, and thank you @emuwar-alt, @diamond3500, @MKernt, @singhalsparsh and
 - **Spotify in Lucid's colours.** Lucid has a Spicetify theme of its own:
   Spotify in Material You, laid out like Lumen, with Material icons, a seek bar
   that waves while it plays, and Lucid's motion. It recolours with every
-  wallpaper or theme change while Spotify is open. The installer puts it in
-  place whenever Spicetify is installed, and the Lucid look switches Spotify to
-  it, unless you already chose another Spicetify theme.
+  wallpaper or theme change while Spotify is open. With the Lucid look, the
+  installer brings Spicetify along wherever Spotify is and switches Spotify to
+  the theme, unless you already chose another Spicetify theme.
+- **Spotify on Wayland.** The Lucid look also has Spotify run as a native
+  Wayland app with smooth scrolling (two lines in `~/.config/spotify-flags.conf`,
+  for the `spotify` package), so its pointer follows Lucid's like every other
+  window's instead of keeping the colours it started with.
 - Spotify's own menus (the *...* menu among them) lost the frosted frame
   Hyprland drew round them.
 
@@ -194,10 +198,14 @@ you, and thank you @emuwar-alt, @diamond3500, @MKernt, @singhalsparsh and
   installer copies only pictures you don't already have, whatever they are
   called, so the ones an earlier install left in `~/Pictures/wallpapers` are
   not doubled; the six new ones in matugen and pywal arrive beside them.
-- **Spotify's theme** needs `spicetify-cli`, and Spotify's folder has to be
-  yours for Spicetify to patch it: the installer asks before it runs
-  `sudo chown`. A Spotify update brings its own look back until the next
-  `spicetify apply`.
+- **Spotify's theme** comes through `spicetify-cli`, which the installer now
+  adds with the Lucid look. Spicetify can only theme a Spotify that has started
+  once, and Spotify's folder has to be yours: the installer asks before it runs
+  `sudo chown`, and for a Spotify that has never started it says what to run
+  after the first start. A Spotify update brings its own look back until the
+  next `spicetify apply`.
+- **Importing a colour scheme from a git link** needs `git`, which the
+  installer now adds too.
 
 ## v1.21.1 — 2026-11-22
 
