@@ -37,11 +37,6 @@ ShellRoot {
         "label": I18n.tr("Dock apps"),
         "sub": I18n.tr("Zen, VSCodium, Spotify, Steam… several GB")
     }, {
-        "flag": "--no-wallpapers",
-        "icon": "wallpaper",
-        "label": I18n.tr("Wallpapers"),
-        "sub": "Copied to ~/Pictures/wallpapers"
-    }, {
         "flag": "--no-plugins",
         "icon": "mouse",
         "label": I18n.tr("Tilting cursor"),

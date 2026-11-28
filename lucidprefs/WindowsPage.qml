@@ -60,7 +60,7 @@ Column {
                 to: 40
                 stepSize: 1
                 suffix: " px"
-                value: HyprConfig.num("general.gaps_in", 5)
+                value: HyprConfig.num("general.gaps_in", 2)
                 onMoved: (v) => {
                     return HyprConfig.set("general.gaps_in", Math.round(v));
                 }

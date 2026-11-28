@@ -1,14 +1,18 @@
 import QtQuick
 import qs
 
-// one app's notifications. collapsed it is a stack you can see the depth of,
-// expanded it is that app's own little list.
+// one app's notifications as a connected stack: segments joined by thin
+// seams, round on the stack's two ends and tight where they meet.
+// collapsed it is the newest card with the next ones as single lines under
+// it; expanded it is a heading and every card in full
 Item {
     id: group
 
     property var row: null
     property bool interactive: true
     property bool redacted: false
+    // the shade puts what just came in on the accent container
+    property bool freshTint: false
 
     readonly property var items: group.row ? group.row.items : []
     readonly property int count: group.row ? group.row.count : 0
@@ -16,11 +20,16 @@ Item {
     readonly property string appName: group.row ? group.row.appName : ""
     readonly property bool expanded: group.row ? group.row.expanded === true : false
     readonly property bool stacked: group.count > 1 && !group.expanded
-    readonly property int peekDepth: group.stacked ? (group.count > 2 ? Theme.dp(11) : Theme.dp(6)) : 0
-    readonly property real headHeight: content.implicitHeight
-    readonly property int cardRadius: Theme.shapeLg
+    readonly property bool fresh: group.freshTint && group.row && group.row.section === 0
+    // the stack's ends, and the joins between its segments
+    readonly property int outerRadius: Theme.radiusLg
+    readonly property int innerRadius: Theme.shapeXs
+    readonly property int seam: Theme.dp(3)
+    readonly property int previewMax: 2
+    readonly property var previews: group.stacked ? group.items.slice(1, 1 + group.previewMax) : []
+    readonly property int textLeft: Prefs.notifShowIcons ? Theme.dp(52) : 0
 
-    implicitHeight: content.implicitHeight + group.peekDepth
+    implicitHeight: content.implicitHeight
 
     Behavior on implicitHeight {
         NumberAnimation {
@@ -31,115 +40,109 @@ Item {
 
     }
 
-    // the plates behind the top card are the whole point of the collapsed state
-    Rectangle {
-        id: peekBack
+    NotifTones {
+        id: headTones
 
-        anchors.top: parent.top
-        x: Theme.dp(14)
-        width: Math.max(0, parent.width - Theme.dp(28))
-        height: group.headHeight + Theme.dp(11)
-        radius: group.cardRadius
-        color: Theme.shade(Theme.bgHover, 6)
-        opacity: group.stacked && group.count > 2 ? 1 : 0
-        visible: opacity > 0.01
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.ms(200)
-            }
-
-        }
-
-    }
-
-    Rectangle {
-        id: peekFront
-
-        anchors.top: parent.top
-        x: Theme.dp(7)
-        width: Math.max(0, parent.width - Theme.dp(14))
-        height: group.headHeight + Theme.dp(6)
-        radius: group.cardRadius
-        color: Theme.shade(Theme.bgHover, 3)
-        opacity: group.stacked ? 1 : 0
-        visible: opacity > 0.01
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.ms(200)
-            }
-
-        }
-
+        fresh: group.fresh
     }
 
     Column {
         id: content
 
         width: parent.width
-        spacing: Theme.dp(6)
+        spacing: group.seam
 
-        // expanded: the app gets a heading with its own clear
-        Item {
+        // expanded: the app's own heading, carrying the stack's controls
+        Rectangle {
+            id: heading
+
             width: parent.width
-            height: group.expanded ? Theme.dp(28) : 0
-            opacity: group.expanded ? 1 : 0
-            visible: opacity > 0.01
-            clip: true
+            height: Theme.dp(52)
+            visible: group.expanded
+            topLeftRadius: group.outerRadius
+            topRightRadius: group.outerRadius
+            bottomLeftRadius: group.innerRadius
+            bottomRightRadius: group.innerRadius
+            color: Theme.layer(headTones.surface, headTones.ink, group.interactive && headArea.containsMouse ? Theme.stateHover * 0.6 : 0)
+
+            MouseArea {
+                id: headArea
+
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: group.interactive
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Notifs.toggleGroup(group.groupKey)
+            }
 
             NotifAvatar {
                 id: groupAvatar
 
                 anchors.left: parent.left
-                anchors.leftMargin: Theme.dp(4)
+                anchors.leftMargin: Theme.dp(14)
                 anchors.verticalCenter: parent.verticalCenter
-                size: Theme.dp(20)
+                visible: Prefs.notifShowIcons
+                size: Theme.dp(32)
+                framed: true
+                iconOnly: true
+                tones: headTones
                 notification: group.items.length > 0 ? group.items[0] : null
             }
 
-            Text {
-                anchors.left: groupAvatar.right
-                anchors.leftMargin: Theme.dp(8)
+            Column {
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.dp(14) + (Prefs.notifShowIcons ? Theme.dp(44) : 0)
+                anchors.right: headControls.left
+                anchors.rightMargin: Theme.dp(8)
                 anchors.verticalCenter: parent.verticalCenter
-                text: group.appName
-                color: Theme.text
-                font.family: Theme.fontFamily
-                font.weight: Font.DemiBold
-                font.pixelSize: Theme.fs(11)
-                font.variableAxes: Theme.axes(Theme.fs(11), 600, 0)
+
+                Text {
+                    width: parent.width
+                    text: group.appName
+                    color: headTones.ink
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: Theme.fs(13)
+                    font.variableAxes: Theme.axes(Theme.fs(13), 600, 0)
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    width: parent.width
+                    text: I18n.tr("%1 notifications", group.count)
+                    color: headTones.dimInk
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fs(11)
+                    font.variableAxes: Theme.axes(Theme.fs(11), 450, 0)
+                    elide: Text.ElideRight
+                }
+
             }
 
             Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.dp(2)
+                id: headControls
 
-                NotifTextButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    label: I18n.tr("Clear")
-                    onClicked: Notifs.clearGroup(group.groupKey)
-                }
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.dp(14)
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.dp(6)
 
                 NotifGhostButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    iconPath: Notifs.icons.expand_less
+                    visible: group.interactive
+                    size: Theme.dp(30)
+                    iconSize: Theme.dp(17)
+                    iconPath: Notifs.icons.delete_sweep
+                    tint: headTones.subInk
+                    onClicked: Notifs.clearGroup(group.groupKey)
+                }
+
+                NotifCountPill {
+                    anchors.verticalCenter: parent.verticalCenter
+                    count: group.count
+                    open: true
+                    tones: headTones
                     onClicked: Notifs.toggleGroup(group.groupKey)
-                }
-
-            }
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.ms(200)
-                }
-
-            }
-
-            Behavior on height {
-                NumberAnimation {
-                    duration: Theme.ms(260)
-                    easing.type: Easing.OutCubic
                 }
 
             }
@@ -154,16 +157,41 @@ Item {
             NotifSurface {
                 required property var modelData
                 required property int index
+                readonly property bool first: index === 0 && !group.expanded
+                readonly property bool last: group.expanded ? index === group.items.length - 1 : group.previews.length === 0
 
                 width: content.width
                 notification: modelData
-                radius: group.cardRadius
+                topRadius: first ? group.outerRadius : group.innerRadius
+                bottomRadius: last ? group.outerRadius : group.innerRadius
                 // only the collapsed head carries the group's controls
                 groupCount: (group.stacked && index === 0) ? group.count : 0
                 groupKey: group.groupKey
                 inGroup: group.expanded
+                fresh: group.fresh
                 interactive: group.interactive
                 redacted: group.redacted
+            }
+
+        }
+
+        // collapsed: the next ones, a line each
+        Repeater {
+            model: group.previews
+
+            NotifLine {
+                required property var modelData
+                required property int index
+
+                width: content.width
+                notification: modelData
+                topRadius: group.innerRadius
+                bottomRadius: index === group.previews.length - 1 ? group.outerRadius : group.innerRadius
+                groupKey: group.groupKey
+                fresh: group.fresh
+                interactive: group.interactive
+                redacted: group.redacted
+                textLeft: group.textLeft
             }
 
         }

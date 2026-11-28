@@ -1062,7 +1062,7 @@ Singleton {
     readonly property var barLayoutGroups: root.parseBarLayout(root.barLayout)
     readonly property var widgetKeys: ["widgetsEnabled", "widgetSnap", "widgetLockAll", "widgetHideFullscreen", "widgetOnTop"]
     readonly property var lockKeys: ["lockPreset", "lockSlots", "lockWidgetOpts", "lockBlur", "lockDim", "lockTint", "lockDive", "lockIdleBack", "lockOtherScreens", "lockLoginWeather", "lockLoginSync"]
-    readonly property var idleKeys: ["idleDim", "idleDimAfter", "idleDimLevel", "idleDimKeyboard", "idleLock", "idleLockAfter", "idleScreenOff", "idleScreenOffAfter", "idleSuspend", "idleSuspendAfter", "idleSuspendOnAc", "idleLockBeforeSleep", "idleWakeAfterSleep", "idleRespectInhibitors", "idleWhileMedia"]
+    readonly property var idleKeys: ["idleDim", "idleDimAfter", "idleDimLevel", "idleDimKeyboard", "idleLock", "idleLockAfter", "idleScreenOff", "idleScreenOffAfter", "idleSuspend", "idleSuspendAfter", "idleSuspendOnAc", "idleLockBeforeSleep", "idleWakeAfterSleep", "idleRespectInhibitors", "idleWhileMedia", "aodEnabled"]
     readonly property var envKeys: ["envCursorTheme", "envCursorSize", "envCursorShadow", "envLegacyCursor", "envCursorStyle", "envCursorSet", "envIconTheme", "envLegacyIcons", "envIconSet", "envGtkTheme", "envQtStyle", "envQtPlatformTheme", "envColorScheme", "envFontSync", "envAppFont", "envAppFontSize", "envDocumentFont", "envDocumentFontSize", "envMonoFont", "envMonoFontSize", "envApplyGtk", "envApplyQt", "envApplyHypr", "envAdopted"]
     readonly property var specialKeys: ["specialScratchpad", "specialMusic", "specialComms", "specialTodo", "specialSysmon", "specialMusicApps", "specialCommsApps", "specialTodoApps", "specialSysmonApps", "specialKeepApps", "specialHideOnSwitch", "specialDim", "specialBlur", "specialGaps"]
     readonly property var glassKeys: ["glassApps", "glassValues"]
@@ -1455,6 +1455,9 @@ Singleton {
     property alias idleRespectInhibitors: s.idleRespectInhibitors
     property alias idleWhileMedia: s.idleWhileMedia
 
+    // the screen-off step dozes on the always-on display instead of going dark
+    property alias aodEnabled: s.aodEnabled
+
     property alias desktopSelection: s.desktopSelection
     property alias desktopMenu: s.desktopMenu
     property alias desktopIcons: s.desktopIcons
@@ -1610,7 +1613,7 @@ Singleton {
         { "key": "startup", "icon": "start", "keys": "autostart login apps open at login run startup environment variables env xdg session", "group": I18n.tr("System"), "label": I18n.tr("Startup"), "title": I18n.tr("Startup"), "blurb": I18n.tr("Apps opened when you log in, system autostart and environment variables") },
         { "key": "language", "icon": "language", "keys": "language idioma translation translate locale import export json español spanish", "group": I18n.tr("System"), "label": I18n.tr("Language"), "title": I18n.tr("Language"), "blurb": I18n.tr("The language of the shell, and adding or sharing a translation") },
         { "key": "notifications", "icon": "notifications", "keys": "popups toasts do not disturb dnd quiet hours sound muted apps caps lock num lock microphone", "group": I18n.tr("System"), "label": I18n.tr("Notifications"), "title": I18n.tr("Notifications"), "blurb": I18n.tr("Popups, quiet hours, sound and which applications may interrupt you"), "toggle": "barNotifications" },
-        { "key": "idle", "icon": "bedtime", "keys": "sleep suspend lock dim screen off hypridle caffeine", "group": I18n.tr("System"), "label": I18n.tr("Idle"), "title": I18n.tr("Idle and Sleep"), "blurb": I18n.tr("What happens when you walk away: dimming, locking, screen off and suspend"), "toggle": "idleEnabled" },
+        { "key": "idle", "icon": "bedtime", "keys": "sleep suspend lock dim screen off hypridle caffeine aod always on display ambient", "group": I18n.tr("System"), "label": I18n.tr("Idle"), "title": I18n.tr("Idle and Sleep"), "blurb": I18n.tr("What happens when you walk away: dimming, locking, screen off and suspend"), "toggle": "idleEnabled" },
         { "key": "datetime", "icon": "schedule", "keys": "clock time zone location 24 hour seconds week monday sunday units metric imperial celsius fahrenheit temperature wind mph timer pomodoro focus break alarm world", "group": I18n.tr("System"), "label": I18n.tr("Date & Time"), "title": I18n.tr("Date and Time"), "blurb": I18n.tr("Where you are, the clock, and its timers") },
         { "key": "storage", "icon": "hard_drive", "keys": "disk space storage usage free full clean cleanup cache trash duplicates large files drives ssd health smart trim mount", "group": I18n.tr("System"), "label": I18n.tr("Storage"), "title": I18n.tr("Storage"), "blurb": I18n.tr("What fills your drives, what could go, and the drives themselves") },
         { "key": "about", "icon": "info", "keys": "version update upgrade install release beta restart lucid", "group": I18n.tr("System"), "label": I18n.tr("About"), "title": I18n.tr("About"), "blurb": I18n.tr("Lucid") },
@@ -1702,7 +1705,7 @@ Singleton {
     readonly property var defaults: ({
         "barStyle": "island",
         "barPosition": "top",
-        "dockStyle": "island",
+        "dockStyle": "notch",
         "accentPunch": 1,
         "surfaceDarkness": -1,
         "surfaceTint": -1,
@@ -1749,11 +1752,11 @@ Singleton {
         "barPopupGap": 10,
         "barPopupNotched": false,
         "barHeight": 35,
-        "barContentScale": 1,
-        "barTopMargin": 22,
-        "barSideMargin": 17,
+        "barContentScale": 1.05,
+        "barTopMargin": 17,
+        "barSideMargin": 28,
         "barSpacing": 8,
-        "barHoverGrow": 3,
+        "barHoverGrow": 4,
         "autoColorMode": false,
         "barZoneGap": 26,
         "systemTiles": "dnd,awake,dark,airplane,location,mic,capture,record,picker,keyboard,timer,session",
@@ -1767,8 +1770,8 @@ Singleton {
         "systemOwnTiles": "",
         "systemBlockStyles": "",
         "systemHeaderButtons": "edit,settings,lock,power",
-        "barLayout": "{\"left\":[\"workspaces\",\"media\",\"tray\"],\"center\":[\"clock\"],\"right\":[\"notifications\",\"system\"]}",
-        "barJoins": "[]",
+        "barLayout": "{\"left\":[\"workspaces\",\"window\",\"media\",\"tray\"],\"center\":[\"start\",\"apps\",\"clock\"],\"right\":[\"notifications\",\"system\",\"power\",\"privacy\"]}",
+        "barJoins": "[\"clock+notifications\",\"clock+system\",\"start+apps\",\"media+clock\",\"clock+tray\"]",
         "barJoinDividers": true,
         "showWorkspaces": true,
         "showMedia": true,
@@ -1802,10 +1805,10 @@ Singleton {
         "showApps": false,
         "workspacesByDisplay": true,
         "audioMeters": true,
-        "clockStyle": "accent",
-        "clockDateFormat": "dayMonth",
+        "clockStyle": "inline",
+        "clockDateFormat": "short",
         "mediaStyle": "disc",
-        "mediaPanelStyle": "side",
+        "mediaPanelStyle": "vinyl",
         "mediaHideIdle": false,
         "mediaArtist": true,
         "mediaTitleWidth": 170,
@@ -1816,8 +1819,8 @@ Singleton {
         "workspacesShown": 6,
         "workspacesWheel": true,
         "workspacesLegacy": false,
-        "notificationsStyle": "badge",
-        "trayStyle": "collapsed",
+        "notificationsStyle": "dot",
+        "trayStyle": "icons",
         "trayIconColor": "original",
         "trayHidden": "",
         "clock24h": false,
@@ -1846,7 +1849,7 @@ Singleton {
         "locationTz": "",
         "timeZoneAuto": true,
         "doNotDisturb": false,
-        "osdStyle": "island",
+        "osdStyle": "notch",
         "osdDockMorph": true,
         "osdToggles": "osd",
         "toastTimeout": 5,
@@ -1898,26 +1901,26 @@ Singleton {
         "toastMaxVisible": 3,
         "dockEnabled": true,
         "dockIconSize": 41,
-        "dockSpacing": 12,
-        "dockRadius": 40,
-        "dockIconPadding": 0,
+        "dockSpacing": 9,
+        "dockRadius": 28,
+        "dockIconPadding": 3,
         "dockBottomMargin": 13,
-        "dockMagnify": true,
-        "dockHoverEffect": 1,
+        "dockMagnify": false,
+        "dockHoverEffect": 1.2,
         "barMotionScale": 1.35,
-        "barNotchFlare": 14,
-        "barFullCorner": 18,
-        "barNotchEdge": false,
+        "barNotchFlare": 33,
+        "barFullCorner": 40,
+        "barNotchEdge": true,
         "barHoverOpen": false,
         "barAutoHide": false,
-        "dockNotchFlare": 14,
+        "dockNotchFlare": 40,
         "dockSplitGap": 8,
-        "dockAutoHide": false,
-        "dockDynamicHide": false,
+        "dockAutoHide": true,
+        "dockDynamicHide": true,
         "dockShowIndicators": true,
         "dockShowTooltips": true,
         "dockShowRunning": true,
-        "dockIconTiles": false,
+        "dockIconTiles": true,
         "clipboardEnabled": true,
         "widgetsEnabled": true,
         "widgetSnap": true,
@@ -1957,6 +1960,7 @@ Singleton {
         "idleWakeAfterSleep": true,
         "idleRespectInhibitors": true,
         "idleWhileMedia": true,
+        "aodEnabled": true,
         "desktopSelection": true,
         "desktopMenu": true,
         "desktopIcons": false,
@@ -2029,11 +2033,11 @@ Singleton {
         "specialGaps": 0,
         "specialCustom": "[]",
         "hyprOptions": "{}",
-        "pinBorder": "tertiary",
+        "pinBorder": "accent",
         "pinBadge": "top-right",
         "pinPulse": true,
-        "urgentBadge": "top-left",
-        "urgentPulse": true,
+        "urgentBadge": "off",
+        "urgentPulse": false,
         "startupApps": "[]",
         "startupEnv": "[]",
         "startupXdg": false,
@@ -2490,7 +2494,7 @@ Singleton {
 
             property string barStyle: "island"
             property string barPosition: "top"
-            property string dockStyle: "island"
+            property string dockStyle: "notch"
             property real accentPunch: 1
             property real surfaceDarkness: -1
             property real surfaceTint: -1
@@ -2542,11 +2546,11 @@ Singleton {
             property int barPopupGap: 10
             property bool barPopupNotched: false
             property int barHeight: 35
-            property real barContentScale: 1
-            property int barTopMargin: 22
-            property int barSideMargin: 17
+            property real barContentScale: 1.05
+            property int barTopMargin: 17
+            property int barSideMargin: 28
             property int barSpacing: 8
-            property int barHoverGrow: 3
+            property int barHoverGrow: 4
             property bool autoColorMode: false
             property int barZoneGap: 26
             property string systemTiles: "dnd,awake,dark,airplane,location,mic,capture,record,picker,keyboard,timer,session"
@@ -2571,8 +2575,8 @@ Singleton {
             // the defaults, so no reset throws them away
             property string systemLayouts: ""
             property string systemHeaderButtons: "edit,settings,lock,power"
-            property string barLayout: "{\"left\":[\"workspaces\",\"media\",\"tray\"],\"center\":[\"clock\"],\"right\":[\"notifications\",\"system\"]}"
-            property string barJoins: "[]"
+            property string barLayout: "{\"left\":[\"workspaces\",\"window\",\"media\",\"tray\"],\"center\":[\"start\",\"apps\",\"clock\"],\"right\":[\"notifications\",\"system\",\"power\",\"privacy\"]}"
+            property string barJoins: "[\"clock+notifications\",\"clock+system\",\"start+apps\",\"media+clock\",\"clock+tray\"]"
             property bool barJoinDividers: true
             property bool showWorkspaces: true
             property bool showMedia: true
@@ -2606,10 +2610,10 @@ Singleton {
             property bool showApps: false
             property bool workspacesByDisplay: true
             property bool audioMeters: true
-            property string clockStyle: "accent"
-            property string clockDateFormat: "dayMonth"
+            property string clockStyle: "inline"
+            property string clockDateFormat: "short"
             property string mediaStyle: "disc"
-            property string mediaPanelStyle: "side"
+            property string mediaPanelStyle: "vinyl"
             property bool mediaHideIdle: false
             property bool mediaArtist: true
             property int mediaTitleWidth: 170
@@ -2621,8 +2625,8 @@ Singleton {
             property bool workspacesWheel: true
             // the overview grows out of the module, as it did before it slid down from the top
             property bool workspacesLegacy: false
-            property string notificationsStyle: "badge"
-            property string trayStyle: "collapsed"
+            property string notificationsStyle: "dot"
+            property string trayStyle: "icons"
             property string trayIconColor: "original"
             property string trayHidden: ""
             property bool clock24h: false
@@ -2651,7 +2655,7 @@ Singleton {
             property string locationTz: ""
             property bool timeZoneAuto: true
             property bool doNotDisturb: false
-            property string osdStyle: "island"
+            property string osdStyle: "notch"
             property bool osdDockMorph: true
             property string osdToggles: "osd"
             property int toastTimeout: 5
@@ -2705,26 +2709,26 @@ Singleton {
             // switched off by the bar taking the bottom edge, not by hand
             property bool dockAsideForBar: false
             property int dockIconSize: 41
-            property int dockSpacing: 12
-            property int dockRadius: 40
-            property int dockIconPadding: 0
+            property int dockSpacing: 9
+            property int dockRadius: 28
+            property int dockIconPadding: 3
             property int dockBottomMargin: 13
-            property bool dockMagnify: true
-            property real dockHoverEffect: 1
+            property bool dockMagnify: false
+            property real dockHoverEffect: 1.2
             property real barMotionScale: 1.35
-            property int barNotchFlare: 14
-            property int barFullCorner: 18
-            property bool barNotchEdge: false
+            property int barNotchFlare: 33
+            property int barFullCorner: 40
+            property bool barNotchEdge: true
             property bool barHoverOpen: false
             property bool barAutoHide: false
-            property int dockNotchFlare: 14
+            property int dockNotchFlare: 40
             property int dockSplitGap: 8
-            property bool dockAutoHide: false
-            property bool dockDynamicHide: false
+            property bool dockAutoHide: true
+            property bool dockDynamicHide: true
             property bool dockShowIndicators: true
             property bool dockShowTooltips: true
             property bool dockShowRunning: true
-            property bool dockIconTiles: false
+            property bool dockIconTiles: true
             property bool clipboardEnabled: true
             property bool widgetsEnabled: true
             property bool widgetSnap: true
@@ -2764,6 +2768,7 @@ Singleton {
             property bool idleWakeAfterSleep: true
             property bool idleRespectInhibitors: true
             property bool idleWhileMedia: true
+            property bool aodEnabled: true
             property bool desktopSelection: true
             property bool desktopMenu: true
             property bool desktopIcons: false
@@ -2841,11 +2846,11 @@ Singleton {
             property int specialGaps: 0
             property string specialCustom: "[]"
             property string hyprOptions: "{}"
-            property string pinBorder: "tertiary"
+            property string pinBorder: "accent"
             property string pinBadge: "top-right"
             property bool pinPulse: true
-            property string urgentBadge: "top-left"
-            property bool urgentPulse: true
+            property string urgentBadge: "off"
+            property bool urgentPulse: false
             property string startupApps: "[]"
             property string startupEnv: "[]"
             property bool startupXdg: false

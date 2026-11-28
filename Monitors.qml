@@ -1206,7 +1206,8 @@ Singleton {
         onSaved: {
             if (dataFile.reloadAfter) {
                 root.gatherPending = true;
-                Quickshell.execDetached(["hyprctl", "reload"]);
+                // in turn with the pointer's setcursors (cursortheme.py)
+                Quickshell.execDetached(["python3", Pointer.helper, "reload"]);
             } else {
                 Quickshell.execDetached(["hyprctl", "eval", "if LucidMonitors then LucidMonitors.apply() end"]);
             }

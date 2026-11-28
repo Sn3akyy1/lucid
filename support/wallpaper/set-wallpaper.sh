@@ -363,6 +363,18 @@ superseded() {
     ! cmp -s "$COLOUR_WANT" "$SNAP"
 }
 
+hypr_reload() {
+    # in turn with the pointer's setcursors, which are recolouring it right now:
+    # a reload can set the cursor plugin loading its copy of the theme, and a
+    # setcursor meanwhile takes Hyprland down (#142)
+    local ct="$HOME/.config/quickshell/lucidprefs/cursortheme.py"
+    if [[ -f "$ct" ]] && command -v python3 &>/dev/null; then
+        python3 "$ct" reload &>/dev/null || true
+    else
+        hyprctl reload &>/dev/null || true
+    fi
+}
+
 # derive_colours sets this instead of returning non-zero, which set -e would
 # turn into an exit
 SKIPPED=0
@@ -411,7 +423,7 @@ derive_colours() {
             # no renderer: matugen renders every template in one go, so the
             # apps stage is left only the login screen and the prompt
             "${LOW[@]}" matugen image "$wallpaper" -m "$mode" --source-color-index 0
-            hyprctl reload &>/dev/null || true
+            hypr_reload
         fi
         ;;
     pywal)
@@ -461,7 +473,7 @@ apply_apps() {
     pywal)
         "${LOW[@]}" "$LUCID_DIR/apply-theme.sh" --apps-only pywal "$mode" \
             || echo "warning: could not mirror the pywal palette" >&2
-        hyprctl reload &>/dev/null || true
+        hypr_reload
         ;;
     *)
         # the palette stays put but the login screen still carries the wallpaper

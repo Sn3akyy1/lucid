@@ -280,9 +280,9 @@ Item {
         if (!c || i >= menu.levels.length || c.opacity < 0.01)
             return Qt.rect(0, 0, 0, 0);
 
-        // scale and jelly both hold the same corner still
-        var sx = c.scale * c.jellyX;
-        var sy = c.scale * c.jellyY;
+        // scale holds the corner by the click still
+        var sx = c.scale;
+        var sy = c.scale;
         var ox = c.flipX ? c.width : 0;
         var oy = c.flipY ? c.height : 0;
         return Qt.rect(c.x + c.slide + ox * (1 - sx), c.y + oy * (1 - sy), c.width * sx, c.height * sy);
@@ -370,24 +370,17 @@ Item {
             readonly property bool flipY: card.index === 0 && menu.originY + card.ch > menu.maxY
             // the slide a submenu comes in on, from its parent's side
             property real slide: 0
-            readonly property real jellyX: cardJelly.xScale
-            readonly property real jellyY: cardJelly.yScale
-            readonly property bool jellyWobbling: cardJelly.wobbling
             readonly property bool menuShown: menu.open
 
-            // in: the menu grows out of the click and wobbles; out: m3's quick fade in
-            // place, never shrinking away, and any wobble left plays out under it
+            // in: the menu grows out of the click; out: m3's quick fade in place, never
+            // shrinking away
             onMenuShownChanged: {
                 if (card.menuShown) {
                     vanish.stop();
-                    cardJelly.rest();
                     if (card.opacity < 0.05)
                         card.scale = card.index === 0 ? 0.8 : 1;
 
                     appear.restart();
-                    if (card.index === 0)
-                        cardJelly.kickAfter(Math.min(0.09, Theme.dp(20) / Math.max(1, card.ch)), Math.round(Theme.durEnter * 0.3));
-
                 } else {
                     appear.stop();
                     vanish.restart();
@@ -458,19 +451,9 @@ Item {
                 }
             }
 
-            transform: [
-                Jelly {
-                    id: cardJelly
-
-                    target: card
-                    anchorX: card.flipX ? 1 : 0
-                    anchorY: card.flipY ? 1 : 0
-                    frequency: 4.4
-                },
-                Translate {
-                    x: card.slide
-                }
-            ]
+            transform: Translate {
+                x: card.slide
+            }
 
             // measured once the rows are in; a timer goes with the card, where a callLater
             // could outlive a submenu that closed first
@@ -497,10 +480,7 @@ Item {
 
                 property int lastRow: -2
 
-                onStarted: {
-                    enter.lastRow = card.level ? card.level.row : -2;
-                    cardJelly.kickAfter(Math.min(0.07, Theme.dp(14) / Math.max(1, card.ch)), Math.round(Theme.durMedium * 0.3));
-                }
+                onStarted: enter.lastRow = card.level ? card.level.row : -2
 
                 NumberAnimation {
                     target: card

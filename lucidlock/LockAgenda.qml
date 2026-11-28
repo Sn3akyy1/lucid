@@ -20,7 +20,7 @@ WidgetBase {
             out.push({
                 "glyph": "event",
                 "title": up.reminder.item.name || I18n.tr("Reminder"),
-                "when": Agenda.timeText(up.reminder.item) + " · " + Agenda.untilText(up.reminder.at)
+                "when": Agenda.timeText(up.reminder.item) + " · " + Agenda.untilText(up.reminder.at, up.reminder.item.allDay)
             });
 
         if (up.hasAlarm && (up.style === "card" || out.length === 0))

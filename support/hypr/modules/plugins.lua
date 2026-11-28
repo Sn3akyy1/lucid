@@ -41,13 +41,14 @@ if hl.plugin.dynamic_cursors then
     },
 
     -- the large copy the finder draws from, so a grown pointer stays sharp.
-    -- it loads on a thread of its own whenever the cursor theme changes, and
-    -- hyprcursor cannot read two themes at once: a setcursor landing meanwhile
-    -- crashes Hyprland. every setcursor of Lucid's waits its turn on a lock for
-    -- that (lucidprefs/cursortheme.py); anything else calling hyprctl setcursor
-    -- right after a theme change should leave a moment. the copy is only loaded
-    -- again for a new name or size, so after a recolour cursortheme.py switches
-    -- it off and on
+    -- it loads on a thread of its own whenever the cursor theme changes (and on
+    -- a reload, when it has none), and hyprcursor cannot read two themes at
+    -- once: a setcursor landing meanwhile crashes Hyprland. every setcursor and
+    -- every reload of Lucid's waits its turn on a lock for that
+    -- (lucidprefs/cursortheme.py); anything else calling hyprctl setcursor
+    -- right after a theme change or a reload should leave a moment. the copy is
+    -- only loaded again for a new name or size, so after a recolour
+    -- cursortheme.py switches it off and on
     hyprcursor = {
       enabled    = true,
       nearest    = 1,     -- 0 never pixelated, 1 when no hi-res, 2 always

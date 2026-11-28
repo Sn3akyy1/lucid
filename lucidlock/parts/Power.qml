@@ -316,7 +316,7 @@ WidgetBase {
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: pw.kp(10)
             rightPadding: pw.kp(4)
-            text: pw.pendingAction ? pw.pendingAction.label + "?" : ""
+            text: pw.pendingAction && pw.lock ? pw.lock.tr("%1?", pw.pendingAction.label) : ""
             color: pw.theme.text
             font.family: pw.theme.fontFamily
             font.pixelSize: Math.round(pw.theme.fontBodyMd * pw.k)

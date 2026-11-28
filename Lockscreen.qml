@@ -345,6 +345,7 @@ Singleton {
 
     // typing or clicking anywhere crosses from glance into the field
     function engage() {
+        Aod.wake("lock");
         if (!root.focused)
             root.focused = true;
 
@@ -421,7 +422,7 @@ Singleton {
         if (!pam.start()) {
             root.pending = "";
             root.phase = "error";
-            root.pamText = "Cannot reach PAM (/etc/pam.d/" + root.pamConfig + ")";
+            root.pamText = I18n.tr("Cannot reach PAM (%1)", "/etc/pam.d/" + root.pamConfig);
         } else {
             authTimeout.restart();
         }
@@ -776,7 +777,7 @@ Singleton {
     }
 
     Timer {
-        running: root.live
+        running: root.live && !Aod.dozing
         interval: 5000
         repeat: true
         triggeredOnStart: true
@@ -805,11 +806,12 @@ Singleton {
     }
 
     // ── the day ────────────────────────────────────────────────────────────
-    // one tick a second so the clock and the greeting stay honest
+    // one tick a second so the clock and the greeting stay honest. a dozing
+    // screen keeps its own minute (Aod), so this one rests under it
     property int tick: 0
 
     Timer {
-        running: root.live
+        running: root.live && !Aod.dozing
         interval: 1000
         repeat: true
         triggeredOnStart: true
@@ -828,8 +830,8 @@ Singleton {
     }
     readonly property string hourText: root.timeText.split(":")[0]
     readonly property string minuteText: root.timeText.split(":")[1]
-    readonly property string meridiem: Prefs.clock24h ? "" : (root.now.getHours() < 12 ? "AM" : "PM")
-    readonly property string dateText: root.now.toLocaleDateString(I18n.locale, "dddd, d MMMM")
+    readonly property string meridiem: Prefs.clock24h ? "" : (root.now.getHours() < 12 ? I18n.tr("AM") : I18n.tr("PM"))
+    readonly property string dateText: root.now.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM"))
     readonly property string greeting: {
         var h = root.now.getHours();
         if (h < 5)

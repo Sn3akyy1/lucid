@@ -327,7 +327,14 @@ Item {
                 LText {
                     role: "bodyMedium"
                     color: Theme.subtext
-                    text: page.selectedDate.toLocaleDateString(I18n.locale, I18n.tr("d MMMM yyyy")) + (page.dayItems.length ? "  ·  " + page.dayItems.length + (page.dayItems.length === 1 ? I18n.tr(" reminder") : I18n.tr(" reminders")) : "")
+                    text: {
+                        // a subscribed calendar's events are counted as events, not reminders
+                        const ev = page.dayItems.filter((r) => {
+                            return !!r.feed;
+                        }).length;
+                        const own = page.dayItems.length - ev;
+                        return page.selectedDate.toLocaleDateString(I18n.locale, I18n.tr("d MMMM yyyy")) + (own ? "  ·  " + own + (own === 1 ? I18n.tr(" reminder") : I18n.tr(" reminders")) : "") + (ev ? "  ·  " + I18n.trn("%1 event", "%1 events", ev) : "");
+                    }
                 }
 
             }

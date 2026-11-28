@@ -152,7 +152,9 @@ EOF
     killall -SIGUSR1 kitty 2>/dev/null || true
 fi
 
-# spotify — spicetify's Sleek theme reads color.ini, hex without the leading #
+# spotify — Lucid's own spicetify theme is a template (spicetify-colors.ini)
+# and renders with the others below. this keeps an older Sleek setup in
+# colour: Sleek reads color.ini, hex without the leading #
 SLEEK_DIR="$HOME/.config/spicetify/Themes/Sleek"
 if [[ -d "$SLEEK_DIR" ]]; then
     cat > "$SLEEK_DIR/color.ini" <<EOF

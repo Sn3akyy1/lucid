@@ -320,6 +320,8 @@ Singleton {
     }
     readonly property string layoutJson: JSON.stringify(root.layout)
     readonly property string weatherJson: root.weatherSnap ? JSON.stringify(root.weatherSnap) : ""
+    // the login screen says its words in the language this account's shell speaks
+    readonly property string loginLanguage: I18n.language
     // lock ok | lock old | lock readonly | lock notheme | lock notlucid | "" before the first run
     property string loginStatus: ""
     property real loginSyncedAt: 0
@@ -333,12 +335,13 @@ Singleton {
             syncAgain.restart();
             return ;
         }
-        sync.command = [root.syncScript, "--lock", root.layoutJson, root.weatherJson];
+        sync.command = [root.syncScript, "--lock", root.layoutJson, root.weatherJson, root.loginLanguage];
         sync.running = true;
     }
 
     onLayoutJsonChanged: syncSoon.restart()
     onWeatherJsonChanged: syncSoon.restart()
+    onLoginLanguageChanged: syncSoon.restart()
 
     // the editor writes on every click; the login screen only needs the last
     Timer {

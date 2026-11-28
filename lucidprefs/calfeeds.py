@@ -3,9 +3,12 @@
 per occurrence in local time, to a cache the shell reads.
 
     calfeeds.py '<feeds json>' <cache path>
+    calfeeds.py - <cache path>      (feeds json in $LUCID_CAL_FEEDS)
     calfeeds.py --test
 
 feeds: [{"id": "...", "name": "...", "url": "https://... or webcal://..."}]
+The shell passes them in the environment: a command line is readable by
+every process on the machine, and the links are private.
 A feed that fails keeps the events it had last time, so being offline does not
 empty the calendar.
 """
@@ -254,7 +257,8 @@ def refresh(feeds, old, now, fetcher=fetch):
 def main():
     if sys.argv[1:] == ["--test"]:
         return selftest()
-    feeds = json.loads(sys.argv[1] or "[]")
+    raw = os.environ.get("LUCID_CAL_FEEDS", "") if sys.argv[1] == "-" else sys.argv[1]
+    feeds = json.loads(raw or "[]")
     path = sys.argv[2]
     try:
         with open(path) as fh:

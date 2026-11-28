@@ -42,14 +42,28 @@ WidgetBody {
         };
 
         Agenda.minuteKey;
-        var next = Agenda.upcoming(1);
-        if (next.length && next[0].at - w.now < 12 * 3600000) {
-            var mins = Math.round((next[0].at - w.now) / 60000);
+        // a timed one within 12 hours comes first; an all-day one only counts
+        // once its day is under way, and is never "in 1 min"
+        var soon = Agenda.upcoming(8);
+        var next = soon.find((u) => {
+            return !u.item.allDay;
+        });
+        if (next && next.at - w.now < 12 * 3600000) {
+            var mins = Math.round((next.at - w.now) / 60000);
             return {
                 "icon": "event",
-                "text": next[0].item.name + " · " + (mins < 60 ? "in " + Math.max(1, mins) + " min" : Agenda.timeText(next[0].item))
+                "text": next.item.name + " · " + (mins < 60 ? "in " + Math.max(1, mins) + " min" : Agenda.timeText(next.item))
             };
         }
+        var today = soon.find((u) => {
+            return u.item.allDay && u.at <= w.now;
+        });
+        if (today)
+            return {
+            "icon": "event",
+            "text": today.item.name + " · " + Agenda.timeText(today.item)
+        };
+
         if (w.playing)
             return {
             "icon": "music_note",

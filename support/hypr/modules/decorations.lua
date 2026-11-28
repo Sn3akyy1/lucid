@@ -17,7 +17,8 @@ local function borders()
   local f = io.open(palette, "r")
   local json = f and f:read("a") or ""
   if f then f:close() end
-  return role(json, "primary", "a8c7fa"), role(json, "surface_container", "1d2024")
+  -- the inactive one faint, as Settings > Windows draws it
+  return role(json, "primary", "a8c7fa"), role(json, "outline_variant", "44474f")
 end
 
 LucidBorders = {}
@@ -34,7 +35,7 @@ local active_border, inactive_border = borders()
 
 hl.config({
   general = {
-    gaps_in = 5,
+    gaps_in = 2,
     gaps_out = 20,
     border_size = 2,
     col = {
@@ -52,7 +53,7 @@ hl.config({
     active_opacity   = 1.0,
     inactive_opacity = 1.0,
     shadow = {
-      enabled      = true,
+      enabled      = false,
       range        = 20,
       render_power = 3,
       color        = "rgba(00000099)",

@@ -36,10 +36,11 @@ Item {
                 break;
 
             out.push({
-                "icon": "alarm",
+                // a subscribed calendar's event, as the bar's calendar marks it
+                "icon": u.item.feed ? "event" : "alarm",
                 "name": u.item.name || I18n.tr("Reminder"),
                 "when": Agenda.timeText(u.item),
-                "sub": Agenda.untilText(u.at),
+                "sub": Agenda.untilText(u.at, u.item.allDay),
                 "live": false
             });
         }

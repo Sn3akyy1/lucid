@@ -1,0 +1,1423 @@
+/*
+ * Lucid for Spotify: Material You, in Lucid's colours.
+ *
+ * every colour comes from color.ini, which Lucid rewrites on each theme,
+ * wallpaper or light/dark change (the matugen template spicetify-colors.ini),
+ * and theme.js swaps it into the running client. Spotify is laid out the way
+ * Lucid's own apps are: the window is one tonal frame, the content sits in a
+ * sunken panel with extra-large corners, the selected thing wears the accent
+ * container, and type is Google Sans Flex.
+ *
+ * selectors lean on what survives Spotify updates: element ids, data-testid,
+ * Encore's data-encore-id and its colour sets, then spicetify's readable class
+ * names. Encore's own class prefix (e-10860-...) changes every release, so it
+ * is only ever matched by a substring.
+ */
+
+/* ---------------------------------------------------------------- tokens */
+
+:root {
+  /* roles, with spicetify's base keys behind them for colour schemes that
+     only carry those */
+  --lucid-primary: var(--spice-primary, var(--spice-button));
+  --lucid-on-primary: var(--spice-on-primary, var(--spice-main));
+  --lucid-primary-container: var(--spice-primary-container, var(--spice-tab-active));
+  --lucid-on-primary-container: var(--spice-on-primary-container, var(--spice-text));
+  --lucid-secondary-container: var(--spice-secondary-container, var(--spice-card));
+  --lucid-on-secondary-container: var(--spice-on-secondary-container, var(--spice-text));
+  --lucid-tertiary: var(--spice-tertiary, var(--spice-button));
+  --lucid-error: var(--spice-error, var(--spice-notification-error));
+  --lucid-on-error: var(--spice-on-error, var(--spice-main));
+  --lucid-error-container: var(--spice-error-container, var(--spice-notification-error));
+  --lucid-on-error-container: var(--spice-on-error-container, var(--spice-text));
+  --lucid-surface: var(--spice-surface, var(--spice-main));
+  --lucid-surface-container-lowest: var(--spice-surface-container-lowest, var(--spice-main));
+  --lucid-surface-container-low: var(--spice-surface-container-low, var(--spice-main));
+  --lucid-surface-container: var(--spice-surface-container, var(--spice-sidebar));
+  --lucid-surface-container-high: var(--spice-surface-container-high, var(--spice-card));
+  --lucid-surface-container-highest: var(--spice-surface-container-highest, var(--spice-highlight-elevated, var(--spice-card)));
+  --lucid-surface-bright: var(--spice-surface-bright, var(--spice-card));
+  --lucid-on-surface: var(--spice-on-surface, var(--spice-text));
+  --lucid-on-surface-variant: var(--spice-on-surface-variant, var(--spice-subtext));
+  --lucid-outline: var(--spice-outline, var(--spice-misc));
+  --lucid-outline-variant: var(--spice-outline-variant, var(--spice-button-disabled));
+  --lucid-inverse-surface: var(--spice-inverse-surface, var(--spice-text));
+  --lucid-inverse-on-surface: var(--spice-inverse-on-surface, var(--spice-main));
+  --lucid-inverse-primary: var(--spice-inverse-primary, var(--spice-button));
+  --lucid-scrim: var(--spice-scrim, #000);
+  --lucid-warning: #f2bd6c;
+  --lucid-on-warning: #432c00;
+
+  /* where things sit: the window and its content are both Lucid's surface,
+     the colour VSCodium paints its editor, title and status bars with. the
+     content panels keep their shape with a hairline, the edge Lucid's own
+     menus and tooltips use, and anything raised climbs the container ladder */
+  --lucid-frame: var(--lucid-surface);
+  --lucid-main: var(--lucid-surface);
+  --lucid-hairline: color-mix(in srgb, var(--lucid-on-surface) 8%, transparent);
+  --lucid-raised: var(--lucid-surface-container-high);
+  --lucid-raised-2: var(--lucid-surface-container-highest);
+
+  /* state layers, composited so they stay opaque where Spotify expects it */
+  --lucid-hover: color-mix(in srgb, var(--lucid-on-surface) 8%, transparent);
+  --lucid-press: color-mix(in srgb, var(--lucid-on-surface) 12%, transparent);
+  --lucid-hover-main: color-mix(in srgb, var(--lucid-on-surface) 8%, var(--lucid-main));
+  --lucid-press-main: color-mix(in srgb, var(--lucid-on-surface) 12%, var(--lucid-main));
+  --lucid-hover-frame: color-mix(in srgb, var(--lucid-on-surface) 8%, var(--lucid-frame));
+  --lucid-hover-raised: color-mix(in srgb, var(--lucid-on-surface) 8%, var(--lucid-raised));
+  --lucid-press-raised: color-mix(in srgb, var(--lucid-on-surface) 12%, var(--lucid-raised));
+  --lucid-hover-primary: color-mix(in srgb, var(--lucid-on-primary) 8%, var(--lucid-primary));
+  --lucid-press-primary: color-mix(in srgb, var(--lucid-on-primary) 12%, var(--lucid-primary));
+  --lucid-hover-accent: color-mix(in srgb, var(--lucid-on-primary-container) 8%, var(--lucid-primary-container));
+
+  /* m3 shape scale */
+  --lucid-shape-xs: 4px;
+  --lucid-shape-sm: 8px;
+  --lucid-shape-md: 12px;
+  --lucid-shape-lg: 16px;
+  --lucid-shape-lg-inc: 20px;
+  --lucid-shape-xl: 28px;
+  --lucid-shape-full: 999px;
+  --lucid-panel-radius: 24px;
+
+  /* m3 motion */
+  --lucid-ease: cubic-bezier(0.2, 0, 0, 1);
+  --lucid-ease-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --lucid-ease-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
+  --lucid-fast: 150ms;
+  --lucid-medium: 250ms;
+  --lucid-slow: 400ms;
+
+  /* type: Lucid's own face. weight and roundness ride its variable axes */
+  --lucid-font: "Google Sans Flex", "Google Sans", "Google Sans Text", "Product Sans", "Roboto Flex", Roboto, sans-serif;
+  --lucid-round: "ROND" 0;
+  --lucid-round-display: "ROND" 100;
+
+  --encore-body-font-stack: var(--lucid-font) !important;
+  --encore-title-font-stack: var(--lucid-font) !important;
+  --encore-variable-font-stack: var(--lucid-font) !important;
+  --encore-corner-radius-base: var(--lucid-shape-sm);
+  --encore-corner-radius-larger: var(--lucid-shape-md);
+  --encore-corner-radius-larger-2: var(--lucid-shape-md);
+  --encore-corner-radius-larger-3: var(--lucid-shape-lg);
+
+  --panel-gap: 8px;
+  /* gradients stay as flat as Lucid's own surfaces */
+  --background-noise: none !important;
+}
+
+/* --------------------------------------------- encore colour sets -> roles */
+
+/* the base set: everything that isn't one of the sets below */
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set,
+.encore-light-theme,
+.encore-light-theme .encore-base-set,
+.encore-dark-theme .encore-muted-accent-set,
+.encore-light-theme .encore-muted-accent-set,
+.encore-dark-theme .encore-app-frame-set,
+.encore-light-theme .encore-app-frame-set,
+.encore-dark-theme .encore-inverted-dark-set {
+  --background-base: var(--lucid-main);
+  --background-base-70: color-mix(in srgb, var(--lucid-main) 70%, transparent);
+  --background-base-20: color-mix(in srgb, var(--lucid-main) 20%, transparent);
+  --background-highlight: var(--lucid-hover-main);
+  --background-press: var(--lucid-press-main);
+  --background-elevated-base: var(--lucid-raised);
+  --background-elevated-highlight: var(--lucid-hover-raised);
+  --background-elevated-press: var(--lucid-press-raised);
+  --background-tinted-base: color-mix(in srgb, var(--lucid-on-surface) 10%, transparent);
+  --background-tinted-highlight: color-mix(in srgb, var(--lucid-on-surface) 14%, transparent);
+  --background-tinted-press: color-mix(in srgb, var(--lucid-on-surface) 20%, transparent);
+  --text-base: var(--lucid-on-surface);
+  --text-subdued: var(--lucid-on-surface-variant);
+  --text-bright-accent: var(--lucid-primary);
+  --text-negative: var(--lucid-error);
+  --text-warning: var(--lucid-warning);
+  --text-positive: var(--lucid-primary);
+  --text-announcement: var(--lucid-primary);
+  --essential-base: var(--lucid-on-surface);
+  --essential-subdued: var(--lucid-outline);
+  --essential-bright-accent: var(--lucid-primary);
+  --essential-negative: var(--lucid-error);
+  --essential-warning: var(--lucid-warning);
+  --essential-positive: var(--lucid-primary);
+  --essential-announcement: var(--lucid-primary);
+  --decorative-base: var(--lucid-on-surface);
+  --decorative-subdued: var(--lucid-outline-variant);
+}
+
+.encore-dark-theme > *,
+.encore-dark-theme .encore-base-set > *,
+.encore-light-theme > *,
+.encore-light-theme .encore-base-set > * {
+  --parents-essential-base: var(--lucid-on-surface);
+}
+
+/* the accent: filled buttons, the big play buttons, switches that are on */
+.encore-dark-theme .encore-bright-accent-set,
+.encore-light-theme .encore-bright-accent-set,
+.encore-dark-theme .encore-positive-set,
+.encore-light-theme .encore-positive-set {
+  --background-base: var(--lucid-primary);
+  --background-highlight: var(--lucid-hover-primary);
+  --background-press: var(--lucid-press-primary);
+  --background-elevated-base: var(--lucid-hover-primary);
+  --background-elevated-highlight: var(--lucid-hover-primary);
+  --background-elevated-press: var(--lucid-press-primary);
+  --background-tinted-base: var(--lucid-primary);
+  --background-tinted-highlight: var(--lucid-hover-primary);
+  --background-tinted-press: var(--lucid-press-primary);
+  --text-base: var(--lucid-on-primary);
+  --text-subdued: var(--lucid-on-primary);
+  --text-bright-accent: var(--lucid-on-primary);
+  --text-negative: var(--lucid-on-primary);
+  --text-warning: var(--lucid-on-primary);
+  --text-positive: var(--lucid-on-primary);
+  --text-announcement: var(--lucid-on-primary);
+  --essential-base: var(--lucid-on-primary);
+  --essential-subdued: var(--lucid-on-primary);
+  --essential-bright-accent: var(--lucid-on-primary);
+  --essential-negative: var(--lucid-on-primary);
+  --essential-warning: var(--lucid-on-primary);
+  --essential-positive: var(--lucid-on-primary);
+  --essential-announcement: var(--lucid-on-primary);
+  --decorative-base: var(--lucid-on-primary);
+  --decorative-subdued: var(--lucid-press-primary);
+}
+
+.encore-dark-theme .encore-bright-accent-set > *,
+.encore-light-theme .encore-bright-accent-set > *,
+.encore-dark-theme .encore-positive-set > *,
+.encore-light-theme .encore-positive-set > * {
+  --parents-essential-base: var(--lucid-on-primary);
+}
+
+/* inverse: tooltips, snackbars and the light pills Spotify puts on dark */
+.encore-dark-theme .encore-inverted-light-set,
+.encore-dark-theme .encore-inverted-set,
+.encore-light-theme .encore-inverted-dark-set,
+.encore-light-theme .encore-inverted-set {
+  --background-base: var(--lucid-inverse-surface);
+  --background-highlight: color-mix(in srgb, var(--lucid-inverse-on-surface) 8%, var(--lucid-inverse-surface));
+  --background-press: color-mix(in srgb, var(--lucid-inverse-on-surface) 12%, var(--lucid-inverse-surface));
+  --background-elevated-base: var(--lucid-inverse-surface);
+  --background-elevated-highlight: color-mix(in srgb, var(--lucid-inverse-on-surface) 8%, var(--lucid-inverse-surface));
+  --background-elevated-press: color-mix(in srgb, var(--lucid-inverse-on-surface) 12%, var(--lucid-inverse-surface));
+  --background-tinted-base: var(--lucid-inverse-surface);
+  --background-tinted-highlight: var(--lucid-inverse-surface);
+  --background-tinted-press: var(--lucid-inverse-surface);
+  --text-base: var(--lucid-inverse-on-surface);
+  --text-subdued: var(--lucid-inverse-on-surface);
+  --text-bright-accent: var(--lucid-inverse-primary);
+  --text-negative: var(--lucid-inverse-on-surface);
+  --text-warning: var(--lucid-inverse-on-surface);
+  --text-positive: var(--lucid-inverse-primary);
+  --text-announcement: var(--lucid-inverse-on-surface);
+  --essential-base: var(--lucid-inverse-on-surface);
+  --essential-subdued: var(--lucid-inverse-on-surface);
+  --essential-bright-accent: var(--lucid-inverse-primary);
+  --essential-negative: var(--lucid-inverse-on-surface);
+  --essential-warning: var(--lucid-inverse-on-surface);
+  --essential-positive: var(--lucid-inverse-primary);
+  --essential-announcement: var(--lucid-inverse-on-surface);
+  --decorative-base: var(--lucid-inverse-on-surface);
+  --decorative-subdued: color-mix(in srgb, var(--lucid-inverse-on-surface) 20%, var(--lucid-inverse-surface));
+}
+
+.encore-dark-theme .encore-inverted-light-set > *,
+.encore-dark-theme .encore-inverted-set > *,
+.encore-light-theme .encore-inverted-dark-set > *,
+.encore-light-theme .encore-inverted-set > * {
+  --parents-essential-base: var(--lucid-inverse-on-surface);
+}
+
+/* errors */
+.encore-dark-theme .encore-negative-set,
+.encore-light-theme .encore-negative-set {
+  --background-base: var(--lucid-error);
+  --background-highlight: color-mix(in srgb, var(--lucid-on-error) 8%, var(--lucid-error));
+  --background-press: color-mix(in srgb, var(--lucid-on-error) 12%, var(--lucid-error));
+  --background-elevated-base: var(--lucid-error);
+  --background-tinted-base: var(--lucid-error);
+  --text-base: var(--lucid-on-error);
+  --text-subdued: var(--lucid-on-error);
+  --essential-base: var(--lucid-on-error);
+  --essential-subdued: var(--lucid-on-error);
+  --decorative-base: var(--lucid-on-error);
+}
+
+.encore-dark-theme .encore-negative-subdued-set,
+.encore-light-theme .encore-negative-subdued-set {
+  --background-base: var(--lucid-error-container);
+  --background-highlight: color-mix(in srgb, var(--lucid-on-error-container) 8%, var(--lucid-error-container));
+  --background-press: color-mix(in srgb, var(--lucid-on-error-container) 12%, var(--lucid-error-container));
+  --background-elevated-base: var(--lucid-error-container);
+  --background-tinted-base: var(--lucid-error-container);
+  --text-base: var(--lucid-on-error-container);
+  --text-subdued: var(--lucid-on-error-container);
+  --essential-base: var(--lucid-on-error-container);
+  --essential-subdued: var(--lucid-on-error-container);
+  --decorative-base: var(--lucid-on-error-container);
+}
+
+/* announcements wear the accent container, the way Lucid's own notices do */
+.encore-dark-theme .encore-announcement-set,
+.encore-light-theme .encore-announcement-set,
+.encore-dark-theme .encore-announcement-subdued-set,
+.encore-light-theme .encore-announcement-subdued-set {
+  --background-base: var(--lucid-primary-container);
+  --background-highlight: var(--lucid-hover-accent);
+  --background-press: var(--lucid-hover-accent);
+  --background-elevated-base: var(--lucid-primary-container);
+  --background-tinted-base: var(--lucid-primary-container);
+  --text-base: var(--lucid-on-primary-container);
+  --text-subdued: var(--lucid-on-primary-container);
+  --text-bright-accent: var(--lucid-on-primary-container);
+  --essential-base: var(--lucid-on-primary-container);
+  --essential-subdued: var(--lucid-on-primary-container);
+  --essential-bright-accent: var(--lucid-on-primary-container);
+  --decorative-base: var(--lucid-on-primary-container);
+  --decorative-subdued: var(--lucid-hover-accent);
+}
+
+/* ------------------------------------------------------------------ type */
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--lucid-font);
+  font-optical-sizing: auto;
+  font-variation-settings: var(--lucid-round);
+}
+
+[class*="encore-text-"] {
+  font-family: var(--lucid-font) !important;
+  letter-spacing: normal;
+}
+
+/* Spotify draws its bold at 700; Lucid's headlines sit near 600 */
+[class*="encore-text-"][class*="-bold"],
+.encore-text-title-small,
+.encore-text-title-medium,
+.encore-text-title-large,
+.encore-text-headline-medium,
+.encore-text-headline-large {
+  font-weight: 600;
+}
+
+.encore-text-headline-large,
+.encore-text-headline-medium,
+.encore-text-title-large,
+[data-testid="entityTitle"] h1,
+.main-entityHeader-title h1 {
+  font-variation-settings: var(--lucid-round-display);
+  letter-spacing: -0.01em;
+}
+
+/* ----------------------------------------------------------------- frame */
+
+html,
+body,
+#main,
+.Root,
+.Root__top-container,
+[data-testid="root"] > div:first-child {
+  background-color: var(--lucid-frame) !important;
+}
+
+/* the frame's own furniture sits on the frame colour, not in panels */
+#global-nav-bar,
+.Root__globalNav,
+#Desktop_LeftSidebar_Id,
+.Root__nav-bar,
+.Root__now-playing-bar,
+:has(> aside[data-testid="now-playing-bar"]) {
+  --background-base: var(--lucid-frame);
+  --background-highlight: var(--lucid-hover-frame);
+  --background-press: color-mix(in srgb, var(--lucid-on-surface) 12%, var(--lucid-frame));
+  background-color: transparent !important;
+}
+
+/* the panels Spotify draws inside the sidebar: let the frame show through */
+#Desktop_LeftSidebar_Id > nav,
+#Desktop_LeftSidebar_Id > nav > div,
+.Root__nav-bar > nav,
+.Root__nav-bar > nav > div,
+.YourLibraryX,
+.main-yourLibraryX-library {
+  background-color: transparent !important;
+  border-radius: 0 !important;
+}
+
+/* content is the one sunken panel */
+#main-view,
+.Root__main-view {
+  background-color: var(--lucid-main) !important;
+  border-radius: var(--lucid-panel-radius) !important;
+  overflow: hidden;
+  /* an outline paints over the content, so the header's wash can't hide it */
+  outline: 1px solid var(--lucid-hairline) !important;
+  outline-offset: -1px;
+}
+
+/* the right-hand panel (now playing, queue, friends) is content too */
+#Desktop_PanelContainer_Id {
+  background-color: var(--lucid-main) !important;
+  border-radius: var(--lucid-panel-radius) !important;
+  outline: 1px solid var(--lucid-hairline) !important;
+  outline-offset: -1px;
+}
+
+.LayoutResizer__inline-end::after,
+.LayoutResizer__inline-start::after {
+  background-color: var(--lucid-outline) !important;
+  width: 2px !important;
+  border-radius: var(--lucid-shape-full) !important;
+}
+
+/* ------------------------------------------------------------- scrollbars */
+
+.os-theme-spotify .os-scrollbar-handle,
+.os-scrollbar .os-scrollbar-handle {
+  background: color-mix(in srgb, var(--lucid-on-surface) 32%, transparent) !important;
+  border-radius: var(--lucid-shape-full) !important;
+}
+
+.os-theme-spotify .os-scrollbar-handle:hover,
+.os-scrollbar .os-scrollbar-handle:active {
+  background: color-mix(in srgb, var(--lucid-on-surface) 50%, transparent) !important;
+}
+
+.os-scrollbar-vertical {
+  width: 10px !important;
+  padding: 2px !important;
+}
+
+/* ------------------------------------------------------------------ focus */
+
+html:not(.no-focus-outline) :focus-visible {
+  outline: 2px solid var(--lucid-primary) !important;
+  outline-offset: 2px;
+}
+
+/* a selected list row is filled, the M3 way: no hairline ring round it */
+[class*="list-row--selected"] {
+  box-shadow: none !important;
+}
+
+/* ------------------------------------------------- artwork colour -> Lucid */
+
+/* Spotify paints headers, the action bar and the sticky top bar in a set of
+   colours picked from the artwork, set inline on the element. Lucid keeps
+   the artwork itself and replaces its colours with an accent wash */
+:root {
+  --lucid-wash: color-mix(in srgb, var(--lucid-primary-container) 62%, var(--lucid-main));
+  --lucid-wash-strong: color-mix(in srgb, var(--lucid-primary-container) 85%, var(--lucid-main));
+}
+
+[style*="--background-base"],
+[style*="--background-color"] {
+  --background-base: var(--lucid-wash) !important;
+  --background-base-min-contrast: var(--lucid-wash) !important;
+  --background-base-high-contrast: var(--lucid-wash-strong) !important;
+  --background-color: var(--lucid-wash) !important;
+  /* the action bar's band continues the header, so it starts at full strength */
+  --background-base-70: var(--lucid-wash) !important;
+  --background-base-20: color-mix(in srgb, var(--lucid-wash) 20%, transparent) !important;
+  --background-highlight: color-mix(in srgb, var(--lucid-on-surface) 8%, var(--lucid-wash)) !important;
+  --background-press: color-mix(in srgb, var(--lucid-on-surface) 12%, var(--lucid-wash)) !important;
+  --background-elevated-base: var(--lucid-raised) !important;
+  --background-elevated-highlight: var(--lucid-hover-raised) !important;
+  --background-elevated-press: var(--lucid-press-raised) !important;
+  --background-tinted-base: color-mix(in srgb, var(--lucid-on-surface) 10%, transparent) !important;
+  --background-tinted-highlight: color-mix(in srgb, var(--lucid-on-surface) 14%, transparent) !important;
+  --background-tinted-press: color-mix(in srgb, var(--lucid-on-surface) 20%, transparent) !important;
+  --text-base: var(--lucid-on-surface) !important;
+  --text-subdued: var(--lucid-on-surface-variant) !important;
+  --text-bright-accent: var(--lucid-primary) !important;
+  --essential-base: var(--lucid-on-surface) !important;
+  --essential-subdued: var(--lucid-outline) !important;
+  --essential-bright-accent: var(--lucid-primary) !important;
+  --decorative-base: var(--lucid-on-surface) !important;
+  --decorative-subdued: var(--lucid-outline-variant) !important;
+}
+
+[style*="--text-subdued"] {
+  --text-subdued: var(--lucid-on-surface-variant) !important;
+}
+
+[data-testid="overscroll-background"] {
+  background-color: var(--lucid-wash) !important;
+}
+
+/* the sticky bar a page grows as it scrolls: M3's scrolled-under top bar */
+.main-topBar-background {
+  background-color: var(--lucid-wash-strong) !important;
+}
+
+.main-topBar-overlay {
+  background-color: transparent !important;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+/* filled buttons wear the accent, whatever set Spotify gave them */
+[data-encore-id="buttonPrimary"] > [class*="button-primary__inner"] {
+  background-color: var(--lucid-primary) !important;
+  color: var(--lucid-on-primary) !important;
+  transition: background-color var(--lucid-fast) var(--lucid-ease), border-radius var(--lucid-medium) var(--lucid-ease);
+}
+
+[data-encore-id="buttonPrimary"]:hover > [class*="button-primary__inner"] {
+  background-color: var(--lucid-hover-primary) !important;
+  transform: none !important;
+}
+
+[data-encore-id="buttonPrimary"]:active > [class*="button-primary__inner"] {
+  background-color: var(--lucid-press-primary) !important;
+  transform: none !important;
+}
+
+/* outlined buttons */
+[data-encore-id="buttonSecondary"] {
+  box-shadow: inset 0 0 0 1px var(--lucid-outline) !important;
+  border: 0 !important;
+  color: var(--lucid-on-surface) !important;
+  transition: background-color var(--lucid-fast) var(--lucid-ease);
+}
+
+[data-encore-id="buttonSecondary"]:hover {
+  background-color: var(--lucid-hover) !important;
+  transform: none !important;
+}
+
+/* icon buttons get M3's round state layer */
+[data-encore-id="buttonTertiary"][class*="icon-only"] {
+  border-radius: var(--lucid-shape-full);
+  transition: background-color var(--lucid-fast) var(--lucid-ease), color var(--lucid-fast) var(--lucid-ease);
+}
+
+[data-encore-id="buttonTertiary"][class*="icon-only"]:hover {
+  background-color: var(--lucid-hover);
+  transform: none !important;
+}
+
+/* the big play buttons are floating action buttons: rounded squares */
+[data-testid="action-bar"] [data-testid="play-button"] > span,
+[data-testid="action-bar"] [data-encore-id="buttonPrimary"] > [class*="button-primary__inner"] {
+  border-radius: var(--lucid-shape-lg) !important;
+}
+
+[data-testid="topbar-content"] [data-testid="play-button"] > span,
+.main-topBar-topbarContent [data-encore-id="buttonPrimary"] > [class*="button-primary__inner"],
+.main-card-PlayButtonContainer [data-encore-id="buttonPrimary"] > [class*="button-primary__inner"],
+[data-encore-id="card"] [data-encore-id="buttonPrimary"] > [class*="button-primary__inner"] {
+  border-radius: var(--lucid-shape-md) !important;
+}
+
+/* ----------------------------------------------------------------- chips */
+
+/* M3 filter chips: 8px corners, an outline when off, the accent container
+   when on */
+[data-encore-id="chip"] > [class*="chip__inner"] {
+  border-radius: var(--lucid-shape-sm) !important;
+  background-color: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--lucid-outline-variant) !important;
+  color: var(--lucid-on-surface-variant) !important;
+  font-weight: 500;
+  transition: background-color var(--lucid-fast) var(--lucid-ease), box-shadow var(--lucid-fast) var(--lucid-ease);
+}
+
+[data-encore-id="chip"]:hover > [class*="chip__inner"] {
+  background-color: var(--lucid-hover) !important;
+}
+
+[data-encore-id="chip"][aria-checked="true"] > [class*="chip__inner"],
+[data-encore-id="chip"] > [class*="chip__inner--selected"] {
+  background-color: var(--lucid-primary-container) !important;
+  color: var(--lucid-on-primary-container) !important;
+  box-shadow: none !important;
+}
+
+/* ----------------------------------------------------------------- cards */
+
+[data-encore-id="card"],
+.main-card-card,
+.main-card-cardContainer {
+  border-radius: var(--lucid-shape-lg) !important;
+  transition: background-color var(--lucid-fast) var(--lucid-ease);
+}
+
+[data-encore-id="card"] img:not([class*="circular"]),
+.main-card-imageContainer img:not(.main-cardImage-circular),
+.main-cardImage-imageWrapper:not(:has(.main-cardImage-circular)) {
+  border-radius: var(--lucid-shape-md) !important;
+}
+
+.main-cardImage-imageWrapper {
+  border-radius: var(--lucid-shape-md);
+  box-shadow: none !important;
+}
+
+.main-cardImage-imageWrapper:has(.main-cardImage-circular),
+.main-cardImage-circular {
+  border-radius: 50% !important;
+}
+
+/* ------------------------------------------------------------------ rows */
+
+[data-testid="tracklist-row"],
+.main-trackList-trackListRow {
+  border-radius: var(--lucid-shape-md) !important;
+}
+
+[data-testid="tracklist-row"] img,
+.main-trackList-rowImage {
+  border-radius: var(--lucid-shape-sm) !important;
+}
+
+[data-testid="tracklist-row"][aria-selected="true"],
+.main-trackList-trackListRow[aria-selected="true"],
+[role="row"][aria-selected="true"] > [data-testid="tracklist-row"] {
+  background-color: var(--lucid-primary-container) !important;
+  --text-base: var(--lucid-on-primary-container);
+  --text-subdued: var(--lucid-on-primary-container);
+  --essential-base: var(--lucid-on-primary-container);
+}
+
+[data-encore-id="listRow"] {
+  border-radius: var(--lucid-shape-md);
+}
+
+/* --------------------------------------------------------------- top bar */
+
+/* the search field is M3's search bar: a tonal pill */
+[data-testid="search-input"],
+form[role="search"] input {
+  background-color: var(--lucid-raised) !important;
+  border-radius: var(--lucid-shape-full) !important;
+  box-shadow: none !important;
+  color: var(--lucid-on-surface) !important;
+  transition: background-color var(--lucid-fast) var(--lucid-ease), box-shadow var(--lucid-fast) var(--lucid-ease);
+}
+
+[data-testid="search-input"]:hover,
+form[role="search"] input:hover {
+  background-color: var(--lucid-hover-raised) !important;
+}
+
+[data-testid="search-input"]:focus,
+form[role="search"] input:focus {
+  box-shadow: inset 0 0 0 2px var(--lucid-primary) !important;
+  outline: none !important;
+}
+
+[data-testid="search-input"]::placeholder {
+  color: var(--lucid-on-surface-variant) !important;
+}
+
+/* home is a tonal icon button, filled with the accent container while home
+   is the page on show */
+[data-testid="home-button"] {
+  background-color: var(--lucid-raised) !important;
+  color: var(--lucid-on-surface-variant) !important;
+}
+
+[data-testid="home-button"]:hover {
+  background-color: var(--lucid-hover-raised) !important;
+  color: var(--lucid-on-surface) !important;
+}
+
+.main-globalNav-navLinkActive [data-testid="home-button"],
+[data-testid="home-button"].main-globalNav-navLinkActive,
+[data-testid="home-button"][aria-current="page"] {
+  background-color: var(--lucid-primary-container) !important;
+  color: var(--lucid-on-primary-container) !important;
+}
+
+/* ----------------------------------------------------------- now playing */
+
+/* the play button is Lucid's play pill: wider than it is tall */
+[data-testid="control-button-playpause"],
+[data-testid="control-button-playpause"] > span {
+  width: 52px !important;
+  min-width: 52px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: var(--lucid-shape-lg-inc) !important;
+}
+
+[data-testid="player-controls"] {
+  gap: 6px;
+}
+
+/* the seek bar is Lucid's wavy progress (lucidui/LinearProgress.qml): a 4px
+   wave in the accent, 3px tall, 28px long, flowing while music plays and lying
+   flat when it doesn't, then a 6px gap, then a tonal track ending in a dot. a
+   slim M3 handle sits at the playhead, ringed in the panel colour so the line
+   breaks round it. the volume bar is the same slider without the wave */
+[data-testid="progress-bar"],
+.progress-bar {
+  --lucid-track-gap: 6px;
+  position: relative;
+  overflow: visible !important;
+}
+
+[data-testid="progress-bar-background"],
+.x-progressBar-progressBarBg {
+  height: 4px !important;
+  border-radius: var(--lucid-shape-full) !important;
+  background-color: transparent !important;
+}
+
+/* the track: everything past the playhead, after the gap */
+[data-testid="progress-bar-background"]::before,
+.x-progressBar-progressBarBg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--lucid-shape-full);
+  /* Lucid's track is its accent container, not the palette's raw secondary */
+  background-color: var(--lucid-primary-container);
+  -webkit-mask-image: linear-gradient(to right, transparent calc(var(--progress-bar-transform, 0%) + var(--lucid-track-gap)), #000 calc(var(--progress-bar-transform, 0%) + var(--lucid-track-gap)));
+  mask-image: linear-gradient(to right, transparent calc(var(--progress-bar-transform, 0%) + var(--lucid-track-gap)), #000 calc(var(--progress-bar-transform, 0%) + var(--lucid-track-gap)));
+  pointer-events: none;
+}
+
+/* the stop indicator at the track's end */
+[data-testid="progress-bar-background"]::after,
+.x-progressBar-progressBarBg::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--lucid-primary);
+  pointer-events: none;
+}
+
+[data-testid="progress-bar-background"] > div,
+.x-progressBar-sliderArea {
+  border-radius: var(--lucid-shape-full) !important;
+  background-color: transparent !important;
+}
+
+.x-progressBar-fillColor {
+  background-color: var(--lucid-primary) !important;
+  border-radius: var(--lucid-shape-full) !important;
+}
+
+/* Spotify's own hover fill and round handle make way for Lucid's handle */
+.x-progressBar-progressFillColor,
+[data-testid="progress-bar-handle"],
+.progress-bar__slider {
+  visibility: hidden !important;
+}
+
+.progress-bar::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: var(--progress-bar-transform, 0%);
+  width: 4px;
+  height: 18px;
+  margin-left: -2px;
+  translate: 0 -50%;
+  scale: 1 0.8;
+  border-radius: var(--lucid-shape-full);
+  background-color: var(--lucid-primary);
+  box-shadow: 0 0 0 3px var(--lucid-frame);
+  transition: scale 380ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  pointer-events: none;
+}
+
+.progress-bar:hover::after {
+  scale: 1 1.25;
+}
+
+/* the wave: the seek bar's slider area wears it, anchored to the start of the
+   track so it begins cleanly on the line, and the fill inside it is a plain
+   accent band cut off at the playhead, under the handle. a flat bar stands in
+   while paused; the two cross over, the wave growing out of the line as
+   music starts and settling back into it when it stops */
+:root {
+  --lucid-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='10' viewBox='0 0 28 10'%3E%3Cpath d='M-14 5Q-7 11 0 5T14 5T28 5T42 5' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+@keyframes lucid-wave-flow {
+  from { -webkit-mask-position: 0 50%, 0 0; mask-position: 0 50%, 0 0; }
+  to { -webkit-mask-position: 28px 50%, 0 0; mask-position: 28px 50%, 0 0; }
+}
+
+[data-testid="playback-progressbar"] .x-progressBar-sliderArea:has(> .x-progressBar-fillColor) {
+  height: 10px !important;
+  top: -3px !important;
+  overflow: hidden !important;
+  border-radius: 0 !important;
+  -webkit-mask-image: var(--lucid-wave), linear-gradient(to right, transparent, #000 5px);
+  mask-image: var(--lucid-wave), linear-gradient(to right, transparent, #000 5px);
+  -webkit-mask-size: 28px 10px, 100% 100%;
+  mask-size: 28px 10px, 100% 100%;
+  -webkit-mask-repeat: repeat-x, no-repeat;
+  mask-repeat: repeat-x, no-repeat;
+  -webkit-mask-position: 0 50%, 0 0;
+  mask-position: 0 50%, 0 0;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: lucid-wave-flow 1.1s linear infinite paused;
+  opacity: 0;
+  scale: 1 0.25;
+  transition: opacity 250ms cubic-bezier(0.31, 0.94, 0.34, 1), scale 500ms cubic-bezier(0.38, 1.21, 0.22, 1);
+}
+
+[data-testid="playback-progressbar"] .x-progressBar-sliderArea:has(> .x-progressBar-fillColor) .x-progressBar-fillColor {
+  height: 10px !important;
+  border-radius: 0 !important;
+}
+
+.lucid-playing [data-testid="playback-progressbar"] .x-progressBar-sliderArea:has(> .x-progressBar-fillColor) {
+  opacity: 1;
+  scale: 1 1;
+  animation-play-state: running;
+}
+
+/* the flat stand-in */
+[data-testid="playback-progressbar"] .progress-bar::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: var(--progress-bar-transform, 0%);
+  height: 4px;
+  border-radius: var(--lucid-shape-full);
+  background-color: var(--lucid-primary);
+  transition: opacity 250ms cubic-bezier(0.31, 0.94, 0.34, 1);
+  pointer-events: none;
+}
+
+.lucid-playing [data-testid="playback-progressbar"] .progress-bar::before {
+  opacity: 0;
+}
+
+/* the now playing widget: cover in Lucid's medium shape */
+[data-testid="now-playing-widget"] img,
+.main-nowPlayingWidget-coverArt img,
+[data-testid="cover-art-image"] {
+  border-radius: var(--lucid-shape-md) !important;
+}
+
+.main-nowPlayingWidget-coverArt,
+[data-testid="now-playing-widget"] [data-testid="cover-art-container"],
+[data-testid="CoverSlotCollapsed__container"] {
+  border-radius: var(--lucid-shape-md) !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+/* shuffle, repeat and friends: on means accent, with Spotify's dot */
+[data-testid="player-controls"] button[aria-checked="true"],
+.main-nowPlayingBar-right button[aria-pressed="true"],
+.main-nowPlayingBar-right button[data-active="true"] {
+  color: var(--lucid-primary) !important;
+}
+
+/* ---------------------------------------------------------------- header */
+
+[data-testid="entity-header"] img,
+.main-entityHeader-image,
+.main-entityHeader-imageContainer,
+.main-entityHeader-imageContainerNew,
+.main-entityHeader-shadow {
+  border-radius: var(--lucid-shape-lg) !important;
+  box-shadow: none !important;
+}
+
+/* artist avatars and profile pictures stay round */
+[data-testid="entity-header"] img[class*="circular"],
+.main-entityHeader-image[src*="ab6761610000"],
+.main-entityHeader-imageContainer:has(img[class*="circular"]) {
+  border-radius: 50% !important;
+}
+
+/* ------------------------------------------------------------- your library */
+
+/* rows are M3 list items: rounded, a state layer on hover, the accent
+   container for the page on show */
+.main-yourLibraryX-listItem,
+.main-yourLibraryX-listItem > div,
+#Desktop_LeftSidebar_Id [role="row"] > div,
+#Desktop_LeftSidebar_Id [role="listitem"] > div {
+  border-radius: var(--lucid-shape-md) !important;
+}
+
+#Desktop_LeftSidebar_Id [role="row"] img,
+#Desktop_LeftSidebar_Id [role="listitem"] img,
+.main-yourLibraryX-listItem img {
+  border-radius: var(--lucid-shape-sm) !important;
+}
+
+#Desktop_LeftSidebar_Id [role="row"] img[class*="circular"],
+.main-yourLibraryX-listItem img[class*="circular"] {
+  border-radius: 50% !important;
+}
+
+#Desktop_LeftSidebar_Id [aria-selected="true"] > div,
+#Desktop_LeftSidebar_Id [aria-current="page"],
+#Desktop_LeftSidebar_Id [aria-current="true"] {
+  background-color: var(--lucid-primary-container) !important;
+  --text-base: var(--lucid-on-primary-container);
+  --text-subdued: var(--lucid-on-primary-container);
+  --essential-base: var(--lucid-on-primary-container);
+  --essential-bright-accent: var(--lucid-on-primary-container);
+  --text-bright-accent: var(--lucid-on-primary-container);
+}
+
+/* the empty-library prompts are M3 filled cards */
+#Desktop_LeftSidebar_Id section,
+.main-yourLibraryX-entryPoints section {
+  background-color: var(--lucid-surface-container-high) !important;
+  border-radius: var(--lucid-shape-lg) !important;
+}
+
+/* the "Create" and expand buttons: tonal */
+#Desktop_LeftSidebar_Id header [data-encore-id="buttonTertiary"]:not([class*="icon-only"]),
+.main-yourLibraryX-header [data-encore-id="buttonTertiary"]:not([class*="icon-only"]) {
+  background-color: var(--lucid-surface-container-high) !important;
+  border-radius: var(--lucid-shape-full) !important;
+}
+
+#Desktop_LeftSidebar_Id header [data-encore-id="buttonTertiary"]:not([class*="icon-only"]):hover,
+.main-yourLibraryX-header [data-encore-id="buttonTertiary"]:not([class*="icon-only"]):hover {
+  background-color: var(--lucid-hover-raised) !important;
+}
+
+/* the filter box ("search in Your Library") */
+.x-filterBox-filterInput,
+#Desktop_LeftSidebar_Id input[type="search"],
+#Desktop_LeftSidebar_Id input[type="text"] {
+  background-color: var(--lucid-surface-container-high) !important;
+  border-radius: var(--lucid-shape-full) !important;
+  color: var(--lucid-on-surface) !important;
+}
+
+/* ---------------------------------------------------------- right panel */
+
+.main-nowPlayingView-coverArt img,
+.main-nowPlayingView-coverArtContainer,
+#Desktop_PanelContainer_Id img:not([class*="circular"]) {
+  border-radius: var(--lucid-shape-lg) !important;
+}
+
+/* the cards inside the panel (about the artist, credits, queue) */
+.main-nowPlayingView-section,
+.main-nowPlayingView-aboutArtist,
+.main-nowPlayingView-credits,
+.main-nowPlayingView-queue {
+  background-color: var(--lucid-surface-container) !important;
+  border-radius: var(--lucid-shape-lg) !important;
+}
+
+/* ----------------------------------------------- menus, tips and dialogs */
+
+/* menus are Lucid's (lucidlumen/LumenMenu.qml): the panel colour, 16px
+   corners, a hairline, no shadow, 12px rounded rows */
+[data-testid="context-menu"] > ul,
+.main-contextMenu-menu,
+[role="menu"],
+.main-contextMenu-tippy [role="menu"] {
+  background-color: var(--lucid-surface-container) !important;
+  border-radius: var(--lucid-shape-lg) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lucid-on-surface) 8%, transparent) !important;
+  padding: 6px !important;
+}
+
+.main-contextMenu-menuItemButton,
+[role="menu"] [role="menuitem"],
+[role="menu"] [role="menuitemcheckbox"],
+[role="menu"] [role="menuitemradio"] {
+  border-radius: var(--lucid-shape-md) !important;
+  min-height: 38px;
+  color: var(--lucid-on-surface) !important;
+  font-weight: 500;
+}
+
+.main-contextMenu-menuItemButton:hover,
+.main-contextMenu-menuItemButton:focus-visible,
+[role="menu"] [role="menuitem"]:hover,
+[role="menu"] [role="menuitemcheckbox"]:hover,
+[role="menu"] [role="menuitemradio"]:hover {
+  background-color: var(--lucid-hover) !important;
+}
+
+.main-contextMenu-menuItemButton svg,
+[role="menu"] [role="menuitem"] svg {
+  color: var(--lucid-on-surface-variant);
+}
+
+.main-contextMenu-dividerAfter,
+.main-contextMenu-dividerBefore,
+[role="menu"] [role="separator"],
+[role="menu"] hr {
+  border-color: color-mix(in srgb, var(--lucid-on-surface) 10%, transparent) !important;
+}
+
+.main-contextMenu-dividerAfter::after,
+.main-contextMenu-dividerBefore::before {
+  background-color: color-mix(in srgb, var(--lucid-on-surface) 10%, transparent) !important;
+  margin-inline: 6px;
+}
+
+/* tooltips are Lucid's (lucidlumen/Tip.qml): the highest surface, 8px
+   corners, a hairline, ink at the medium weight */
+.main-contextMenu-tippy,
+.tippy-box,
+[role="tooltip"] {
+  --background-base: var(--lucid-surface-container-highest);
+  --text-base: var(--lucid-on-surface);
+}
+
+.tippy-box[data-theme*="encore"],
+.tippy-box > .tippy-content > div,
+[role="tooltip"] > div {
+  background-color: var(--lucid-surface-container-highest) !important;
+  color: var(--lucid-on-surface) !important;
+  border-radius: var(--lucid-shape-sm) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lucid-on-surface) 8%, transparent) !important;
+  font-weight: 520;
+}
+
+.tippy-box[data-theme*="encore"] .tippy-arrow,
+.tippy-arrow {
+  display: none !important;
+}
+
+/* dialogs are Lucid's (LumenDialog.qml): the highest surface, 28px
+   corners, over a scrim */
+.ReactModal__Overlay {
+  background-color: color-mix(in srgb, var(--lucid-scrim) 50%, transparent) !important;
+}
+
+.ReactModal__Content > div,
+[role="dialog"]:not([data-testid="context-menu"]) > div:first-child,
+.main-playlistEditDetailsModal-container,
+.main-trackCreditsModalV2-container {
+  background-color: var(--lucid-surface-container-highest) !important;
+  border-radius: var(--lucid-shape-xl) !important;
+  box-shadow: none !important;
+  --background-base: var(--lucid-surface-container-highest);
+  --background-elevated-base: var(--lucid-surface-container-high);
+}
+
+/* text fields: M3 outlined, the accent on focus */
+.main-playlistEditDetailsModal-titleInput,
+.main-playlistEditDetailsModal-descriptionTextarea,
+.ReactModal__Content input[type="text"],
+.ReactModal__Content textarea {
+  background-color: transparent !important;
+  border: 1px solid var(--lucid-outline) !important;
+  border-radius: var(--lucid-shape-xs) !important;
+  color: var(--lucid-on-surface) !important;
+}
+
+.main-playlistEditDetailsModal-titleInput:focus,
+.main-playlistEditDetailsModal-descriptionTextarea:focus,
+.ReactModal__Content input[type="text"]:focus,
+.ReactModal__Content textarea:focus {
+  border-color: var(--lucid-primary) !important;
+  box-shadow: inset 0 0 0 1px var(--lucid-primary) !important;
+}
+
+/* --------------------------------------------------------------- switches */
+
+/* Lucid's switch (lucidui/Switch.qml): a pill track, the accent when on,
+   a sunken track with an outline and a small thumb when off */
+.x-toggle-indicatorWrapper,
+[class*="form-toggle__indicator-wrapper"] {
+  width: 52px !important;
+  height: 32px !important;
+  border-radius: var(--lucid-shape-full) !important;
+  background-color: var(--lucid-surface-container-low) !important;
+  box-shadow: inset 0 0 0 2px var(--lucid-outline) !important;
+  transition: background-color var(--lucid-medium) var(--lucid-ease), box-shadow var(--lucid-medium) var(--lucid-ease);
+}
+
+.x-toggle-indicator,
+[class*="form-toggle__indicator"]:not([class*="wrapper"]) {
+  width: 16px !important;
+  height: 16px !important;
+  margin: 8px !important;
+  border-radius: 50% !important;
+  background-color: var(--lucid-outline) !important;
+  box-shadow: none !important;
+  transition: transform var(--lucid-medium) var(--lucid-ease-spatial), width var(--lucid-fast) var(--lucid-ease), height var(--lucid-fast) var(--lucid-ease), margin var(--lucid-fast) var(--lucid-ease), background-color var(--lucid-medium) var(--lucid-ease);
+}
+
+.x-toggle-input:checked ~ .x-toggle-indicatorWrapper,
+input:checked + [class*="form-toggle__indicator-wrapper"] {
+  background-color: var(--lucid-primary) !important;
+  box-shadow: none !important;
+}
+
+.x-toggle-input:checked ~ .x-toggle-indicatorWrapper .x-toggle-indicator,
+input:checked + [class*="form-toggle__indicator-wrapper"] [class*="form-toggle__indicator"]:not([class*="wrapper"]) {
+  width: 24px !important;
+  height: 24px !important;
+  margin: 4px !important;
+  transform: translateX(20px) !important;
+  background-color: var(--lucid-on-primary) !important;
+}
+
+/* checkboxes and radios take the accent */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--lucid-primary);
+}
+
+/* ---------------------------------------------------------------- misc */
+
+/* the sticky track-list header, and anything else Spotify pins on scroll */
+.main-trackList-trackListHeader,
+[role="presentation"][class*="sticky"] {
+  background-color: var(--lucid-main) !important;
+}
+
+/* horizontal rules and borders take the outline variant */
+hr,
+[data-encore-id="horizontalRule"] {
+  border-color: var(--lucid-outline-variant) !important;
+  background-color: var(--lucid-outline-variant) !important;
+}
+
+/* the lyrics page: the accent container in place of the cover's colour */
+[data-testid="lyrics-container"],
+.lyrics-lyrics-background,
+.lyrics-lyrics-container,
+[style*="--lyrics-color"] {
+  --lyrics-color-background: var(--lucid-primary-container) !important;
+  --lyrics-color-active: var(--lucid-on-primary-container) !important;
+  --lyrics-color-passed: color-mix(in srgb, var(--lucid-on-primary-container) 70%, transparent) !important;
+  --lyrics-color-inactive: color-mix(in srgb, var(--lucid-on-primary-container) 40%, transparent) !important;
+  --lyrics-color-messaging: var(--lucid-on-primary-container) !important;
+}
+
+/* light palettes: native controls and scrollbars follow (theme.js sets the
+   class from the surface's tone) */
+.lucid-light {
+  color-scheme: light !important;
+  --lucid-warning: #7c5800;
+  --lucid-on-warning: #ffffff;
+}
+
+.lucid-light .encore-dark-theme,
+.lucid-light.encore-dark-theme {
+  color-scheme: light !important;
+}
+
+/* ----------------------------------------------------------------- icons */
+
+/* theme.js swaps Spotify's glyphs for Material Symbols. M3 draws dense
+   controls at 20px where Spotify draws 16, so the controls people reach for
+   most step up a size; everything else (the action bar's big 32px row
+   among them) keeps Spotify's own box */
+[data-testid="player-controls"] svg[data-lucid-icon],
+.main-nowPlayingBar-right svg[data-lucid-icon],
+[data-testid="now-playing-bar"] [data-testid="volume-bar"] svg[data-lucid-icon],
+[data-testid="tracklist-row"] [data-encore-id="buttonTertiary"] svg[data-lucid-icon],
+.main-trackList-trackListRow [data-encore-id="buttonTertiary"] svg[data-lucid-icon],
+#Desktop_LeftSidebar_Id header svg[data-lucid-icon],
+.main-yourLibraryX-header svg[data-lucid-icon] {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+/* the big play buttons keep their glyph a touch larger too */
+[data-testid="action-bar"] [data-testid="play-button"] svg[data-lucid-icon] {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+[data-testid="control-button-playpause"] svg[data-lucid-icon] {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* the cinema views draw their panel edges as a black outline, a colour
+   keyword spicetify never rewrites: paint it the frame. hashed names, so a
+   later Spotify simply stops matching */
+.zayZDU6yXcINWZMzUh5B,
+.yqQQ3a6EliT3QqxuMFUq {
+  outline-color: var(--lucid-frame) !important;
+}
+
+/* text laid over a header photo stays light whatever the palette, the one
+   place light mode must not reach */
+.main-view-container:has([data-testid="background-image"][style*="url"]) [data-testid="entity-header"],
+.main-view-container:has([data-testid="background-image"][style*="url"]) [data-testid="entity-header"] [style*="--text-subdued"],
+.main-entityHeader-withBackgroundImage,
+.main-entityHeader-withBackgroundImage [style*="--text-subdued"] {
+  --text-base: #fff !important;
+  --text-subdued: rgba(255, 255, 255, 0.84) !important;
+  --text-bright-accent: #fff !important;
+  --essential-base: #fff !important;
+  --essential-subdued: rgba(255, 255, 255, 0.84) !important;
+  color: #fff;
+}
+
+.main-view-container:has([data-testid="background-image"][style*="url"]) [data-testid="entity-header"],
+.main-entityHeader-withBackgroundImage {
+  text-shadow: 0 1px 16px rgba(0, 0, 0, 0.35);
+}
+
+.main-view-container:has([data-testid="background-image"][style*="url"]) [data-testid="entity-header"] a,
+.main-entityHeader-withBackgroundImage a {
+  color: #fff !important;
+}
+
+/* ---------------------------------------------------------------- motion */
+
+/* Lucid's M3 Expressive motion (Theme.qml): spatial springs overshoot a
+   little and move things, effects ease colour and opacity. everything here
+   animates scale/translate/opacity, so Spotify's own transforms and layout
+   are never touched, and nothing keeps a transform once it lands */
+:root {
+  --lucid-spring-fast: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --lucid-spring: cubic-bezier(0.38, 1.21, 0.22, 1);
+  --lucid-spring-slow: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+  --lucid-effects: cubic-bezier(0.31, 0.94, 0.34, 1);
+  --lucid-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+@keyframes lucid-rise {
+  from { opacity: 0; translate: 0 36px; scale: 0.985; }
+}
+
+@keyframes lucid-card-in {
+  from { opacity: 0; translate: 0 28px; scale: 0.92; }
+}
+
+@keyframes lucid-row-in {
+  from { opacity: 0; translate: 0 12px; }
+}
+
+@keyframes lucid-side-in {
+  from { opacity: 0; translate: -18px 0; }
+}
+
+@keyframes lucid-fade {
+  from { opacity: 0; }
+}
+
+@keyframes lucid-open {
+  from { opacity: 0; scale: 0.86; }
+}
+
+@keyframes lucid-pop {
+  0% { scale: 0.4; opacity: 0.2; }
+  55% { scale: 1.2; opacity: 1; }
+  100% { scale: 1; }
+}
+
+@keyframes lucid-bump {
+  0% { scale: 1; }
+  30% { scale: 0.8; }
+  100% { scale: 1; }
+}
+
+@keyframes lucid-cover-in {
+  from { opacity: 0; scale: 0.78; rotate: -4deg; }
+}
+
+@keyframes lucid-slide-in {
+  from { opacity: 0; translate: -24px 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* a page arrives: it rises into place as it fades in */
+  [data-testid$="-page"],
+  .main-view-container__scroll-node-child > main > section {
+    animation: lucid-rise 640ms var(--lucid-enter) backwards;
+  }
+
+  /* shelves of cards follow it in, one after another */
+  [data-testid="grid-container"] > *,
+  .main-gridContainer-gridContainer > * {
+    animation: lucid-card-in 620ms var(--lucid-spring) backwards;
+  }
+
+  [data-testid="grid-container"] > :nth-child(2),
+  .main-gridContainer-gridContainer > :nth-child(2) { animation-delay: 50ms; }
+  [data-testid="grid-container"] > :nth-child(3),
+  .main-gridContainer-gridContainer > :nth-child(3) { animation-delay: 100ms; }
+  [data-testid="grid-container"] > :nth-child(4),
+  .main-gridContainer-gridContainer > :nth-child(4) { animation-delay: 150ms; }
+  [data-testid="grid-container"] > :nth-child(5),
+  .main-gridContainer-gridContainer > :nth-child(5) { animation-delay: 200ms; }
+  [data-testid="grid-container"] > :nth-child(6),
+  .main-gridContainer-gridContainer > :nth-child(6) { animation-delay: 250ms; }
+  [data-testid="grid-container"] > :nth-child(7),
+  .main-gridContainer-gridContainer > :nth-child(7) { animation-delay: 300ms; }
+  [data-testid="grid-container"] > :nth-child(n+8),
+  .main-gridContainer-gridContainer > :nth-child(n+8) { animation-delay: 350ms; }
+
+  /* rows rise in as they arrive, scrolled into view or not; the library's
+     slide in from its edge */
+  [data-testid="tracklist-row"],
+  .main-trackList-trackListRow {
+    animation: lucid-row-in 420ms var(--lucid-enter) backwards;
+  }
+
+  #Desktop_LeftSidebar_Id [role="row"],
+  #Desktop_LeftSidebar_Id [role="listitem"] {
+    animation: lucid-side-in 460ms var(--lucid-enter) backwards;
+  }
+
+  /* menus and tooltips open from where they hang, dialogs spring up */
+  [data-testid="context-menu"] > ul,
+  .main-contextMenu-menu,
+  [role="menu"] {
+    transform-origin: top left;
+    animation: lucid-open 300ms var(--lucid-spring) backwards;
+  }
+
+  .tippy-box,
+  [role="tooltip"] > div {
+    animation: lucid-open 200ms var(--lucid-spring) backwards;
+  }
+
+  .ReactModal__Overlay {
+    animation: lucid-fade 240ms var(--lucid-effects) backwards;
+  }
+
+  .ReactModal__Content > div,
+  .main-playlistEditDetailsModal-container,
+  .main-trackCreditsModalV2-container {
+    animation: lucid-open 520ms var(--lucid-spring) backwards;
+  }
+
+  /* buttons, chips and cards give under a press and spring back on release:
+     the press is quick, the release takes the spring */
+  [data-encore-id^="button"],
+  [data-encore-id="chip"],
+  [data-testid="control-button-playpause"],
+  [data-testid="home-button"] {
+    transition: scale 420ms var(--lucid-spring-fast), translate 420ms var(--lucid-spring-fast), background-color 200ms var(--lucid-effects), color 200ms var(--lucid-effects);
+  }
+
+  /* icon buttons swell a little under the pointer */
+  [data-encore-id="buttonTertiary"][class*="icon-only"]:hover,
+  [data-testid^="control-button-"]:hover,
+  [data-testid="home-button"]:hover {
+    scale: 1.12;
+  }
+
+  [data-encore-id="chip"]:hover {
+    translate: 0 -2px;
+  }
+
+  [data-encore-id^="button"]:active,
+  [data-encore-id="chip"]:active,
+  [data-testid^="control-button-"]:active,
+  [data-testid="home-button"]:active {
+    scale: 0.86;
+    transition: scale 90ms var(--lucid-effects), background-color 90ms var(--lucid-effects);
+  }
+
+  /* a card lifts toward the pointer, its artwork leans in, its play button
+     springs up */
+  [data-encore-id="card"] {
+    transition: scale 460ms var(--lucid-spring), translate 460ms var(--lucid-spring), background-color 200ms var(--lucid-effects);
+  }
+
+  [data-encore-id="card"]:hover {
+    translate: 0 -6px;
+  }
+
+  [data-encore-id="card"]:active {
+    scale: 0.95;
+    transition: scale 110ms var(--lucid-effects);
+  }
+
+  .main-cardImage-imageWrapper,
+  [data-encore-id="card"] [data-testid="card-image"] {
+    overflow: hidden;
+  }
+
+  .main-cardImage-image,
+  [data-encore-id="card"] img {
+    transition: scale 560ms var(--lucid-spring);
+  }
+
+  [data-encore-id="card"]:hover .main-cardImage-image,
+  [data-encore-id="card"]:hover img {
+    scale: 1.08;
+  }
+
+  .main-card-PlayButtonContainer,
+  [data-encore-id="card"] [data-encore-id="buttonPrimary"] {
+    transition-duration: 460ms !important;
+    transition-timing-function: var(--lucid-spring-fast) !important;
+  }
+
+  /* the library's rows lean toward the pointer */
+  #Desktop_LeftSidebar_Id [role="row"] > div,
+  #Desktop_LeftSidebar_Id [role="listitem"] > div {
+    transition: translate 380ms var(--lucid-spring-fast), background-color 180ms var(--lucid-effects);
+  }
+
+  #Desktop_LeftSidebar_Id [role="row"]:hover > div,
+  #Desktop_LeftSidebar_Id [role="listitem"]:hover > div {
+    translate: 4px 0;
+  }
+
+  /* rows and menu items: the state layer fades rather than snaps */
+  [data-testid="tracklist-row"],
+  .main-trackList-trackListRow,
+  [role="menu"] [role="menuitem"],
+  .main-contextMenu-menuItemButton {
+    transition: background-color 180ms var(--lucid-effects), color 180ms var(--lucid-effects);
+  }
+
+  /* an icon that changes (play to pause, add to saved) pops into its new
+     shape; theme.js sets the class as it swaps the glyph */
+  svg.lucid-pop {
+    animation: lucid-pop 480ms var(--lucid-spring-fast);
+  }
+
+  /* the play button gives as playback starts or stops */
+  .lucid-toggle [data-testid="control-button-playpause"] {
+    animation: lucid-bump 460ms var(--lucid-spring-fast);
+  }
+
+  /* a new song: its cover springs in and its title slides across */
+  .lucid-song [data-testid="now-playing-widget"] [data-testid="cover-art-container"],
+  .lucid-song .main-nowPlayingWidget-coverArt,
+  .lucid-song .main-nowPlayingView-coverArt {
+    animation: lucid-cover-in 640ms var(--lucid-spring) backwards;
+  }
+
+  .lucid-song .main-nowPlayingWidget-trackInfo,
+  .lucid-song [data-testid="now-playing-widget"] [data-testid="context-item-info-title"],
+  .lucid-song .main-nowPlayingView-contextItemInfo {
+    animation: lucid-slide-in 520ms var(--lucid-enter) backwards;
+  }
+
+  /* selections and filters glide between states */
+  [data-encore-id="chip"] > [class*="chip__inner"] {
+    transition: background-color 220ms var(--lucid-effects), box-shadow 220ms var(--lucid-effects), color 220ms var(--lucid-effects) !important;
+  }
+
+  /* a new palette from Lucid fades in, the way the shell crossfades between
+     palettes; theme.js holds the class while the colours change */
+  .lucid-recolour,
+  .lucid-recolour * {
+    transition: background-color 700ms var(--lucid-effects), color 700ms var(--lucid-effects), border-color 700ms var(--lucid-effects), fill 700ms var(--lucid-effects), outline-color 700ms var(--lucid-effects) !important;
+  }
+}

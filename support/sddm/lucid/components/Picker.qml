@@ -107,7 +107,7 @@ Item {
     function titleOf(i) {
         if (pk.users) {
             if (i >= pk.accounts)
-                return "Other account";
+                return Lock.tr("Other account");
 
             var a = Lock.accounts[i];
             return a ? Lock.nameOf(a) : "";
@@ -122,7 +122,7 @@ Item {
             return "";
 
         if (i >= pk.accounts)
-            return "Sign in with a username";
+            return Lock.tr("Sign in with a username");
 
         var a = Lock.accounts[i];
         if (!a)
@@ -133,7 +133,7 @@ Item {
             bits.push(a.name);
 
         if (!a.needsPassword)
-            bits.push("No password");
+            bits.push(Lock.tr("No password"));
 
         return bits.join(" · ");
     }

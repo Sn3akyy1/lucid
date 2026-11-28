@@ -5,7 +5,7 @@ pragma Singleton
 
 // edit mode: the wallpaper shaded, the bar's modules dragged along it or pulled off
 // it, the dock lifted or pushed into the edge, and a sheet of options for whatever
-// was right-clicked. changes apply as they are made; revert puts back what was
+// was right-clicked, or for the wallpaper itself. changes apply as they are made; revert puts back what was
 // there when edit mode began
 Singleton {
     id: root
@@ -13,7 +13,7 @@ Singleton {
     property bool active: false
     // the display the toolbar sits on
     property string screenName: ""
-    // "" | "bar" | "module" | "dock"
+    // "" | "bar" | "module" | "dock" | "wallpaper"
     property string sheet: ""
     property string module: ""
     // "left" | "right", the side away from what the sheet is about
@@ -45,11 +45,12 @@ Singleton {
     // edit mode was started for the studio alone, so it ends with it
     property bool studioOwnsEdit: false
 
-    // every pref the bar and the dock read, the modules' own options and looks with them
+    // every pref the bar and the dock read, the modules' own options and looks with
+    // them, and the wallpaper sheet's; saved transition presets are kept either way
     readonly property var keys: {
         const out = [];
         for (const k in Prefs.defaults) {
-            if (/^(bar|dock|show)/.test(k))
+            if (/^(bar|dock|show|wallpaper|wallTrans|live)/.test(k) && k !== "wallTransCustomPresets")
                 out.push(k);
 
         }
@@ -340,6 +341,10 @@ Singleton {
 
         function dock(): void {
             root.openSheet("dock", "", "right", "");
+        }
+
+        function wallpaper(): void {
+            root.openSheet("wallpaper", "", "right", "");
         }
 
         // qs ipc call -- edit open clock

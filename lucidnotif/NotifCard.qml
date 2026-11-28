@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell.Services.Notifications
 import qs
 
-// one notification, rendered the same way in the shade and in a popup
+// one notification, rendered the same way in the shade, in a popup and on the
+// lock screen: the app's circle on the left, everything it said beside it
 Item {
     id: card
 
@@ -12,6 +13,10 @@ Item {
     // inside an expanded group the heading already says who sent it
     property bool showAppName: true
     property bool showAvatar: true
+    // keep the avatar's column even without the avatar, so a group's cards
+    // line up under its heading
+    property bool indent: false
+    property int indentWidth: card.avatarSize + Theme.dp(12)
     // a group puts its count and collapse control where the close button sits
     property alias trailingContent: trailingHolder.data
     readonly property bool hasTrailing: trailingHolder.children.length > 0
@@ -20,6 +25,18 @@ Item {
     // the lock screen can keep what a notification says to itself: who sent
     // it shows, the words do not
     property bool redacted: false
+    property int avatarSize: Theme.dp(40)
+    // colour: fresh puts the card on the accent container
+    property bool fresh: false
+    property bool tonalSurface: true
+    property color baseColor: Theme.bgHover
+    readonly property NotifTones tones: NotifTones {
+        fresh: card.fresh
+        critical: card.critical
+        tonalSurface: card.tonalSurface
+        base: card.baseColor
+    }
+    readonly property bool hovered: hover.hovered
 
     // mirrored, because the notification object dies the moment it is dismissed
     property string appName: ""
@@ -31,8 +48,13 @@ Item {
     property bool replyOpen: false
 
     readonly property bool critical: card.urgency === NotificationUrgency.Critical
-    readonly property color tint: card.critical ? Theme.error : Theme.accent
-    readonly property int textLeft: (Prefs.notifShowIcons && card.showAvatar) ? Theme.dp(38) : 0
+    readonly property color tint: card.tones.tint
+    readonly property bool avatarShown: Prefs.notifShowIcons && card.showAvatar
+    readonly property int textLeft: !Prefs.notifShowIcons ? 0 : (card.showAvatar ? card.avatarSize + Theme.dp(12) : (card.indent ? card.indentWidth : 0))
+    // with no app name to show (a group's heading has it), the title leads
+    // the top line and the age follows it
+    readonly property bool summaryInHead: card.showApp && !card.showAppName
+    readonly property string summaryText: card.redacted ? I18n.tr("New notification") : card.summary
 
     signal replyToggled(bool open)
     signal activated()
@@ -67,7 +89,7 @@ Item {
 
     onNotificationChanged: card.sync()
     Component.onCompleted: card.sync()
-    implicitHeight: column.implicitHeight
+    implicitHeight: Math.max(card.avatarShown ? card.avatarSize : 0, column.implicitHeight)
 
     Connections {
         function onSummaryChanged() {
@@ -113,127 +135,157 @@ Item {
         enabled: card.enabled
     }
 
+    NotifAvatar {
+        id: avatarItem
+
+        visible: card.avatarShown
+        size: card.avatarSize
+        framed: true
+        tones: card.tones
+        notification: card.notification
+        iconOnly: card.redacted
+    }
+
     Column {
         id: column
 
-        width: parent.width
-        spacing: Theme.dp(3)
+        x: card.textLeft
+        width: parent.width - card.textLeft
 
+        // app name in the card's accent, then how long it has been waiting.
+        // the controls float on this line so they never push the text down
         Item {
+            id: headLine
+
             width: parent.width
-            height: Math.max(headText.visible ? headText.implicitHeight : 0, avatarItem.visible ? Theme.dp(28) : Theme.dp(16))
+            height: Theme.dp(20)
+            visible: card.showApp
 
-            NotifAvatar {
-                id: avatarItem
+            Row {
+                id: headRow
 
-                anchors.left: parent.left
-                anchors.top: parent.top
-                visible: Prefs.notifShowIcons && card.showAvatar
-                size: Theme.dp(28)
-                notification: card.notification
-                iconOnly: card.redacted
-            }
-
-            // app name, a middot, and how long it has been sitting there
-            Text {
-                id: headText
+                // what the controls on the right leave for the words
+                readonly property real room: headLine.width - (card.hasTrailing ? trailingHolder.width + Theme.dp(8) : Theme.dp(30))
 
                 anchors.left: parent.left
-                anchors.leftMargin: card.textLeft
-                anchors.right: card.hasTrailing ? trailingHolder.left : (closeButton.visible ? closeButton.left : parent.right)
-                anchors.rightMargin: Theme.dp(6)
-                anchors.verticalCenter: avatarItem.visible ? avatarItem.verticalCenter : undefined
-                visible: card.showApp && text !== ""
-                text: {
-                    const age = (Prefs.notifTimestamps && card.notification) ? Notifs.relLabel(card.notification.id) : "";
-                    if (!card.showAppName)
-                        return age;
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.dp(5)
 
-                    return age ? card.appName + " · " + age : card.appName;
+                Text {
+                    id: appText
+
+                    readonly property int px: card.summaryInHead ? Theme.fs(13) : Theme.fs(11)
+
+                    width: Math.max(0, Math.min(implicitWidth, headRow.room - (ageText.visible ? ageText.implicitWidth + dot.implicitWidth + headRow.spacing * 2 : 0)))
+                    visible: text !== ""
+                    text: card.summaryInHead ? card.summaryText : card.appName
+                    color: card.summaryInHead ? card.tones.ink : card.tint
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: appText.px
+                    font.variableAxes: Theme.axes(appText.px, 600, 0)
+                    font.letterSpacing: card.summaryInHead ? 0 : 0.2
+                    elide: Text.ElideRight
                 }
-                color: card.critical ? Theme.error : Theme.subtextDim
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fs(10)
-                font.variableAxes: Theme.axes(Theme.fs(10), 420, 0)
-                font.letterSpacing: 0.3
-                elide: Text.ElideRight
+
+                Text {
+                    id: dot
+
+                    visible: appText.visible && ageText.visible
+                    text: "·"
+                    color: card.tones.dimInk
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fs(11)
+                }
+
+                Text {
+                    id: ageText
+
+                    readonly property string age: (Prefs.notifTimestamps && card.notification) ? Notifs.relLabel(card.notification.id) : ""
+
+                    visible: text !== ""
+                    text: ageText.age
+                    color: card.tones.dimInk
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fs(11)
+                    font.variableAxes: Theme.axes(Theme.fs(11), 450, 0)
+                }
+
             }
 
             Item {
                 id: trailingHolder
 
                 anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: childrenRect.width
                 implicitHeight: childrenRect.height
                 width: implicitWidth
                 height: implicitHeight
             }
 
-            Item {
+            NotifGhostButton {
                 id: closeButton
 
                 anchors.right: parent.right
-                anchors.top: parent.top
-                width: Theme.dp(22)
-                height: Theme.dp(22)
+                anchors.rightMargin: -Theme.dp(6)
+                anchors.verticalCenter: parent.verticalCenter
+                size: Theme.dp(28)
+                iconSize: Theme.dp(16)
+                iconPath: Notifs.icons.close
+                tint: card.tones.subInk
                 visible: card.showClose && card.interactive && !card.hasTrailing
+                opacity: hover.hovered || closeButton.hovered ? 1 : 0
+                onClicked: Notifs.dismiss(card.notification)
 
-                NotifIcon {
-                    anchors.centerIn: parent
-                    size: Theme.dp(15)
-                    path: Notifs.icons.close
-                    color: closeArea.containsMouse ? Theme.text : Theme.subtextDim
-                    opacity: hover.hovered ? 1 : 0
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Theme.ms(140)
-                        }
-
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.ms(140)
                     }
 
-                }
-
-                MouseArea {
-                    id: closeArea
-
-                    anchors.fill: parent
-                    anchors.margins: -Theme.dp(3)
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Notifs.dismiss(card.notification)
                 }
 
             }
 
         }
 
+        Item {
+            width: parent.width
+            height: Theme.dp(2)
+            visible: headLine.visible
+        }
+
         Text {
-            width: parent.width - card.textLeft
-            x: card.textLeft
-            visible: card.summary !== "" || card.redacted
-            text: card.redacted ? I18n.tr("New notification") : card.summary
-            color: Theme.text
+            width: parent.width
+            visible: !card.summaryInHead && (card.summary !== "" || card.redacted)
+            text: card.summaryText
+            color: card.tones.ink
             font.family: Theme.fontFamily
             font.weight: Font.DemiBold
-            font.pixelSize: Theme.fs(12)
-            font.variableAxes: Theme.axes(Theme.fs(12), 600, 0)
+            font.pixelSize: Theme.fs(13)
+            font.variableAxes: Theme.axes(Theme.fs(13), 600, 0)
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
         }
 
+        Item {
+            width: parent.width
+            height: Theme.dp(2)
+            visible: bodyText.visible
+        }
+
         Text {
-            width: parent.width - card.textLeft
-            x: card.textLeft
+            id: bodyText
+
+            width: parent.width
             visible: card.body !== "" && Prefs.toastShowBody && !card.redacted
             text: card.body
-            color: Theme.subtext
+            color: card.tones.subInk
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fs(11)
-            font.variableAxes: Theme.axes(Theme.fs(11), 420, 0)
-            lineHeight: 1.15
+            font.pixelSize: Theme.fs(12)
+            font.variableAxes: Theme.axes(Theme.fs(12), 420, 0)
+            lineHeight: 1.18
             wrapMode: Text.WordWrap
             maximumLineCount: card.bodyLines > 0 ? card.bodyLines : 99
             elide: Text.ElideRight
@@ -243,32 +295,32 @@ Item {
 
         Item {
             width: parent.width
-            height: Theme.dp(4)
+            height: Theme.dp(10)
             visible: card.progress >= 0
         }
 
         NotifProgress {
-            width: parent.width - card.textLeft
-            x: card.textLeft
+            width: parent.width
             visible: card.progress >= 0
             value: card.progress
-            color: card.tint
+            color: card.tones.progress
+            trackColor: card.tones.track
         }
 
         Item {
             width: parent.width
-            height: Theme.dp(6)
-            visible: actionRow.hasAny
+            height: Theme.dp(12)
+            visible: actionRow.visible && actionRow.hasAny
         }
 
         NotifActions {
             id: actionRow
 
-            width: parent.width - card.textLeft
-            x: card.textLeft
+            width: parent.width
             visible: Prefs.toastShowActions && card.interactive
             notification: card.notification
             actionList: card.actionList
+            tones: card.tones
             onReplyToggled: (open) => {
                 card.replyOpen = open;
                 card.replyToggled(open);

@@ -2,6 +2,203 @@
 
 All notable changes to Lucid are recorded here, newest first.
 
+## v1.21.2 — 2026-11-28
+
+**A screen that dozes, and notifications made over.** When the idle settings
+turn the screen off, it now dims to an always-on display instead: the time,
+the date and what is going on, dim on true black, back the moment you touch
+anything. The notification centre is rebuilt in Material You, with each app's
+notifications as one connected stack, and with the bar off they pop up in the
+corner. Calendars you keep elsewhere show beside your reminders, edit mode has
+a sheet for the wallpaper, Spotify can wear Lucid's colours, and a quiet
+desktop is quiet again.
+
+Three of the pull requests in this one are from **Ciro Rivera**: subscribed
+calendars and two fixes. Their entries end in the pull request's number. Thank
+you, and thank you @emuwar-alt, @diamond3500, @MKernt, @singhalsparsh and
+@mohammedbakri123, whose reports and requests are answered here.
+
+### Always-on display
+
+- **The screen dozes instead of going dark.** When *Settings → Idle* turns the
+  screen off, it now dims to an always-on display instead: the time in the lock
+  screen's own clock, the date, and a line of what is going on (the weather,
+  the battery, the next alarm, the apps that wrote to you and what is
+  playing), dim on true black, over the desktop and the lock screen alike. Any
+  key, a click or a nudge of the mouse brings it straight back, and a password
+  typed into the dark goes on into the field. The *Always-on display* switch
+  under *Screen off after* puts the dark screen back. (#135)
+- **Easy on the panel.** The backlight sinks with it, never up, and comes back
+  with you; everything shifts a few pixels every minute so nothing burns into
+  an OLED, and the lock screen underneath stops drawing altogether. If the
+  shell cannot be reached, the screen simply goes off as before.
+  `qs ipc call aod doze` shows it on demand, and `wake`, `toggle`, `on`,
+  `off` and `status` work from a script or a keybind.
+
+### Bar
+
+- **Switch the bar off from a keybind.** `qs ipc call bar toggle` flips the
+  Bar switch in Settings, on every display, so you can bind it to any key;
+  `on`, `off` and `isEnabled` work from a script. (#143)
+- **The bar slides away instead of vanishing.** Switched off, it slides out
+  past the screen edge, and your windows take its room once it has gone;
+  switched on, it slides back in. Auto-hide and moving the bar to the other
+  edge leave the same way, picking up speed as they go rather than darting
+  off and trailing at the edge.
+- **No more stutter when the bar slides.** Auto-hide's slide stuttered and
+  ran at less than half speed, because the workspace overview resized its
+  window on every frame of it. It now runs smoothly and on time.
+- **Notifications with the bar off.** With the bar switched off, notifications
+  used to arrive without a popup. They now pop up in the bottom-right corner
+  as cards like the screenshot preview's, newest by the corner, sliding in from
+  the edge; swipe one right to dismiss it, rest the pointer on them to keep
+  them up. They stand above a screenshot's card when both are there.
+
+### Notifications
+
+- **A new notification centre.** The shade is rebuilt in Material You. Each
+  app's notifications are one connected stack: cards joined by thin seams,
+  round at the ends and tight where they meet. A collapsed stack shows the
+  newest card in full with the next two as single lines under it, and a count
+  pill that opens it; open, the stack gets a heading with the app, its count
+  and a button that clears just that app. What came in during the last few
+  minutes sits on the accent colour, critical ones on the error colour.
+- **Cards that read at a glance.** The app's icon sits in a tonal circle, and
+  a picture a chat sends (a face, a photo) fills the circle with the app's
+  icon on its corner. Titles and text are larger, the app's name is in the
+  accent with how long ago beside it, actions are filled pills, and the
+  close button shows when you point at a card. Popups, the corner cards and
+  the lock screen use the same card.
+- **A proper header and footer.** A large title with what is going on under it
+  (how many from how many apps, or that Do Not Disturb or quiet hours are
+  holding them), Do Not Disturb and Settings as round buttons, the section
+  names in the accent, and *Expand all*/*Collapse all* and *Clear all* as
+  pills along the bottom. With nothing waiting, a bell rings once as the
+  shade opens.
+- **Fixed: cards stuck half faded.** The shade and the lock screen's list
+  could leave every card below the first one half transparent after a
+  notification came in or a stack opened. They always finish fading in now.
+- **Fixed: popups landing on top of each other.** When three or more popups
+  were up, a card could grow after it arrived and the next one was drawn over
+  it. Each card now makes its own room and glides into place.
+
+### Toasts
+
+- **Toasts you notice.** A toast for something the machine did on its own (a
+  keyboard layout, a USB drive, the camera, copied text) now lands filled with
+  the accent colour, holds a moment, then draws back into the disc behind its
+  icon, its words changing colour as the edge passes them. A warning lands in
+  the error colour with a short shake, a toast that changes in place flashes
+  again, and they stay up a little longer.
+- The Wi-Fi toast draws the bar's Wi-Fi icon, with as many bars as the signal
+  has.
+
+### Edit mode
+
+- **A sheet for the wallpaper.** *Wallpaper* on edit mode's toolbar now opens
+  a sheet of its own beside the desktop, like the bar's and the dock's: your
+  wallpapers two to a row with the settings for them, and *Try the picker* to
+  open the launcher's picker and see it in the style you set. *Revert* and
+  *Undo* cover its settings. `qs ipc call edit wallpaper` opens it.
+- **Add several wallpapers at once.** *Add wallpaper*, here and in *Settings →
+  Theme*, takes more than one picture or video: one is put on, several are
+  added to choose from.
+- A sheet's list fades out at its ends while there is more to scroll, instead
+  of being cut off flat at the edge.
+
+### New defaults
+
+- **A new install starts with a different bar, dock, windows and OSD.** The
+  bar sits closer to the top with more room at the sides, and its contents are
+  a touch larger. The clock is on one line with a short date, the tray shows
+  each app's icon, notifications show as a dot, and the media panel turns the
+  cover as a record. The dock is a notch that tucks away while a window is in
+  the way, with its icons on tiles and no magnification. Volume, brightness
+  and lock-key changes rise out of the bottom edge as a notch as well, the
+  dock itself turning into it. Windows sit closer together, without shadows,
+  with a faint border on the ones out of focus; a pinned window's border is in
+  the accent, and a window asking for attention gets no tab or ripple.
+  Settings you have already made stay as they are, and *Reset* on the Bar,
+  Dock and Windows pages and on *OSD style* now goes back to these.
+
+### Calendars
+
+- **Your other calendars, beside your reminders.** *Settings → Date & time →
+  Calendars* takes a calendar's private iCal link (Google, Outlook, iCloud,
+  Proton, Nextcloud and most others give one), and its events show in the
+  bar's calendar, the Today tab, the lock screen, the control centre and the
+  widgets, all-day ones first. They update every 30 minutes, stay put while
+  you are offline, and are read-only: they never ring, and you change them
+  where they come from. A button beside the day in the bar's calendar opens
+  the card. By Ciro Rivera in #140.
+
+### Spotify
+
+- **Spotify in Lucid's colours.** Lucid has a Spicetify theme of its own:
+  Spotify in Material You, laid out like Lumen, with Material icons, a seek bar
+  that waves while it plays, and Lucid's motion. It recolours with every
+  wallpaper or theme change while Spotify is open. The installer puts it in
+  place whenever Spicetify is installed, and the Lucid look switches Spotify to
+  it, unless you already chose another Spicetify theme.
+- Spotify's own menus (the *...* menu among them) lost the frosted frame
+  Hyprland drew round them.
+
+### Fixes
+
+- The steps along the top of *Settings → Idle* (Dim, Lock, Screen off,
+  Suspend) were always shown in English.
+- **The login screen speaks your language.** It said *Type to sign in*,
+  *Restart* and *Shut down* in English whatever language Lucid was set to. It
+  now uses the language of the account picked on it and changes when you pick
+  another; an account that has not signed in since this update follows the
+  machine's language. The lock screen, the login screen and the always-on
+  display also write the date the way your language does (*jueves, 26 de
+  noviembre*), use its AM/PM, and ask *¿Reiniciar?* before a restart. The
+  login screen picks this up from the installer's SDDM step, or
+  `sudo bash support/sddm/install-theme.sh` on its own. (#132)
+- **A quiet desktop is quiet again.** With nothing happening, the shell kept
+  redrawing the bar dozens of times a second and kept an animation running for
+  the hidden password dialog, which made the pointer feel heavy on
+  high-refresh screens. It now draws about once a second at rest: in testing
+  at 144 Hz its CPU use went from about 9% to under 1%, and Hyprland's from
+  about 4% to almost none. The colon in the bar clock now blinks instead of
+  fading. (#141)
+- On NVIDIA's open kernel modules (the default driver on current Arch and
+  CachyOS), Lucid did not recognise the driver and kept the shell's animations
+  at 60 fps. It now uses the smoother Vulkan renderer there too, as it already
+  did with the older driver.
+- **Changing the wallpaper no longer crashes Hyprland.** With *Find the
+  pointer* on, Hyprland could go down a moment after a wallpaper or theme
+  change, more often when you changed them quickly one after another. Lucid
+  reloads Hyprland's settings for the new colours while it recolours the
+  pointer, and the two could meet at the moment the cursor plugin reads the
+  pointer theme. Every reload Lucid makes (the wallpaper, Settings, Super+R)
+  now waits for the pointer to finish. (#137, #142)
+- With nothing playing, Lucid asked the sound server about its devices over
+  and over, since each of its own questions counted as a change. It now only
+  asks when something changes. (#138)
+- A label too long for its share of a row of choices ("Entre semana") no
+  longer runs out of its button; the button takes the width it needs. (#139)
+- "Tomorrow" on the lock screen, the Today tab and the control centre now
+  counts days on the calendar, so 00:30 the day after tomorrow is no longer
+  "tomorrow".
+- Lumen keeps each tab's place: switching tabs no longer throws a folder back
+  to the top.
+- The desktop's right-click menu grows out of the click without a wobble.
+
+### Upgrading
+
+- **Subscribed calendars** need `python-dateutil`, which the installer now
+  adds: `sudo pacman -S python-dateutil`. Without it, each calendar says so.
+- **The wallpapers have new names** that say what each one shows. The
+  installer copies only pictures you don't already have, whatever they are
+  called, so the ones an earlier install left in `~/Pictures/wallpapers` are
+  not doubled; the six new ones in matugen and pywal arrive beside them.
+- **Spotify's theme** needs `spicetify-cli`, and Spotify's folder has to be
+  yours for Spicetify to patch it: the installer asks before it runs
+  `sudo chown`. A Spotify update brings its own look back until the next
+  `spicetify apply`.
+
 ## v1.21.1 — 2026-11-22
 
 **The lock screen, made yours, and Lucid in your language.** The lock screen

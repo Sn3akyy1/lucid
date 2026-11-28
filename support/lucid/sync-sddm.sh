@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sync-sddm.sh [--check] [--missing] [palette.json]
-# sync-sddm.sh --lock <layout.json> [weather.json]
+# sync-sddm.sh --lock <layout.json> [weather.json] [language]
 #
 # paints the active SDDM theme from the palette Lucid last applied. sddm runs
 # before anyone logs in, so it cannot read a per-user palette - the colours
@@ -26,8 +26,9 @@
 # next wallpaper change.
 #
 # --lock sends the lock screen's layout (and, if given, the last weather
-# reading) to this account's users/<name>/lock.conf, and nothing else: no qs,
-# no wallpaper. the shell runs it a moment after every edit. it prints one of
+# reading and the language the shell speaks, a code like es or pt_BR) to this
+# account's users/<name>/lock.conf, and nothing else: no qs, no wallpaper. the
+# shell runs it a moment after every edit. it prints one of
 #   lock ok | lock old (the installed theme predates layouts) | lock readonly |
 #   lock notheme | lock notlucid | lock bad (the json would not parse)
 #
@@ -55,6 +56,9 @@ done
 if [[ $LOCK -eq 1 ]]; then
     LOCK_LAYOUT="${1:-}"
     LOCK_WEATHER="${2:-}"
+    LOCK_LANG="${3:-}"
+    # only ever a language code; anything else and the greeter keeps its own
+    [[ "$LOCK_LANG" =~ ^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})?$ ]] || LOCK_LANG=""
     set --
 fi
 # --lock speaks its own words, whether or not anything could be done
@@ -131,6 +135,7 @@ for a in sys.argv[1:]:
             echo "# written by sync-sddm.sh --lock from $ME's shell. edits are overwritten."
             echo "layout=$(printf '%s' "$LOCK_LAYOUT" | base64 -w0)"
             [[ -n "$LOCK_WEATHER" ]] && echo "weather=$(printf '%s' "$LOCK_WEATHER" | base64 -w0)"
+            [[ -n "$LOCK_LANG" ]] && echo "language=$LOCK_LANG"
             echo "stamp=$(date +%s)"
         } > "$TMPL"
         chmod 644 "$TMPL"

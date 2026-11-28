@@ -90,6 +90,10 @@ def catalog():
     ff = profile(".mozilla/firefox", "*.default-release")
     zen = zen_profile()
     starship_hook = 'for sh in fish bash zsh; do pkill -WINCH -x "$sh" 2>/dev/null; done; true'
+    # spicetify copies the colours into Spotify's folder, where Lucid's theme
+    # script picks them up live; another spicetify theme is left alone
+    spotify_hook = ('[ "$(spicetify config current_theme 2>/dev/null)" = Lucid ] '
+                    '&& spicetify -q -n refresh >/dev/null 2>&1; true')
     entries = [
         ("quickshell", "Lucid's own palette", "quickshell-colors.json", "~/.cache/quickshell/matugen.json", "always", ""),
         ("vscode-raw", "VSCodium and VS Code", "vscode-colors", "~/.cache/matugen/vscode-colors", "always", ""),
@@ -115,6 +119,8 @@ def catalog():
         ("qt6ct", "Qt apps (qt6ct)", "qt6ct-colors.conf", "~/.config/qt6ct/colors/lucid.conf", "cmd:qt6ct",
          "touch -c ~/.config/qt6ct/qt6ct.conf"),
         ("kde", "KDE apps", "kde-colors.colors", "~/.local/share/color-schemes/Lucid.colors", "cmd:qt6ct", ""),
+        ("spicetify-lucid", "Spotify (Spicetify)", "spicetify-colors.ini", "~/.config/spicetify/Themes/Lucid/color.ini",
+         "dir:~/.config/spicetify/Themes/Lucid", spotify_hook),
         ("firefox-website-colors", "Firefox", "firefox-colors.css",
          str(ff / "chrome/colors.css") if ff else "", "profile" if ff else "never", ""),
         ("zen", "Zen Browser", "zen-userchrome.css",

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """pickfile.py - asks the desktop's own file chooser for one path.
 
-usage: pickfile.py [--save | --directory] [--title T] [--filter "Label=pat,pat"] [--file PATH]
+usage: pickfile.py [--save | --directory | --multiple] [--title T] [--filter "Label=pat,pat"] [--file PATH]
 
 prints the chosen path and nothing else, and nothing at all when the dialog is
-cancelled. the xdg portal comes first, so the chooser is whichever one the
+cancelled. --multiple lets several files be picked, printed one a line. the xdg portal comes first, so the chooser is whichever one the
 desktop is set to use; zenity and then kdialog stand in when no portal answers.
 a filter entry with a "/" in it is a mime type, anything else a glob.
 --directory asks for a folder, starting in --file when given.
@@ -60,7 +60,7 @@ def filters(spec):
 
 
 def portal(args):
-    """the portal's answer: a path, "" when cancelled. raises Unavailable."""
+    """the portal's answer: the chosen paths, [] when cancelled. raises Unavailable."""
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     except GLib.Error as e:
@@ -70,13 +70,13 @@ def portal(args):
     who = bus.get_unique_name()[1:].replace(".", "_")
     expected = "%s/request/%s/%s" % (PORTAL_PATH, who, token)
     loop = GLib.MainLoop()
-    state = {"path": "", "handle": expected, "sub": None}
+    state = {"paths": [], "handle": expected, "sub": None}
 
     def responded(_c, _s, _p, _i, _sig, params):
         code, results = params.unpack()
         uris = results.get("uris", []) if code == 0 else []
-        if uris:
-            state["path"] = Gio.File.new_for_uri(uris[0]).get_path() or ""
+        paths = [Gio.File.new_for_uri(u).get_path() for u in uris]
+        state["paths"] = [p for p in paths if p][:None if args.multiple else 1]
         loop.quit()
 
     def watch(path):
@@ -99,6 +99,8 @@ def portal(args):
         folder, name = os.path.split(os.path.abspath(args.file))
         opts["current_name"] = GLib.Variant("s", name)
         opts["current_folder"] = GLib.Variant("ay", os.fsencode(folder) + b"\0")
+    if args.multiple and not args.save:
+        opts["multiple"] = GLib.Variant("b", True)
     if args.directory:
         opts["directory"] = GLib.Variant("b", True)
         if args.file:
@@ -131,7 +133,7 @@ def portal(args):
         signal_add(GLib.PRIORITY_DEFAULT, sig, close)
 
     loop.run()
-    return state["path"]
+    return state["paths"]
 
 
 def zenity(args):
@@ -144,6 +146,8 @@ def zenity(args):
         cmd.append("--save")
         if args.file:
             cmd.append("--filename=" + args.file)
+    elif args.multiple:
+        cmd += ["--multiple", "--separator=\n"]
     flt = filters(args.filter)
     if flt:
         globs = []
@@ -157,7 +161,10 @@ def zenity(args):
 def kdialog(args):
     start = args.file or os.path.expanduser("~")
     mode = "--getexistingdirectory" if args.directory else ("--getsavefilename" if args.save else "--getopenfilename")
-    cmd = ["kdialog", "--title", args.title, mode, start]
+    cmd = ["kdialog", "--title", args.title]
+    if args.multiple and not args.save:
+        cmd += ["--multiple", "--separate-output"]
+    cmd += [mode, start]
     flt = filters(args.filter)
     if flt:
         cmd.append(" ".join(p for _, p in flt[1]))
@@ -168,14 +175,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--directory", action="store_true")
+    ap.add_argument("--multiple", action="store_true")
     ap.add_argument("--title", default="Choose a file")
     ap.add_argument("--filter", default="")
     ap.add_argument("--file", default="")
     args = ap.parse_args()
 
     try:
-        path = portal(args)
-        if path:
+        for path in portal(args):
             print(path)
         return 0
     except Unavailable as e:

@@ -264,7 +264,17 @@ else
         > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 fi
 
-(( HYPR )) && { hyprctl reload &>/dev/null || true; }
+# in turn with the pointer's setcursors, which are recolouring it right now: a
+# reload can set the cursor plugin loading its copy of the theme, and a
+# setcursor meanwhile takes Hyprland down (#142)
+if (( HYPR )); then
+    ct="$HOME/.config/quickshell/lucidprefs/cursortheme.py"
+    if [[ -f "$ct" ]] && command -v python3 &>/dev/null; then
+        python3 "$ct" reload &>/dev/null || true
+    else
+        hyprctl reload &>/dev/null || true
+    fi
+fi
 
 # gtk4 and libadwaita reread ~/.config/gtk-4.0/gtk.css when the colour scheme
 # changes, so flip it and back (apply-theme.sh does the same for its own write)

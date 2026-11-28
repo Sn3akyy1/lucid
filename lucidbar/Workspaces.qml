@@ -249,7 +249,9 @@ Item {
     // where the card stops under the bar
     readonly property int slideGap: Theme.dp(Prefs.barPopupGap)
     // where it hangs on screen: under a top bar, or near the top over a bottom one
-    readonly property real slideRestY: Prefs.barBottom || !root.hostWindow ? root.slideGap * 2 : root.hostWindow.margins.top + root.y + root.compactHeight + root.slideGap
+    // from where the row rests, not where it is: the overview's window is sized by
+    // this, and following the row as it slides resized that window every frame
+    readonly property real slideRestY: Prefs.barBottom || !root.hostWindow ? root.slideGap * 2 : root.hostWindow.margins.top + (root.hostWindow.topInset !== undefined ? root.hostWindow.topInset : root.y) + root.compactHeight + root.slideGap
     // the overview's own surface, once the bar has made it
     readonly property var overviewWin: overviewLoader.item
     // the wallpaper each tile shows: a live one's still frame is fine here

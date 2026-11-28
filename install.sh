@@ -1439,6 +1439,27 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                                 'touch -c ~/.config/qt6ct/qt6ct.conf'
     add_template kde            "$TPL/kde-colors.colors"       '~/.local/share/color-schemes/Lucid.colors' "cmd:qt6ct"
 
+    # spotify - Lucid's own spicetify theme. its colours are a template like any
+    # other: the hook has spicetify rewrite colors.css in Spotify's folder, and
+    # the theme's script swaps that into the running client. the folder is only
+    # replaced while it is still the one Lucid put there (.lucid), and its
+    # colours are kept, the template rewrites them on every theme change
+    if command -v spicetify &>/dev/null; then
+        SPICE_THEME="$HOME/.config/spicetify/Themes/Lucid"
+        if [[ ! -e "$SPICE_THEME" || -f "$SPICE_THEME/.lucid" ]]; then
+            mkdir -p "$SPICE_THEME"
+            for f in user.css theme.js .lucid; do
+                install -m644 "$SRC/support/spicetify/Lucid/$f" "$SPICE_THEME/$f"
+            done
+            [[ -f "$SPICE_THEME/color.ini" ]] || install -m644 "$SRC/support/spicetify/Lucid/color.ini" "$SPICE_THEME/color.ini"
+            say "  spotify theme   -> $SPICE_THEME"
+        else
+            warn "  $SPICE_THEME is another theme of that name; Lucid's stays in support/spicetify/Lucid"
+        fi
+    fi
+    add_template spicetify-lucid "$TPL/spicetify-colors.ini"   '~/.config/spicetify/Themes/Lucid/color.ini' "dir:$HOME/.config/spicetify/Themes/Lucid" \
+                                '[ "$(spicetify config current_theme 2>/dev/null)" = Lucid ] && spicetify -q -n refresh >/dev/null 2>&1; true'
+
     if [[ -n "$FF_PROFILE" ]]; then
         add_template firefox-website-colors "$TPL/firefox-colors.css" "$FF_PROFILE/chrome/colors.css"
     else
@@ -1524,7 +1545,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     # --- the look: terminal + prompt + blur -------------------------------
     # each piece is additive and backed up first, because these are files the
     # user owns and may already have tuned
-    if [[ $WITH_LOOK -eq 1 ]] && ask "  Apply the Lucid look (kitty, starship prompt, fastfetch, VSCode theme, GTK theme + icons)?"; then
+    if [[ $WITH_LOOK -eq 1 ]] && ask "  Apply the Lucid look (kitty, starship prompt, fastfetch, VSCode and Spotify themes, GTK theme + icons)?"; then
 
         # --- gtk theme + icons --------------------------------------------
         # gtk reads three places and they disagree happily. under hyprland
@@ -1725,6 +1746,38 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         vscode_wire code     "$HOME/.config/Code/User/settings.json"
         vscode_wire code-oss "$HOME/.config/Code - OSS/User/settings.json"
 
+        # spotify - spicetify switches to Lucid's theme, but only over its own
+        # default: a theme someone picked stays theirs. patching needs Spotify's
+        # app folder writable, which a packaged Spotify only is after a sudo,
+        # and a Spotify update puts the stock one back until the next apply
+        if command -v spicetify &>/dev/null && [[ -f "$HOME/.config/spicetify/Themes/Lucid/.lucid" ]]; then
+            spice_theme=$(spicetify config current_theme 2>/dev/null || true)
+            if [[ -z "$spice_theme" || "$spice_theme" == SpicetifyDefault || "$spice_theme" == Lucid ]]; then
+                spicetify -q config current_theme Lucid color_scheme lucid inject_css 1 replace_colors 1 inject_theme_js 1 || true
+                spice_app=$(spicetify config spotify_path 2>/dev/null || true)
+                spice_app="${spice_app%/}"
+                if [[ -n "$spice_app" && -d "$spice_app/Apps" ]]; then
+                    if [[ ! -w "$spice_app/Apps" ]] \
+                        && ask "  Let Spicetify theme Spotify? (makes you the owner of $spice_app/Apps, needs sudo)"; then
+                        sudo chown -R "$USER" "$spice_app/Apps" || warn "  could not take $spice_app/Apps"
+                    fi
+                    if [[ -w "$spice_app/Apps" ]]; then
+                        # a patched Spotify takes the theme with apply; a
+                        # stock one needs its backup made first
+                        if spicetify -q -n apply &>/dev/null || spicetify -q -n backup apply &>/dev/null; then
+                            say "  spotify -> Lucid's theme (it shows once Spotify restarts)"
+                        else
+                            warn "  spicetify could not patch Spotify; run: spicetify backup apply"
+                        fi
+                    else
+                        warn "  Spotify's folder isn't yours, so it keeps its own look; for Lucid's: sudo chown -R \$USER $spice_app/Apps && spicetify backup apply"
+                    fi
+                fi
+            else
+                say "  ${dim}spicetify uses $spice_theme; Lucid's: spicetify config current_theme Lucid color_scheme lucid && spicetify apply${r}"
+            fi
+        fi
+
         # starship - the prompt shape ships here; sync-starship.sh rewrites
         # only its [palettes.colors] block on every theme change, so this
         # file is what makes the prompt look like Lucid's
@@ -1881,13 +1934,22 @@ if [[ $WITH_WALLPAPERS -eq 1 && -d "$SRC/wallpapers" ]]; then
         [[ -d "$dir" ]] || continue
         theme="$(basename "$dir")"
         mkdir -p "$PICTURES_DIR/$theme"
+        # a picture already in the folder under another name is already there:
+        # the wallpapers were renamed, and an earlier install keeps the old names
+        unset wall_have
+        declare -A wall_have=()
+        while IFS= read -r -d '' f; do
+            wall_have[$(sha1sum < "$f" | cut -c1-40)]=1
+        done < <(find "$PICTURES_DIR/$theme" -maxdepth 1 -type f -print0)
         for pic in "$dir"*; do
             [[ -f "$pic" ]] || continue
             dest="$PICTURES_DIR/$theme/$(basename "$pic")"
-            if [[ -e "$dest" ]]; then
+            sum=$(sha1sum < "$pic" | cut -c1-40)
+            if [[ -e "$dest" || -n "${wall_have[$sum]:-}" ]]; then
                 WALL_KEPT=$((WALL_KEPT + 1))
             else
                 cp "$pic" "$dest"
+                wall_have[$sum]=1
                 WALL_NEW=$((WALL_NEW + 1))
             fi
         done

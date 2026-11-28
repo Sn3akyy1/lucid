@@ -206,14 +206,18 @@ Singleton {
         return h + ":" + String(r.minute).padStart(2, "0") + " " + (r.hour < 12 ? I18n.tr("AM") : I18n.tr("PM"));
     }
 
-    function untilText(at) {
+    // a day or more off counts in calendar days, so 00:30 the day after
+    // tomorrow is not "tomorrow"; an all-day event counts in days alone
+    function untilText(at, allDay) {
         if (!at)
             return "";
 
-        var mins = Math.round((at - Loc.now()) / 60000);
+        var now = Loc.now();
+        var days = Math.round((root.dayStart(at.getFullYear(), at.getMonth(), at.getDate()) - root.dayStart(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+        var mins = Math.round((at - now) / 60000);
         // only an all-day event under way is behind the clock and still coming up
-        if (mins < 0)
-            return I18n.tr("today");
+        if (allDay || mins < 0)
+            return days <= 0 ? I18n.tr("today") : (days === 1 ? I18n.tr("tomorrow") : I18n.tr("in %1 days", days));
 
         if (mins < 1)
             return I18n.tr("now");
@@ -222,10 +226,9 @@ Singleton {
             return I18n.tr("in %1 min", mins);
 
         var hrs = Math.round(mins / 60);
-        if (hrs < 24)
+        if (hrs < 24 || days < 1)
             return I18n.trn("in %1 hour", "in %1 hours", hrs);
 
-        var days = Math.round(hrs / 24);
         return days === 1 ? I18n.tr("tomorrow") : I18n.tr("in %1 days", days);
     }
 
@@ -267,7 +270,12 @@ Singleton {
             feedAgain.restart();
             return ;
         }
-        feedProc.command = ["python3", Qt.resolvedUrl("lucidprefs/calfeeds.py").toString().replace("file://", ""), JSON.stringify(root.feeds), feedCache.path];
+        // the links go in the environment, which only this user can read, not
+        // the command line, which any process on the machine can
+        feedProc.environment = {
+            "LUCID_CAL_FEEDS": JSON.stringify(root.feeds)
+        };
+        feedProc.command = ["python3", Qt.resolvedUrl("lucidprefs/calfeeds.py").toString().replace("file://", ""), "-", feedCache.path];
         root.feedsBusy = true;
         feedProc.running = true;
     }

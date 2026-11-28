@@ -1,5 +1,6 @@
 //@ pragma Env QSG_DISTANCEFIELD_ANTIALIASING=gray
 // qt's default subpixel text splits into colour fringes on translucent surfaces
+import "./lucidaod"
 import "./lucidbar"
 import "./luciddesktop"
 import "./luciddocks"
@@ -43,8 +44,9 @@ ShellRoot {
     // light, whose schedule runs whether or not the System pill is shown,
     // the sounds, so their ipc target answers before anything has played,
     // storage, which warns when space runs low and empties old trash, the
-    // alarms, which ring whether or not anything shows them, and the clock
-    // app's line, which has to be listening before the app is opened
+    // alarms, which ring whether or not anything shows them, the clock app's
+    // line, which has to be listening before the app is opened, and the
+    // always-on display, which watches the idle time whether or not it shows
     Component.onCompleted: {
         void KdeConnect.installed;
         void Bt.present;
@@ -68,6 +70,7 @@ ShellRoot {
         void Agenda.tick;
         void Alarms.tick;
         void ClockLink.peerCount;
+        void Aod.dozing;
         // sends this account's lock layout to the login screen once settled
         void LockStyle.preset;
         void Zones.offsets;
@@ -246,6 +249,28 @@ ShellRoot {
 
     }
 
+    // the bar switch in Settings, for a keybind: every display's bar goes with it
+    IpcHandler {
+        target: "bar"
+
+        function toggle(): void {
+            Prefs.setSurface("barEnabled", !Prefs.barEnabled);
+        }
+
+        function on(): void {
+            Prefs.setSurface("barEnabled", true);
+        }
+
+        function off(): void {
+            Prefs.setSurface("barEnabled", false);
+        }
+
+        function isEnabled(): bool {
+            return Prefs.barEnabled;
+        }
+
+    }
+
     IpcHandler {
         target: "controlcentre"
 
@@ -308,7 +333,7 @@ ShellRoot {
                 when: bar.modelData !== "" || Monitors.barPlacement !== null
             }
 
-            visible: Prefs.loaded && Prefs.barEnabled && Monitors.surfacesUp
+            visible: Prefs.loaded && bar.barUp && Monitors.surfacesUp
             property bool laidOut: false
             // stand-ins take room in edit mode, so this asks after the modules themselves
             readonly property bool anyModuleShown: Prefs.barZones.some((zone) => {
@@ -1034,26 +1059,94 @@ ShellRoot {
                 onTriggered: bar.heldByPointer = bar.pointerOnBar
             }
 
-            readonly property bool barRevealed: (!Prefs.barAutoHide || bar.barBusy || bar.heldByPointer || Edit.active) && !Prefs.barRelocating
-            // auto-hide puts the window's top at the screen's own edge and lowers
-            // the row by the gap instead, so the bar slides out from the edge
-            // rather than appearing at the gap's lower line
-            readonly property real topInset: Prefs.barAutoHide ? Prefs.effectiveBarTopMargin : 0
+            // the bar switch, as the window carries it out. switched off, the row slides
+            // away and the window goes once it is out of sight; switched on, the window
+            // is up a beat before the row comes in, or the first frames of the slide
+            // are spent before there is a surface to show them. plain flags set only
+            // here: a binding on the switch could drop the window before the slide
+            property bool barUp: true
+            property bool barIn: true
+
+            Connections {
+                function onBarEnabledChanged() {
+                    if (!Prefs.loaded || !bar.laidOut) {
+                        bar.barUp = Prefs.barEnabled;
+                        bar.barIn = Prefs.barEnabled;
+                        return ;
+                    }
+                    if (Prefs.barEnabled) {
+                        departTimer.stop();
+                        if (bar.barUp) {
+                            bar.barIn = true;
+                        } else {
+                            bar.barUp = true;
+                            arriveTimer.restart();
+                        }
+                    } else {
+                        arriveTimer.stop();
+                        bar.shutPanels();
+                        bar.barIn = false;
+                        departTimer.restart();
+                    }
+                }
+
+                target: Prefs
+            }
+
+            Timer {
+                id: arriveTimer
+
+                interval: 60
+                onTriggered: bar.barIn = true
+            }
+
+            Timer {
+                id: departTimer
+
+                interval: bar.slideOutMs + Theme.ms(40)
+                onTriggered: bar.barUp = false
+            }
+
+            // an open panel or menu would leave with the row, so switching off shuts them
+            function shutPanels() {
+                bar.modules.forEach((m) => {
+                    if (m.expanded === true)
+                        m.expanded = false;
+
+                    if (typeof m.closeMenu === "function")
+                        m.closeMenu();
+
+                });
+            }
+
+            readonly property bool barRevealed: bar.barIn && (!Prefs.barAutoHide || bar.barBusy || bar.heldByPointer || Edit.active) && !Prefs.barRelocating
+            // the window's top is the screen's own edge and the row is lowered by
+            // the gap, so a bar going away (auto-hide, switched off, to the other
+            // edge) slides out from the edge rather than at the gap's lower line
+            readonly property real topInset: Prefs.effectiveBarTopMargin
             // where the compact row sits in the window: below the gap while out,
             // and past the window's top edge while hidden, so it clips away for free
             property real rowY: bar.barRevealed ? bar.topInset : -(Theme.dp(Prefs.barHeight) + Theme.dp(4))
+            // coming in it settles, going away it picks up speed and is gone
+            readonly property int slideInMs: Theme.durLong
+            readonly property int slideOutMs: Theme.durMedium
 
             Behavior on rowY {
                 NumberAnimation {
-                    duration: Theme.durLong
+                    id: rowSlide
+
+                    duration: bar.slideInMs
                     easing.type: Easing.Bezier
-                    // leaving for the other edge it picks up speed, so it is seen to go
-                    easing.bezierCurve: Prefs.barRelocating ? Theme.easeEmphasizedAccel : Theme.easeEmphasizedDecel
+                    easing.bezierCurve: Theme.easeEmphasizedDecel
                 }
 
             }
 
+            // the slide's timing is set here, not bound: a binding on barRevealed
+            // would still hold the last direction when the slide starts
             onBarRevealedChanged: {
+                rowSlide.duration = bar.barRevealed ? bar.slideInMs : bar.slideOutMs;
+                rowSlide.easing.bezierCurve = bar.barRevealed ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
                 if (bar.barRevealed) {
                     bar.slidingAway = false;
                     slideAwayTimer.stop();
@@ -1066,11 +1159,13 @@ ShellRoot {
             Timer {
                 id: slideAwayTimer
 
-                interval: Theme.durLong
+                interval: bar.slideOutMs
                 onTriggered: bar.slidingAway = false
             }
 
             Component.onCompleted: {
+                bar.barUp = Prefs.barEnabled;
+                bar.barIn = Prefs.barEnabled;
                 bar.contentItem.transform = [barMirror];
                 laidOutTimer.start();
             }
@@ -1083,9 +1178,11 @@ ShellRoot {
             }
 
             color: "transparent"
-            implicitHeight: bar.screen ? bar.screen.height - (Prefs.barBottom ? bar.margins.bottom : bar.margins.top) : Theme.dp(800)
-            // auto-hide first, so a hiding bar never writes its zone again
-            exclusiveZone: (!Prefs.barAutoHide && Prefs.barEnabled && bar.anyModuleShown) ? Theme.dp(Prefs.barHeight) + Prefs.shellGap : 0
+            implicitHeight: bar.screen ? bar.screen.height : Theme.dp(800)
+            // auto-hide first, so a hiding bar never writes its zone again. the zone
+            // takes in the gap, the window being at the edge. switched off, it is
+            // kept until the row is gone, so the windows rise into an empty space
+            exclusiveZone: (!Prefs.barAutoHide && bar.barUp && bar.anyModuleShown) ? bar.topInset + Theme.dp(Prefs.barHeight) + Prefs.shellGap : 0
             // a hiding bar comes out of the edge itself, not above a dock's zone
             exclusionMode: (bar.exclusionTick, Prefs.barAutoHide) ? ExclusionMode.Ignore : ExclusionMode.Normal
 
@@ -1094,11 +1191,6 @@ ShellRoot {
                 bottom: Prefs.barBottom
                 left: true
                 right: true
-            }
-
-            margins {
-                top: Prefs.barBottom ? 0 : Prefs.effectiveBarTopMargin - bar.topInset
-                bottom: Prefs.barBottom ? Prefs.effectiveBarTopMargin - bar.topInset : 0
             }
 
             // a bottom bar is the top bar mirrored: every shape keeps its maths,
@@ -2151,6 +2243,11 @@ ShellRoot {
         overlay: shotOverlay
     }
 
+    // the notification popups in the corner, while the bar is switched off
+    NotifCorner {
+        shotCards: shotCards
+    }
+
     PinBoard {
         id: shotPins
 
@@ -2234,6 +2331,9 @@ ShellRoot {
 
     Lock {
         id: lockMod
+    }
+
+    AodWindow {
     }
 
     Moji {

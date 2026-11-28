@@ -55,6 +55,13 @@ ICONS = {
     "launcher": "grid_view",
     "keys and shortcuts": "keyboard",
     "settings": "settings",
+    "always-on display": "bedtime",
+    "bar": "toolbar",
+    "toasts": "toast",
+    "new defaults": "restart_alt",
+    "calendars": "calendar_month",
+    "spotify": "music_note",
+    "fixes": "build",
 }
 
 # top-level sections the changelog keeps for itself: how to update is no news

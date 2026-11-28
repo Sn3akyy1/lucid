@@ -754,7 +754,7 @@ Singleton {
             property real fontScale: 1
             property real uiScale: 1
             property real cornerScale: 1
-            property real barContentScale: 1
+            property real barContentScale: 1.05
         }
 
     }

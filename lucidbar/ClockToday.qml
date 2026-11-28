@@ -466,7 +466,7 @@ Item {
                 LText {
                     role: "bodySmall"
                     color: Theme.subtext
-                    text: Agenda.next ? Agenda.next.at.toLocaleDateString(I18n.locale, I18n.tr("ddd d MMM")) + " · " + Agenda.timeText(Agenda.next.item) + " · " + Agenda.untilText(Agenda.next.at) : I18n.tr("Reminders you add show up here")
+                    text: Agenda.next ? Agenda.next.at.toLocaleDateString(I18n.locale, I18n.tr("ddd d MMM")) + " · " + Agenda.timeText(Agenda.next.item) + " · " + Agenda.untilText(Agenda.next.at, Agenda.next.item.allDay) : I18n.tr("Reminders you add show up here")
                 }
 
             }
