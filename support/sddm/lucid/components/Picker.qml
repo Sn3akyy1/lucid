@@ -417,14 +417,15 @@ Item {
                 Repeater {
                     model: pk.kind === "" ? 0 : (pk.twoGroups ? 2 : 1)
 
-                    // a group: its own surface, rounder while it holds the row in use
+                    // a group: its own surface, rounder while it holds the row in use.
+                    // the one in use, not the one pointed at: hover leaves the shape be
                     Item {
                         id: group
 
                         required property int index
                         readonly property int first: group.index === 0 ? 0 : pk.accounts
                         readonly property int rows: group.index === 0 ? pk.firstCount : 1
-                        readonly property bool active: pk.hi >= group.first && pk.hi < group.first + group.rows
+                        readonly property bool active: pk.current >= group.first && pk.current < group.first + group.rows
                         property real r: group.active ? pk.groupActive : pk.groupRest
 
                         width: parent.width
