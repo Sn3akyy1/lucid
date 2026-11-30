@@ -116,10 +116,15 @@ SettingCard {
                     onPressed: KdeConnect.mpris(card.dev.id, "Previous")
                 }
 
-                TransportButton {
-                    kind: card.playing ? "pause" : "play"
-                    primary: true
-                    onPressed: KdeConnect.mpris(card.dev.id, "PlayPause")
+                PlayButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.dp(48)
+                    height: Theme.dp(48)
+                    playing: card.playing
+                    color: Theme.accent
+                    glyphColor: Theme.fgAccent
+                    glyphSize: Theme.dp(22)
+                    onClicked: KdeConnect.mpris(card.dev.id, "PlayPause")
                 }
 
                 TransportButton {

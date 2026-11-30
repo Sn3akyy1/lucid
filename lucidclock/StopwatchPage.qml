@@ -206,43 +206,16 @@ Item {
                     onClicked: page.app.send("sw.reset")
                 }
 
-                Rectangle {
+                PlayButton {
+                    objectName: "swToggle"
                     width: Theme.dp(120)
                     height: Theme.dp(76)
-                    radius: page.running ? Theme.dp(24) : height / 2
+                    playing: page.running
+                    playingRadius: Theme.dp(24)
                     color: page.running ? Theme.secondaryContainer : Theme.primary
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: page.running ? "pause" : "play_arrow"
-                        size: Theme.dp(34)
-                        fill: 1
-                        color: page.running ? Theme.fgSecondaryContainer : Theme.fgPrimary
-                    }
-
-                    StateLayer {
-                        objectName: "swToggle"
-                        radius: parent.radius
-                        tint: page.running ? Theme.fgSecondaryContainer : Theme.fgPrimary
-                        onClicked: page.app.send("sw.toggle")
-                    }
-
-                    Behavior on radius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveFastSpatial
-                        }
-
-                    }
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.durShort
-                        }
-
-                    }
-
+                    glyphColor: page.running ? Theme.fgSecondaryContainer : Theme.fgPrimary
+                    glyphSize: Theme.dp(34)
+                    onClicked: page.app.send("sw.toggle")
                 }
 
                 IconButton {

@@ -483,31 +483,17 @@ WidgetBody {
                     onClicked: KdeConnect.mpris(w.dev.id, "Previous")
                 }
 
-                Rectangle {
+                PlayButton {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.dp(40)
                     height: Theme.dp(40)
-                    radius: npTap.pressed ? Theme.dp(12) : Theme.dp(20)
+                    playing: w.isPlaying
                     color: w.inkAccent
+                    glyphColor: w.fgInkAccent
+                    glyphSize: Theme.dp(22)
                     opacity: w.hasMedia ? 1 : 0.4
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: w.isPlaying ? "pause" : "play_arrow"
-                        size: Theme.dp(22)
-                        fill: 1
-                        color: w.fgInkAccent
-                    }
-
-                    StateLayer {
-                        id: npTap
-
-                        radius: parent.radius
-                        tint: w.fgInkAccent
-                        disabled: !w.hasMedia
-                        onClicked: KdeConnect.mpris(w.dev.id, "PlayPause")
-                    }
-
+                    actionable: w.hasMedia
+                    onClicked: KdeConnect.mpris(w.dev.id, "PlayPause")
                 }
 
                 IconButton {

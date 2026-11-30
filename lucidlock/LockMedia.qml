@@ -418,61 +418,23 @@ WidgetBase {
                     onClicked: lm.player.previous()
                 }
 
-                // play on the cover's own shape; a pause rounds it to a circle
-                Item {
+                // play on the cover's own shape, turning with it; a pause rounds
+                // it to a circle, and a press squares it up
+                PlayButton {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.dp(104)
                     height: Theme.dp(104)
-                    scale: playTap.pressed ? 0.92 : (playHover.hovered ? 1.04 : 1)
-
-                    MaterialShape {
-                        anchors.fill: parent
-                        shape: "cookie9"
-                        to: "circle"
-                        morph: lm.playing ? 0 : 1
-                        spin: deckArt.spin
-                        color: playHover.hovered ? Theme.accentHover : Theme.accent
-
-                        Behavior on morph {
-                            NumberAnimation {
-                                duration: Theme.ms(420)
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveFastSpatial
-                            }
-
-                        }
-
-                    }
-
-                    LockGlyph {
-                        anchors.centerIn: parent
-                        name: lm.playing ? "pause" : "play"
-                        size: Theme.dp(44)
-                        color: Theme.fgAccent
-                    }
-
-                    HoverHandler {
-                        id: playHover
-
-                        enabled: !lm.editing
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        id: playTap
-
-                        enabled: !!lm.player && lm.player.canTogglePlaying && !lm.editing
-                        onTapped: lm.player.togglePlaying()
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Theme.ms(160)
-                            easing.type: Easing.OutCubic
-                        }
-
-                    }
-
+                    playing: lm.playing
+                    pausedShape: "circle"
+                    playingShape: "cookie9"
+                    spin: deckArt.spin
+                    hoverScale: 1.04
+                    color: Theme.accent
+                    glyphColor: Theme.fgAccent
+                    glyphSize: Math.round(Theme.dp(44) * 1.1)
+                    actionable: !!lm.player && lm.player.canTogglePlaying && !lm.editing
+                    swallowDisabled: !lm.editing
+                    onClicked: lm.player.togglePlaying()
                 }
 
                 LockIconButton {
