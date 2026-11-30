@@ -951,6 +951,39 @@ Singleton {
         onFileChanged: reload()
     }
 
+    // decoded ahead of time, off the gui thread, at each screen's size: the lock
+    // used to decode the wallpaper in its first frame and an 8k png takes 0.7 s,
+    // all of it black on screen. the lock's own Image asks for the same picture
+    // at the same size and fill (LockSurface's paperSize), so it comes straight
+    // out of the image cache. a moment after a change, so a browse through the
+    // picker decodes only the picture it stops on
+    property string paperUrl: ""
+
+    onWallpaperChanged: paperSettle.restart()
+
+    Timer {
+        id: paperSettle
+
+        interval: 1500
+        onTriggered: root.paperUrl = "file://" + encodeURI(root.wallpaper)
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        Image {
+            required property var modelData
+
+            visible: false
+            source: root.paperUrl
+            sourceSize: Qt.size(modelData.width, modelData.height)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+        }
+
+    }
+
     // ── power ──────────────────────────────────────────────────────────────
     // the same five the dock offers, with the same commands behind them
     readonly property var powerActions: [
@@ -1060,6 +1093,7 @@ Singleton {
         root.pushLockedHint();
         root.restoreXray();
         root.forgetCaptures();
+        paperSettle.restart();
     }
 
     IpcHandler {
