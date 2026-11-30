@@ -19,6 +19,11 @@ Scope {
     // the helper's last snapshot
     property var printers: []
     property var jobs: []
+    // this user's finished jobs, newest first
+    property var done: []
+    // cups shares the printers marked shared / keeps a day of copies to reprint
+    property bool sharing: false
+    property bool keepJobs: false
     // "" when cups answers; "nocups" | "nopycups" otherwise
     property string trouble: ""
     property bool heard: false
@@ -29,6 +34,8 @@ Scope {
     readonly property var window: loader.item
 
     signal failed(string op, var reply)
+    // how far the scan running now has got, 0..1
+    signal scanProgress(real t)
 
     function call(op, args, cb) {
         const req = Object.assign({}, args || {});
@@ -66,11 +73,18 @@ Scope {
             for (const l of q) daemon.write(l)
             return ;
         }
+        if (m.ev === "scan") {
+            app.scanProgress(m.t);
+            return ;
+        }
         if (m.ev === "state") {
             app.printers = m.printers || [];
             app.jobs = m.jobs || [];
             app.trouble = m.ok ? "" : (m.error || "nocups");
             app.watching = m.background === true;
+            app.done = m.done || [];
+            app.sharing = m.sharing === true;
+            app.keepJobs = m.keepJobs === true;
             app.heard = true;
             return ;
         }

@@ -4,8 +4,8 @@
 # window shows at once; otherwise one is started first. it goes five minutes
 # after its window closes
 #
-#   print [add|options:<queue>]   the window, or straight to adding a printer
-#                          or to one printer's options
+#   print [add|scan|options:<queue>|lamp:<queue>]   the window, or straight to
+#                          adding a printer, scanning, or one printer's page
 #   print --background     start without a window, to give notices (at login)
 #   print --install        write the desktop entry for this copy
 #   print --quit           stop the running one
@@ -46,14 +46,18 @@ Exec="$here/print"
 Icon=$here/print.svg
 Terminal=false
 Categories=Settings;HardwareSettings;Printing;
-Keywords=printer;print;printing;cups;queue;ink;scanner;paper;
+Keywords=printer;print;printing;cups;queue;ink;scanner;scan;paper;
 StartupNotify=true
 StartupWMClass=lucid.print
-Actions=add;
+Actions=add;scan;
 
 [Desktop Action add]
 Name=Add a printer
 Exec="$here/print" add
+
+[Desktop Action scan]
+Name=Scan
+Exec="$here/print" scan
 DESKTOP
     update-desktop-database -q "$apps" 2>/dev/null || true
 }
@@ -76,7 +80,7 @@ for arg in "$@"; do
             PRINT_BACKGROUND=1 setsid qs -p "$entry" -n -d &>/dev/null < /dev/null &
             exit 0
             ;;
-        add|home|options:*|lamp:*) page=$arg ;;
+        add|home|scan|options:*|lamp:*) page=$arg ;;
         *) echo "print: no page called '$arg'" >&2; exit 2 ;;
     esac
 done

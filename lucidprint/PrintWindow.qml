@@ -18,7 +18,11 @@ FloatingWindow {
     property string page: win.startPage.split(":")[0] || "home"
     // the printer the options and lamp pages are about
     property string printerName: win.startPage.indexOf(":") > 0 ? win.startPage.slice(win.startPage.indexOf(":") + 1) : ""
-    readonly property int pageIndex: Math.max(0, ["home", "add", "options", "lamp"].indexOf(win.page))
+    // what a dropdown's menu hangs from
+    readonly property Item host: root
+    readonly property int pageIndex: Math.max(0, ["home", "add", "options", "lamp", "scan"].indexOf(win.page))
+    // the two sections, printing and scanning; the rest are pages within printing
+    readonly property bool top: win.page === "home" || win.page === "scan"
 
     function go(key, name) {
         if (name !== undefined)
@@ -32,7 +36,7 @@ FloatingWindow {
         const colon = key.indexOf(":");
         if (colon > 0)
             win.go(key.slice(0, colon), key.slice(colon + 1));
-        else if (key === "add" || key === "home")
+        else if (key === "add" || key === "home" || key === "scan")
             win.go(key);
 
         const list = ToplevelManager.toplevels.values;
@@ -107,7 +111,7 @@ FloatingWindow {
                 spacing: Theme.dp(12)
 
                 IconButton {
-                    visible: win.page !== "home"
+                    visible: !win.top
                     anchors.verticalCenter: parent.verticalCenter
                     icon: "arrow_back"
                     size: "m"
@@ -116,7 +120,7 @@ FloatingWindow {
                 }
 
                 Image {
-                    visible: win.page === "home"
+                    visible: win.top
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.dp(36)
                     height: Theme.dp(36)
@@ -125,7 +129,28 @@ FloatingWindow {
                     smooth: true
                 }
 
+                Tabs {
+                    visible: win.top
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.dp(300)
+                    inline: true
+                    options: [{
+                        "key": "home",
+                        "label": I18n.tr("Print"),
+                        "icon": "print"
+                    }, {
+                        "key": "scan",
+                        "label": I18n.trc("scanner", "Scan"),
+                        "icon": "document_scanner"
+                    }]
+                    current: win.page
+                    onPicked: (key) => {
+                        return win.go(key);
+                    }
+                }
+
                 LText {
+                    visible: !win.top
                     anchors.verticalCenter: parent.verticalCenter
                     role: "headlineSmall"
                     weight: 560
@@ -176,7 +201,7 @@ FloatingWindow {
             clip: true
 
             Item {
-                width: pane.width * 4
+                width: pane.width * 5
                 height: pane.height
                 x: -win.pageIndex * pane.width
 
@@ -215,6 +240,15 @@ FloatingWindow {
                     win: win
                     printer: win.app.printer(win.printerName)
                     shown: win.page === "lamp"
+                }
+
+                ScanPage {
+                    x: pane.width * 4
+                    width: pane.width
+                    height: pane.height
+                    app: win.app
+                    win: win
+                    shown: win.page === "scan"
                 }
 
                 Behavior on x {

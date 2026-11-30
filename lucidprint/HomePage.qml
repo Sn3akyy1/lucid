@@ -177,8 +177,135 @@ Item {
 
                     }
 
+                    // ---- what already printed
+                    LText {
+                        visible: page.app.done.length > 0
+                        topPadding: Theme.dp(8)
+                        role: "titleMedium"
+                        weight: 600
+                        text: I18n.tr("Printed lately")
+                    }
+
+                    Repeater {
+                        model: page.app.done.slice(0, 6)
+
+                        delegate: Item {
+                            required property var modelData
+
+                            width: queueCol.width
+                            height: Math.max(Theme.dp(48), doneText.implicitHeight + Theme.dp(8))
+
+                            Icon {
+                                id: doneIcon
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: modelData.state === "done" ? "check_circle" : "close"
+                                color: modelData.state === "done" ? Theme.subtext : Theme.error
+                            }
+
+                            Column {
+                                id: doneText
+
+                                anchors.left: doneIcon.right
+                                anchors.leftMargin: Theme.dp(12)
+                                anchors.right: again.left
+                                anchors.rightMargin: Theme.dp(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.dp(1)
+
+                                LText {
+                                    width: parent.width
+                                    role: "bodyLarge"
+                                    elide: Text.ElideRight
+                                    text: modelData.title || I18n.tr("Untitled")
+                                }
+
+                                LText {
+                                    width: parent.width
+                                    role: "bodyMedium"
+                                    color: Theme.subtext
+                                    elide: Text.ElideRight
+                                    text: {
+                                        const when = Qt.formatDateTime(new Date(modelData.at * 1000), I18n.locale.dateTimeFormat(Locale.ShortFormat));
+                                        return modelData.state === "done" ? when : I18n.tr("Cancelled · %1").arg(when);
+                                    }
+                                }
+
+                            }
+
+                            Button {
+                                id: again
+
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: modelData.kept
+                                variant: "text"
+                                size: "s"
+                                icon: "replay"
+                                text: I18n.tr("Print again")
+                                onClicked: page.app.call("reprint", {
+                                    "job": modelData.id
+                                }, (m) => {
+                                    page.win.toast(m.ok ? I18n.tr("Printing it again") : page.win.trouble(m));
+                                })
+                            }
+
+                        }
+
+                    }
+
                     Divider {
                         width: parent.width
+                    }
+
+                    // a day of copies kept, so anything printed can be printed again
+                    Item {
+                        width: parent.width
+                        height: Math.max(Theme.dp(48), keepText.implicitHeight)
+
+                        Column {
+                            id: keepText
+
+                            anchors.left: parent.left
+                            anchors.right: keepSwitch.left
+                            anchors.rightMargin: Theme.dp(12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.dp(2)
+
+                            LText {
+                                width: parent.width
+                                role: "bodyLarge"
+                                wrapMode: Text.Wrap
+                                text: I18n.tr("Let me print things again")
+                            }
+
+                            LText {
+                                width: parent.width
+                                role: "bodyMedium"
+                                color: Theme.subtext
+                                wrapMode: Text.Wrap
+                                text: I18n.tr("Keeps a copy of what you print for a day")
+                            }
+
+                        }
+
+                        Switch {
+                            id: keepSwitch
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            checked: page.app.keepJobs
+                            onToggled: (v) => {
+                                page.app.call("keepJobs", {
+                                    "keep": v
+                                }, (m) => {
+                                    if (m.ok === false)
+                                        page.win.toast(page.win.trouble(m));
+
+                                });
+                            }
+                        }
+
                     }
 
                     // notices with the window closed: the app starts with the session

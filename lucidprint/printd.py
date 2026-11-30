@@ -45,8 +45,45 @@ PRINTER_ATTRS = [
     "printer-info", "printer-location", "printer-make-and-model", "device-uri",
     "marker-names", "marker-levels", "marker-colors", "marker-types",
     "media-supported", "media-default", "print-color-mode-supported",
-    "print-quality-supported", "sides-supported",
+    "print-quality-supported", "sides-supported", "printer-is-accepting-jobs",
+    "printer-is-shared", "print-scaling-supported", "media-type-supported",
 ]
+
+# options a driver's ppd may carry that the window offers, with what the
+# window calls them. any other ppd option stays reachable through cups's page
+PPD_EXTRAS = {"MediaType": "paperType", "StpInkSet": "inkSet", "StpiShrinkOutput": "fit"}
+_ppds = {}  # printer -> (its make and model, {window's name: (keyword, [(choice, text)], default)})
+
+
+def ppd_extras(c, name, model):
+    if _ppds.get(name, (None,))[0] != model:
+        found = {}
+        try:
+            path = c.getPPD(name)
+            ppd = cups.PPD(path)
+            os.unlink(path)
+            for keyword, as_ in PPD_EXTRAS.items():
+                o = ppd.findOption(keyword)
+                if o:
+                    found[as_] = (keyword, [(ch["choice"], ch["text"]) for ch in o.choices], o.defchoice)
+        except (cups.IPPError, RuntimeError, OSError):
+            pass  # a driverless queue has no ppd: its ipp attributes say the same
+        _ppds[name] = (model, found)
+    return _ppds[name][1]
+
+
+_server = {"at": 0, "settings": {}}
+
+
+def server():
+    # read at most every 10 s: it is a whole request of its own
+    if time.time() - _server["at"] > 10:
+        try:
+            _server["settings"] = conn().adminGetServerSettings()
+        except cups.IPPError:
+            pass
+        _server["at"] = time.time()
+    return _server["settings"]
 
 # the reasons worth telling someone, most pressing first. the rest (none,
 # paused, connecting...) are said by the state itself
@@ -131,6 +168,15 @@ def printers():
                     "colors": ["#" + x for x in (colors[i] if i < len(colors) else "").split("#") if x],
                 })
         media = [m for m in a.get("media-supported") or [] if isinstance(m, str)]
+        extras = {}
+        for as_, (keyword, choices, default) in ppd_extras(c, name, a.get("printer-make-and-model", "")).items():
+            extras[as_] = {"key": keyword, "choices": [{"key": k, "label": t} for k, t in choices], "current": opts.get(keyword) or default}
+        if "paperType" not in extras and a.get("media-type-supported"):
+            types = [t for t in a["media-type-supported"] if isinstance(t, str)]
+            extras["paperType"] = {"key": "media-type", "choices": [{"key": t, "label": t} for t in types], "current": opts.get("media-type") or (types[0] if types else "")}
+        if "fit" not in extras and a.get("print-scaling-supported"):
+            fits = [t for t in a["print-scaling-supported"] if isinstance(t, str)]
+            extras["fit"] = {"key": "print-scaling", "choices": [{"key": t, "label": t} for t in fits], "current": opts.get("print-scaling") or "auto"}
         lo, hi = mm_of(next((m for m in media if m.startswith("custom_min_")), "")), mm_of(next((m for m in media if m.startswith("custom_max_")), ""))
         uri = a.get("device-uri", "")
         listed.append({
@@ -157,6 +203,11 @@ def printers():
             "qualitySupported": [int(x) for x in a.get("print-quality-supported") or [] if isinstance(x, int)],
             "sides": opts.get("sides") or "one-sided",
             "sidesSupported": [x for x in a.get("sides-supported") or [] if isinstance(x, str)],
+            "extras": extras,
+            "numberUp": str(opts.get("number-up") or "1"),
+            "reverse": opts.get("outputorder") == "reverse",
+            "accepting": a.get("printer-is-accepting-jobs", True) is not False,
+            "shared": bool(a.get("printer-is-shared")),
         })
     listed.sort(key=lambda p: (not p["isDefault"], p["info"].lower()))
     return listed
@@ -205,6 +256,25 @@ def jobs():
     return listed
 
 
+def history():
+    # this user's finished jobs, newest first; "kept" ones can print again
+    c = conn()
+    got = c.getJobs(which_jobs="completed", my_jobs=True, requested_attributes=[
+        "job-id", "job-name", "job-printer-uri", "job-state", "time-at-completed",
+        "job-preserved", "job-impressions-completed"])
+    listed = [{
+        "id": jid,
+        "title": j.get("job-name") or "",
+        "printer": j.get("job-printer-uri", "").rsplit("/", 1)[-1],
+        "state": {7: "cancelled", 8: "aborted", 9: "done"}.get(j.get("job-state"), "done"),
+        "at": j.get("time-at-completed") or 0,
+        "pages": j.get("job-impressions-completed") or 0,
+        "kept": bool(j.get("job-preserved")),
+    } for jid, j in got.items()]
+    listed.sort(key=lambda j: -j["at"])
+    return listed[:12]
+
+
 def snapshot():
     if cups is None:
         return {"ev": "state", "ok": False, "error": "nopycups", "printers": [], "jobs": []}
@@ -212,8 +282,11 @@ def snapshot():
         listed, queue = printers(), jobs()
         for p in listed:
             p["stalled"] = any(j["stalled"] and j["printer"] == p["name"] for j in queue)
-        return {"ev": "state", "ok": True, "printers": listed, "jobs": queue,
-                "background": os.path.exists(AUTOSTART)}
+        st = server()
+        return {"ev": "state", "ok": True, "printers": listed, "jobs": queue, "done": history(),
+                "background": os.path.exists(AUTOSTART),
+                "sharing": st.get("_share_printers") == "1",
+                "keepJobs": st.get("PreserveJobFiles", "No") not in ("No", "no", "Off", "off", "0", "false")}
     except (RuntimeError, cups.IPPError) as e:
         # cups is not running, or refused
         return {"ev": "state", "ok": False, "error": "nocups", "detail": str(e), "printers": [], "jobs": []}
@@ -286,9 +359,9 @@ def model_of(device_id):
     return m.group(1).strip() if m else ""
 
 
-def devices():
+def devices(include_taken=False):
     c = conn()
-    taken = {p.get("device-uri") for p in c.getPrinters().values()}
+    taken = set() if include_taken else {p.get("device-uri") for p in c.getPrinters().values()}
     found = c.getDevices(timeout=6, exclude_schemes=["beh", "cups-pdf"])
     listed = []
     for uri, d in found.items():
@@ -311,6 +384,144 @@ def devices():
         })
     listed.sort(key=lambda d: (d["kind"] != "usb", d["name"].lower()))
     return listed
+
+
+# ---- scanning, through sane's scanimage
+
+_scan = {"proc": None}
+
+
+def scanners():
+    # "device `pixma:04A9176D_56D8FB' is a CANON Canon PIXMA MG2500 Series multi-function peripheral"
+    try:
+        r = subprocess.run(["scanimage", "-L"], capture_output=True, text=True, timeout=40)
+    except FileNotFoundError:
+        raise RuntimeError("nosane")
+    found = []
+    for line in r.stdout.splitlines():
+        m = re.match(r"device `([^']+)' is a (.+)$", line.strip())
+        if m:
+            name = re.sub(r"\s+(multi-function peripheral|flatbed scanner|scanner)$", "", m.group(2))
+            name = re.sub(r"^(\w+) \1 ", r"\1 ", name, flags=re.I)  # "CANON Canon PIXMA" -> "CANON PIXMA"
+            found.append({"id": m.group(1), "name": name})
+    return found
+
+
+def scan_options(device):
+    # what the scanner takes: its modes, resolutions and the largest area in mm
+    r = subprocess.run(["scanimage", "-d", device, "-A"], capture_output=True, text=True, timeout=40)
+    text = r.stdout
+    modes = re.search(r"--mode ([^\[\s]+)", text)
+    res = re.search(r"--resolution ([^\[\s]+)dpi", text)
+    width = re.search(r"\s-x 0\.\.([\d.]+)mm", text)
+    height = re.search(r"\s-y 0\.\.([\d.]+)mm", text)
+    return {
+        "modes": modes.group(1).split("|") if modes else ["Color", "Gray"],
+        "resolutions": [int(x) for x in res.group(1).split("|") if x.isdigit()] if res else [150, 300, 600],
+        "maxW": float(width.group(1)) if width else 216.0,
+        "maxH": float(height.group(1)) if height else 297.0,
+    }
+
+
+def op_scanners(req):
+    found = scanners()
+    for f in found:
+        try:
+            f.update(scan_options(f["id"]))
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+    return {"scanners": found}
+
+
+def op_scan(req):
+    import tempfile
+    fd, path = tempfile.mkstemp(prefix="lucid-scan-", suffix=".png")
+    os.close(fd)
+    cmd = ["scanimage", "-d", req["device"], "--format=png", "--progress", "-o", path,
+           "--mode", req.get("mode", "Color"), "--resolution", str(int(req.get("resolution", 300)))]
+    if req.get("width") and req.get("height"):
+        cmd += ["-x", str(float(req["width"])), "-y", str(float(req["height"]))]
+    proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, bufsize=1)
+    _scan["proc"] = proc
+    tail = []
+    for line in proc.stderr:  # "Progress: 41.7%" lines, then any error
+        m = re.search(r"Progress: ([\d.]+)%", line)
+        if m:
+            emit({"ev": "scan", "t": float(m.group(1)) / 100})
+        else:
+            tail.append(line.strip())
+    proc.wait()
+    _scan["proc"] = None
+    if proc.returncode != 0 or os.path.getsize(path) == 0:
+        os.unlink(path)
+        if proc.returncode in (-15, -9):
+            raise RuntimeError("cancelled")
+        raise RuntimeError("scan:" + (" ".join(t for t in tail if t)[-200:] or str(proc.returncode)))
+    return {"path": path}
+
+
+def op_scan_cancel(req):
+    if _scan["proc"]:
+        _scan["proc"].terminate()
+    return {}
+
+
+def scans_dir(folder):
+    try:
+        docs = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:
+        docs = ""
+    base = os.path.join(docs or os.path.expanduser("~/Documents"), os.path.basename(folder or "") or "Scans")
+    os.makedirs(base, exist_ok=True)
+    return base
+
+
+def op_scan_save(req):
+    pages = [p for p in req.get("pages") or [] if os.path.basename(p).startswith("lucid-scan-") and os.path.exists(p)]
+    if not pages:
+        raise ValueError("pages")
+    fmt = req.get("format", "pdf")
+    name = re.sub(r"[/\\]+", "-", req.get("name") or "").strip() or time.strftime("%Y-%m-%d %H.%M.%S")
+    base = scans_dir(req.get("folder"))
+
+    def free(stem, ext):
+        path, n = os.path.join(base, f"{stem}.{ext}"), 2
+        while os.path.exists(path):
+            path = os.path.join(base, f"{stem} ({n}).{ext}")
+            n += 1
+        return path
+
+    saved = []
+    if fmt == "pdf":
+        import img2pdf
+        dpi = int(req.get("resolution") or 300)
+        out = free(name, "pdf")
+        # the page size follows from the pixels and the resolution they were scanned at
+        with open(out, "wb") as f:
+            f.write(img2pdf.convert(pages, layout_fun=img2pdf.get_fixed_dpi_layout_fun((dpi, dpi)), rotation=img2pdf.Rotation.ifvalid))
+        saved.append(out)
+    else:
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        for i, page in enumerate(pages):
+            stem = name if len(pages) == 1 else f"{name} {i + 1}"
+            out = free(stem, "jpg" if fmt == "jpeg" else "png")
+            if fmt == "jpeg":
+                GdkPixbuf.Pixbuf.new_from_file(page).savev(out, "jpeg", ["quality"], ["90"])
+            else:
+                with open(page, "rb") as src, open(out, "wb") as dst:
+                    dst.write(src.read())
+            saved.append(out)
+    for page in pages:
+        os.unlink(page)
+    return {"saved": saved}
+
+
+def op_scan_drop(req):
+    p = req.get("path", "")
+    if os.path.basename(p).startswith("lucid-scan-") and os.path.exists(p):
+        os.unlink(p)
+    return {}
 
 
 # ---- requests
@@ -371,7 +582,8 @@ def op_default(req):
     return {}
 
 
-ALLOWED_OPTIONS = {"media", "print-color-mode", "print-quality", "sides"}
+ALLOWED_OPTIONS = {"media", "print-color-mode", "print-quality", "sides", "number-up", "outputorder",
+                   "media-type", "print-scaling", *PPD_EXTRAS}
 
 
 def op_option(req):
@@ -389,6 +601,66 @@ def op_rename(req):
 
 def op_remove(req):
     pk("PrinterDelete", "(s)", req["printer"])
+    return {}
+
+
+def op_pause(req):
+    # a paused printer keeps taking jobs and holds them; resumed, it prints them
+    pk("PrinterSetEnabled", "(sb)", req["printer"], not req.get("pause"))
+    return {}
+
+
+def op_accept(req):
+    pk("PrinterSetAcceptJobs", "(sbs)", req["printer"], bool(req.get("accept")), "")
+    return {}
+
+
+def op_share(req):
+    on = bool(req.get("share"))
+    if on and server().get("_share_printers") != "1":
+        pk("ServerSetSettings", "(a{ss})", {"_share_printers": "1"})
+        _server["at"] = 0
+    pk("PrinterSetShared", "(sb)", req["printer"], on)
+    return {}
+
+
+def op_keep_jobs(req):
+    # a day of copies, so a finished job can print again
+    pk("ServerSetSettings", "(a{ss})", {"PreserveJobFiles": "86400" if req.get("keep") else "No"})
+    _server["at"] = 0
+    return {}
+
+
+def op_reprint(req):
+    try:
+        conn().restartJob(int(req["job"]))
+    except cups.IPPError:
+        pk("JobRestart", "(i)", int(req["job"]))
+    return {}
+
+
+def op_connections(req):
+    # where this printer can be reached now: the devices whose model matches
+    p = next((x for x in printers() if x["name"] == req["printer"]), None)
+    marks = model_marks(p["model"]) if p else set()
+    found = []
+    for d in devices(include_taken=True):
+        if d["uri"] == (p["uri"] if p else "") or (marks & model_marks(d["name"] + " " + model_of(d["deviceId"]))):
+            found.append({"uri": d["uri"], "name": d["name"], "kind": d["kind"], "current": p is not None and d["uri"] == p["uri"]})
+    return {"connections": found}
+
+
+def op_set_device(req):
+    pk("PrinterSetDevice", "(ss)", req["printer"], req["uri"])
+    return {}
+
+
+def op_set_driver(req):
+    p = next((x for x in printers() if x["name"] == req["printer"]), None)
+    if not p:
+        raise ValueError("printer")
+    pk("PrinterAdd", "(sssss)", p["name"], p["uri"], req["driver"], p["info"], p["location"])
+    _ppds.pop(p["name"], None)
     return {}
 
 
@@ -427,7 +699,7 @@ def op_install_driver(req):
     # shortcut: arch only (lucid's installer is pacman too); other package
     # managers would need their own line here
     pkg = req.get("package", "gutenprint")
-    if pkg not in ("gutenprint",):
+    if pkg not in ("gutenprint", "sane"):
         raise ValueError("package")
     r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", pkg], capture_output=True, text=True)
     if r.returncode != 0:
@@ -501,6 +773,10 @@ OPS = {
     "remove": op_remove, "devices": op_devices, "add": op_add,
     "drivers": op_drivers, "installDriver": op_install_driver,
     "startCups": op_start_cups, "words": op_words, "background": op_background,
+    "pause": op_pause, "accept": op_accept, "share": op_share, "keepJobs": op_keep_jobs,
+    "reprint": op_reprint, "connections": op_connections, "setDevice": op_set_device,
+    "setDriver": op_set_driver, "scanners": op_scanners, "scan": op_scan,
+    "scanCancel": op_scan_cancel, "scanSave": op_scan_save, "scanDrop": op_scan_drop,
 }
 
 
@@ -515,7 +791,8 @@ def handle(req):
         emit({"id": rid, "ok": False, "error": "denied" if denied else "bus", "detail": str(e)})
     except Exception as e:  # noqa: BLE001 - every failure goes back to the window, none kills the helper
         emit({"id": rid, "ok": False, "error": type(e).__name__, "detail": str(e)})
-    if req.get("op") not in ("refresh", "devices", "drivers", "words"):
+    if req.get("op") in ("refresh", "pause", "accept", "share", "keepJobs", "reprint", "setDevice", "setDriver",
+                         "test", "cancel", "hold", "default", "option", "rename", "remove", "add", "installDriver", "startCups"):
         emit(snapshot())
 
 
@@ -547,6 +824,8 @@ def selftest():
     assert mm_of("na_letter_8.5x11in") == [215.9, 279.4]
     assert mm_of("iso_a4_210x297mm_x") is None
     assert reason_of(["none"]) == ""
+    m = re.match(r"device `([^']+)' is a (.+)$", "device `pixma:04A9176D_56D8FB' is a CANON Canon PIXMA MG2500 Series multi-function peripheral")
+    assert m and m.group(1) == "pixma:04A9176D_56D8FB"
     assert reason_of(["marker-supply-low-warning", "media-empty-error"]) == "media-empty"
     print("ok")
 

@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.lucidclock
+import qs.lucidlumen
 import qs.lucidui
 
 // one printer's options. name and removing it ask for the admin password; the
@@ -55,6 +56,9 @@ Item {
         return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
     }
     property bool customOpen: false
+    // the other connections and drivers on offer, once asked for
+    property var connections: null
+    property var drivers: null
     readonly property string paperNow: page.customNow || page.customOpen ? "custom" : page.p.media
 
     function set(key, value) {
@@ -69,6 +73,44 @@ Item {
         });
     }
 
+    // an extra the driver offers ("paperType", "inkSet", "fit"), or null
+    function extra(key) {
+        return page.p.extras ? page.p.extras[key] || null : null;
+    }
+
+    // what to call a driver's choice: the common ones in the window's words
+    function choiceLabel(key, c) {
+        const words = {
+            "Both": I18n.tr("Both"),
+            "Black": I18n.tr("Black only"),
+            "Color": I18n.tr("Colour only"),
+            "Shrink": I18n.tr("Shrink to fit"),
+            "Crop": I18n.tr("Real size, trimmed"),
+            "Expand": I18n.tr("Fill the page"),
+            "auto": I18n.tr("Automatic"),
+            "fit": I18n.tr("Shrink to fit"),
+            "fill": I18n.tr("Fill the page"),
+            "none": I18n.tr("Real size, trimmed"),
+            "Plain": I18n.tr("Plain paper"),
+            "stationery": I18n.tr("Plain paper"),
+            "photographic": I18n.tr("Photo paper"),
+            "Envelope": I18n.tr("Envelope")
+        };
+        return words[c.key] || c.label;
+    }
+
+    // asks for the admin password: the switch shows the printer's own state
+    // again whatever the answer
+    function admin(op, args) {
+        page.app.call(op, Object.assign({
+            "printer": page.p.name
+        }, args), (m) => {
+            if (m.ok === false)
+                page.win.toast(page.win.trouble(m));
+
+        });
+    }
+
     function customValid() {
         const w = parseFloat(widthField.text), h = parseFloat(heightField.text);
         const lo = page.p.customMin || [0, 0], hi = page.p.customMax || [0, 0];
@@ -77,6 +119,8 @@ Item {
 
     // what the fields show, from the printer, unless you are typing in them
     function fill() {
+        page.connections = null;
+        page.drivers = null;
         // `printer` itself: in its own change handler `p` may still be the old one
         const q = page.printer || page.p;
         page.confirmRemove = false;
@@ -336,6 +380,108 @@ Item {
                     }
 
                     OptionRow {
+                        visible: page.extra("paperType") !== null
+                        icon: "description"
+                        title: I18n.tr("Kind of paper")
+                        subtitle: I18n.tr("Photo paper prints better told it is photo paper")
+
+                        Dropdown {
+                            width: Theme.dp(260)
+                            host: page.win.host
+                            options: page.extra("paperType") ? page.extra("paperType").choices.map((c) => {
+                                return {
+                                    "label": page.choiceLabel("paperType", c)
+                                };
+                            }) : []
+                            current: page.extra("paperType") ? page.extra("paperType").choices.findIndex((c) => {
+                                return c.key === page.extra("paperType").current;
+                            }) : -1
+                            onPicked: (i) => {
+                                const x = page.extra("paperType");
+                                page.set(x.key, x.choices[i].key);
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
+                        visible: page.extra("inkSet") !== null
+                        icon: "water_drop"
+                        title: I18n.tr("Ink")
+                        subtitle: I18n.tr("With one cartridge empty, the other can still print")
+
+                        ButtonGroup {
+                            options: page.extra("inkSet") ? page.extra("inkSet").choices.map((c) => {
+                                return {
+                                    "key": c.key,
+                                    "label": page.choiceLabel("inkSet", c)
+                                };
+                            }) : []
+                            current: page.extra("inkSet") ? page.extra("inkSet").current : ""
+                            equalWidth: false
+                            onPicked: (key) => {
+                                return page.set(page.extra("inkSet").key, key);
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
+                        icon: "grid_view"
+                        title: I18n.tr("Pages on each sheet")
+                        subtitle: I18n.tr("Several pages made smaller, to save paper")
+
+                        ButtonGroup {
+                            options: ["1", "2", "4", "6", "9", "16"].map((n) => {
+                                return {
+                                    "key": n,
+                                    "label": n
+                                };
+                            })
+                            current: page.p.numberUp || "1"
+                            onPicked: (key) => {
+                                return page.set("number-up", key);
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
+                        visible: page.extra("fit") !== null
+                        icon: "fit_screen"
+                        title: I18n.tr("When it does not fit the sheet")
+
+                        ButtonGroup {
+                            options: page.extra("fit") ? page.extra("fit").choices.map((c) => {
+                                return {
+                                    "key": c.key,
+                                    "label": page.choiceLabel("fit", c)
+                                };
+                            }) : []
+                            current: page.extra("fit") ? page.extra("fit").current : ""
+                            equalWidth: false
+                            onPicked: (key) => {
+                                return page.set(page.extra("fit").key, key);
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
+                        icon: "swap_vert"
+                        title: I18n.tr("Last page first")
+                        subtitle: I18n.tr("For a printer that stacks sheets face up: the pile comes out in order")
+
+                        Switch {
+                            checked: page.p.reverse === true
+                            onToggled: (v) => {
+                                return page.set("outputorder", v ? "reverse" : "normal");
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
                         id: sidesRow
 
                         readonly property bool can: page.p.sidesSupported.indexOf("two-sided-long-edge") >= 0
@@ -351,6 +497,82 @@ Item {
                             checked: page.p.sides !== "one-sided"
                             onToggled: (v) => {
                                 return page.set("sides", v ? "two-sided-long-edge" : "one-sided");
+                            }
+                        }
+
+                    }
+
+                }
+
+            }
+
+            LText {
+                leftPadding: Theme.dp(6)
+                topPadding: Theme.dp(8)
+                role: "titleSmall"
+                weight: 600
+                color: Theme.subtext
+                text: I18n.tr("The printer")
+            }
+
+            // ---- the printer itself: each change asks for the admin password
+            Rectangle {
+                width: col.width
+                implicitHeight: third.implicitHeight + Theme.dp(8)
+                radius: Theme.shapeXl
+                color: Theme.surfaceContainer
+
+                Column {
+                    id: third
+
+                    x: Theme.dp(20)
+                    y: Theme.dp(4)
+                    width: parent.width - Theme.dp(40)
+
+                    OptionRow {
+                        icon: "pause"
+                        title: I18n.tr("Paused")
+                        subtitle: page.p.state === "stopped" ? I18n.tr("It keeps what you send and prints it when you resume") : I18n.tr("Prints as jobs come in")
+
+                        Switch {
+                            checked: page.p.state === "stopped"
+                            onToggled: (v) => {
+                                return page.admin("pause", {
+                                    "pause": v
+                                });
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
+                        icon: "close"
+                        title: I18n.tr("Takes new jobs")
+                        subtitle: page.p.accepting ? I18n.tr("Apps can send it things to print") : I18n.tr("Apps are told it is not taking any")
+
+                        Switch {
+                            checked: page.p.accepting !== false
+                            onToggled: (v) => {
+                                return page.admin("accept", {
+                                    "accept": v
+                                });
+                            }
+                        }
+
+                    }
+
+                    OptionRow {
+                        icon: "share"
+                        title: I18n.tr("Shared on your network")
+                        subtitle: page.p.shared === true && page.app.sharing ? I18n.tr("Phones and computers in your home can print to it, no driver needed") : I18n.tr("Only this computer prints to it")
+                        divider: false
+
+                        Switch {
+                            checked: page.p.shared === true && page.app.sharing
+                            onToggled: (v) => {
+                                return page.admin("share", {
+                                    "share": v
+                                });
                             }
                         }
 
@@ -423,12 +645,118 @@ Item {
                         icon: "link"
                         title: I18n.tr("Where it is")
                         subtitle: page.p.uri
+
+                        Button {
+                            variant: "text"
+                            icon: "swap_horiz"
+                            text: I18n.tr("Change")
+                            onClicked: {
+                                page.connections = [];
+                                page.app.call("connections", {
+                                    "printer": page.p.name
+                                }, (m) => {
+                                    page.connections = m.ok ? m.connections.filter((c) => {
+                                        return !c.current;
+                                    }) : [];
+                                });
+                            }
+                        }
+
+                    }
+
+                    // where else it can be reached: by usb after a new port, or on the network
+                    Column {
+                        visible: page.connections !== null
+                        width: parent.width
+                        leftPadding: Theme.dp(40)
+                        spacing: Theme.dp(4)
+
+                        LText {
+                            visible: page.connections !== null && page.connections.length === 0
+                            role: "bodyMedium"
+                            color: Theme.subtext
+                            text: I18n.tr("Looking… nothing else found yet")
+                        }
+
+                        Repeater {
+                            model: page.connections || []
+
+                            delegate: Button {
+                                required property var modelData
+
+                                variant: "tonal"
+                                icon: modelData.kind === "usb" ? "usb" : "lan"
+                                text: modelData.kind === "usb" ? I18n.tr("By USB: %1").arg(modelData.name) : I18n.tr("On the network: %1").arg(modelData.uri)
+                                onClicked: {
+                                    page.connections = null;
+                                    page.admin("setDevice", {
+                                        "uri": modelData.uri
+                                    });
+                                }
+                            }
+
+                        }
+
                     }
 
                     OptionRow {
                         icon: "print"
                         title: I18n.tr("Driver")
                         subtitle: page.p.model || I18n.tr("None")
+
+                        Button {
+                            variant: "text"
+                            icon: "swap_horiz"
+                            text: I18n.tr("Change")
+                            onClicked: {
+                                page.drivers = [];
+                                page.app.call("drivers", {
+                                    "model": page.p.model
+                                }, (m) => {
+                                    const found = m.ok ? m.drivers : [];
+                                    // a network printer may speak ipp everywhere: no driver at all
+                                    page.drivers = (page.p.kind === "network" ? [{
+                                        "ppd": "everywhere",
+                                        "label": I18n.tr("No driver (IPP Everywhere)")
+                                    }] : []).concat(found);
+                                });
+                            }
+                        }
+
+                    }
+
+                    Column {
+                        visible: page.drivers !== null
+                        width: parent.width
+                        leftPadding: Theme.dp(40)
+                        spacing: Theme.dp(4)
+
+                        LText {
+                            visible: page.drivers !== null && page.drivers.length === 0
+                            role: "bodyMedium"
+                            color: Theme.subtext
+                            text: I18n.tr("Looking… nothing else found yet")
+                        }
+
+                        Repeater {
+                            model: page.drivers || []
+
+                            delegate: Button {
+                                required property var modelData
+
+                                variant: "tonal"
+                                icon: "print"
+                                text: modelData.label
+                                onClicked: {
+                                    page.drivers = null;
+                                    page.admin("setDriver", {
+                                        "driver": modelData.ppd
+                                    });
+                                }
+                            }
+
+                        }
+
                     }
 
                     OptionRow {
