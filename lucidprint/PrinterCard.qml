@@ -220,9 +220,7 @@ Rectangle {
                 size: "m"
                 icon: "description"
                 text: I18n.tr("Print a test page")
-                onClicked: card.app.call("test", {
-                    "printer": card.printer.name
-                }, (m) => {
+                onClicked: card.app.testPage(card.printer, (m) => {
                     card.win.toast(m.ok ? I18n.tr("Test page sent to %1").arg(card.printer.info) : card.win.trouble(m));
                 })
             }

@@ -83,6 +83,46 @@ Scope {
         });
     }
 
+    // lucid's own test page, in the window's language and the theme's colours
+    function testPage(p, cb) {
+        const papers = {
+            "na_letter_8.5x11in": I18n.tr("Letter"),
+            "na_oficio_8.5x13.4in": I18n.tr("Oficio"),
+            "na_legal_8.5x14in": I18n.tr("Legal"),
+            "iso_a4_210x297mm": "A4" // i18n-skip
+        };
+        app.call("test", {
+            "printer": p.name,
+            "title": I18n.tr("Lucid test page"),
+            "paper": papers[p.media] || p.media,
+            "when": Qt.formatDateTime(new Date(), I18n.locale.dateTimeFormat(Locale.ShortFormat)),
+            "theme": [[Theme.primary.toString(), I18n.tr("Primary")], [Theme.secondary.toString(), I18n.tr("Secondary")], [Theme.tertiary.toString(), I18n.tr("Tertiary")], [Theme.primaryContainer.toString(), I18n.tr("Container")], [Theme.error.toString(), I18n.tr("Error")]],
+            "words": {
+                "title": I18n.tr("Your printer works"),
+                "lead": I18n.tr("If you can read this, it is printing well. Check the colours and the fine lines below."),
+                "colour": I18n.tr("Colour"),
+                "theme": I18n.tr("Your theme"),
+                "greys": I18n.tr("Greys"),
+                "detail": I18n.tr("Fine detail"),
+                "lines": I18n.tr("Lines"),
+                "sizes": I18n.tr("Text sizes"),
+                "edges": I18n.tr("If all four corner marks show, the paper went in straight."),
+                "printer": I18n.tr("Printer"),
+                "driver": I18n.tr("Driver"),
+                "connection": I18n.tr("Connection"),
+                "paper": I18n.tr("Paper"),
+                "made": I18n.tr("Made with Lucid"),
+                "cyan": I18n.tr("Cyan"),
+                "magenta": I18n.tr("Magenta"),
+                "yellow": I18n.tr("Yellow"),
+                "black": I18n.tr("Black"),
+                "red": I18n.tr("Red"),
+                "green": I18n.tr("Green"),
+                "blue": I18n.tr("Blue")
+            }
+        }, cb);
+    }
+
     function open(page) {
         idle.stop();
         if (!app.windowOpen) {

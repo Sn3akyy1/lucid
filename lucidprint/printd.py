@@ -6,6 +6,7 @@
 # a printer), so lucid's polkit agent asks for the password. a request is
 # {op, id, ...}; the reply carries the same id, and events carry "ev" instead
 import json
+import os
 import re
 import subprocess
 import sys
@@ -300,7 +301,31 @@ def op_refresh(req):
 
 
 def op_test(req):
-    jid = conn().printTestPage(req["printer"])
+    name = req["printer"]
+    p = next((x for x in printers() if x["name"] == name), None)
+    path = None
+    try:
+        import tempfile
+        import testpage
+        size = mm_of(p["media"] if p else "") or [215.9, 279.4]
+        how = {"usb": "USB"}.get(p["kind"], p["host"] or p["uri"].split(":")[0]) if p else ""
+        fd, path = tempfile.mkstemp(prefix="lucid-testpage-", suffix=".pdf")
+        os.close(fd)
+        testpage.render(path, size, req.get("words") or {}, [tuple(x) for x in req.get("theme") or []], {
+            "printer": p["info"] if p else name,
+            "driver": p["model"] if p else "",
+            "connection": how,
+            "paper": req.get("paper") or "",
+            "when": req.get("when") or "",
+        })
+        jid = conn().printFile(name, path, req.get("title") or "Lucid test page", {})
+    except Exception as e:  # noqa: BLE001 - cups's own page still tells whether it prints
+        print(f"test page: {e}; printing cups's own", file=sys.stderr)
+        jid = conn().printTestPage(name)
+    finally:
+        if path:
+            # cups has its own copy once printFile returns
+            os.unlink(path)
     return {"job": jid}
 
 
