@@ -40,23 +40,29 @@ install_entry() {
 [Desktop Entry]
 Type=Application
 Name=Print
+Name[es]=Impresoras
 GenericName=Printers
-Comment=Your printers, what they are printing, adding one and its options
+GenericName[es]=Impresoras y escáner
+Comment=Your printers, what they are printing, adding one and its options, and scanning
+Comment[es]=Tus impresoras, lo que están imprimiendo, agregar una, sus opciones y escanear
 Exec="$here/print"
 Icon=$here/print.svg
 Terminal=false
 Categories=Settings;HardwareSettings;Printing;
 Keywords=printer;print;printing;cups;queue;ink;scanner;scan;paper;
+Keywords[es]=impresora;imprimir;cola;tinta;escáner;escanear;papel;
 StartupNotify=true
 StartupWMClass=lucid.print
 Actions=add;scan;
 
 [Desktop Action add]
 Name=Add a printer
+Name[es]=Agregar impresora
 Exec="$here/print" add
 
 [Desktop Action scan]
 Name=Scan
+Name[es]=Escanear
 Exec="$here/print" scan
 DESKTOP
     update-desktop-database -q "$apps" 2>/dev/null || true
