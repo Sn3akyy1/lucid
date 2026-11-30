@@ -25,6 +25,12 @@ Item {
     // the scanned pages: temporary pngs until saved
     property var pages: []
     property int showing: -1
+    // cropping the page shown: the box, as fractions of the page
+    property bool cropping: false
+    property real cx: 0.05
+    property real cy: 0.05
+    property real cw: 0.9
+    property real ch: 0.9
     readonly property var scanner: page.scanners && page.scanners.length > page.which ? page.scanners[page.which] : null
     readonly property bool wide: page.width >= Theme.dp(860)
     readonly property var sizes: {
@@ -70,13 +76,57 @@ Item {
         }, (m) => {
             page.scanning = false;
             if (m.ok === false) {
-                if (String(m.detail).indexOf("cancelled") < 0)
+                if (String(m.detail).indexOf("busy") >= 0)
+                    page.win.toast(I18n.tr("The printer says it is busy. If it is not printing, switch it off and on, then scan again."));
+                else if (String(m.detail).indexOf("cancelled") < 0)
                     page.win.toast(I18n.tr("The scan did not work: %1").arg(String(m.detail).replace(/^scan:/, "")));
 
                 return ;
             }
             page.pages = page.pages.concat([m.path]);
             page.showing = page.pages.length - 1;
+        });
+    }
+
+    // the page shown, one place earlier (-1) or later (+1)
+    function move(d) {
+        const i = page.showing, j = i + d;
+        if (i < 0 || j < 0 || j >= page.pages.length)
+            return ;
+
+        const list = page.pages.slice();
+        const t = list[i];
+        list[i] = list[j];
+        list[j] = t;
+        page.pages = list;
+        page.showing = j;
+    }
+
+    function startCrop() {
+        page.cx = 0.05;
+        page.cy = 0.05;
+        page.cw = 0.9;
+        page.ch = 0.9;
+        page.cropping = true;
+    }
+
+    function applyCrop() {
+        const i = page.showing;
+        page.cropping = false;
+        page.app.call("scanCrop", {
+            "path": page.pages[i],
+            "x": page.cx,
+            "y": page.cy,
+            "w": page.cw,
+            "h": page.ch
+        }, (m) => {
+            if (m.ok === false) {
+                page.win.toast(page.win.trouble(m));
+                return ;
+            }
+            const list = page.pages.slice();
+            list[i] = m.path;
+            page.pages = list;
         });
     }
 
@@ -236,6 +286,8 @@ Item {
                     clip: true
 
                     Image {
+                        id: shot
+
                         anchors.fill: parent
                         visible: page.showing >= 0
                         source: page.showing >= 0 ? "file://" + page.pages[page.showing] : ""
@@ -269,6 +321,93 @@ Item {
 
                     }
 
+                    // the crop box over the picture as drawn: dim outside, corners to drag
+                    Item {
+                        id: cropArea
+
+                        visible: page.cropping
+                        x: (shot.width - shot.paintedWidth) / 2
+                        y: (shot.height - shot.paintedHeight) / 2
+                        width: shot.paintedWidth
+                        height: shot.paintedHeight
+
+                        Rectangle {
+                            id: box
+
+                            x: page.cx * cropArea.width
+                            y: page.cy * cropArea.height
+                            width: page.cw * cropArea.width
+                            height: page.ch * cropArea.height
+                            color: "transparent"
+                            border.width: Theme.dp(2)
+                            border.color: Theme.primary
+
+                            // move the whole box
+                            MouseArea {
+                                property real ox: 0
+                                property real oy: 0
+
+                                anchors.fill: parent
+                                cursorShape: Qt.SizeAllCursor
+                                onPressed: (e) => {
+                                    ox = e.x;
+                                    oy = e.y;
+                                }
+                                onPositionChanged: (e) => {
+                                    page.cx = Math.max(0, Math.min(1 - page.cw, page.cx + (e.x - ox) / cropArea.width));
+                                    page.cy = Math.max(0, Math.min(1 - page.ch, page.cy + (e.y - oy) / cropArea.height));
+                                }
+                            }
+
+                        }
+
+                        Repeater {
+                            // the four corners: which edges each one moves
+                            model: [[0, 0], [1, 0], [0, 1], [1, 1]]
+
+                            delegate: Rectangle {
+                                required property var modelData
+
+                                x: box.x + modelData[0] * box.width - width / 2
+                                y: box.y + modelData[1] * box.height - height / 2
+                                width: Theme.dp(22)
+                                height: Theme.dp(22)
+                                radius: width / 2
+                                color: Theme.primary
+                                border.width: Theme.dp(3)
+                                border.color: Theme.surfaceContainer
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -Theme.dp(8)
+                                    cursorShape: modelData[0] === modelData[1] ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+                                    onPositionChanged: (e) => {
+                                        const p = mapToItem(cropArea, e.x, e.y);
+                                        const fx = Math.max(0, Math.min(1, p.x / cropArea.width)), fy = Math.max(0, Math.min(1, p.y / cropArea.height));
+                                        const min = 0.05;
+                                        if (modelData[0] === 0) {
+                                            const right = page.cx + page.cw;
+                                            page.cx = Math.min(fx, right - min);
+                                            page.cw = right - page.cx;
+                                        } else {
+                                            page.cw = Math.max(min, fx - page.cx);
+                                        }
+                                        if (modelData[1] === 0) {
+                                            const bottom = page.cy + page.ch;
+                                            page.cy = Math.min(fy, bottom - min);
+                                            page.ch = bottom - page.cy;
+                                        } else {
+                                            page.ch = Math.max(min, fy - page.cy);
+                                        }
+                                    }
+                                }
+
+                            }
+
+                        }
+
+                    }
+
                     // the scan coming in, top to bottom
                     Rectangle {
                         visible: page.scanning
@@ -287,7 +426,66 @@ Item {
 
                 }
 
-                // the pages so far
+                // what to do with the page shown
+                Flow {
+                    visible: page.showing >= 0 && !page.scanning
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Theme.dp(8)
+
+                    Button {
+                        visible: page.cropping
+                        variant: "filled"
+                        icon: "check"
+                        text: I18n.tr("Crop")
+                        onClicked: page.applyCrop()
+                    }
+
+                    Button {
+                        visible: page.cropping
+                        variant: "text"
+                        icon: "close"
+                        text: I18n.tr("Cancel")
+                        onClicked: page.cropping = false
+                    }
+
+                    Button {
+                        visible: !page.cropping
+                        variant: "tonal"
+                        icon: "crop"
+                        text: I18n.tr("Crop")
+                        onClicked: page.startCrop()
+                    }
+
+                    Button {
+                        visible: !page.cropping && page.pages.length > 1
+                        variant: "tonal"
+                        icon: "arrow_back"
+                        text: I18n.tr("Earlier")
+                        disabled: page.showing <= 0
+                        onClicked: page.move(-1)
+                    }
+
+                    Button {
+                        visible: !page.cropping && page.pages.length > 1
+                        variant: "tonal"
+                        icon: "arrow_forward"
+                        text: I18n.tr("Later")
+                        disabled: page.showing >= page.pages.length - 1
+                        onClicked: page.move(1)
+                    }
+
+                    Button {
+                        visible: !page.cropping
+                        variant: "text"
+                        danger: true
+                        icon: "delete"
+                        text: I18n.tr("Leave this page out")
+                        onClicked: page.drop(page.showing)
+                    }
+
+                }
+
+                // the pages so far, in the order they will be saved
                 Flow {
                     visible: page.pages.length > 0
                     width: parent.width
@@ -322,7 +520,29 @@ Item {
                             StateLayer {
                                 anchors.fill: parent
                                 radius: thumb.radius
-                                onClicked: page.showing = thumb.index
+                                onClicked: {
+                                    page.cropping = false;
+                                    page.showing = thumb.index;
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.margins: Theme.dp(4)
+                                width: Theme.dp(20)
+                                height: Theme.dp(20)
+                                radius: Theme.dp(10)
+                                color: Theme.primaryContainer
+
+                                LText {
+                                    anchors.centerIn: parent
+                                    role: "labelSmall"
+                                    weight: 700
+                                    color: Theme.fgPrimaryContainer
+                                    text: thumb.index + 1
+                                }
+
                             }
 
                             IconButton {
@@ -501,10 +721,21 @@ Item {
                             onAccepted: page.save()
                         }
 
+                        // one page: a picture or a pdf; several are one document, a pdf
+                        LText {
+                            visible: page.pages.length > 1
+                            width: parent.width
+                            role: "bodyMedium"
+                            color: Theme.subtext
+                            wrapMode: Text.Wrap
+                            text: I18n.tr("Saved as one PDF, in this order")
+                        }
+
                         ButtonGroup {
+                            visible: page.pages.length === 1
                             options: [{
                                 "key": "pdf",
-                                "label": page.pages.length > 1 ? I18n.tr("PDF, one file") : "PDF" // i18n-skip
+                                "label": "PDF" // i18n-skip
                             }, {
                                 "key": "jpeg",
                                 "label": "JPG" // i18n-skip

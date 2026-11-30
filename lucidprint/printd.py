@@ -400,7 +400,8 @@ def scanners():
     found = []
     for line in r.stdout.splitlines():
         m = re.match(r"device `([^']+)' is a (.+)$", line.strip())
-        if m:
+        # sane lists webcams too (v4l); they are not what this page scans with
+        if m and not m.group(1).startswith("v4l:"):
             name = re.sub(r"\s+(multi-function peripheral|flatbed scanner|scanner)$", "", m.group(2))
             name = re.sub(r"^(\w+) \1 ", r"\1 ", name, flags=re.I)  # "CANON Canon PIXMA" -> "CANON PIXMA"
             found.append({"id": m.group(1), "name": name})
@@ -413,8 +414,9 @@ def scan_options(device):
     text = r.stdout
     modes = re.search(r"--mode ([^\[\s]+)", text)
     res = re.search(r"--resolution ([^\[\s]+)dpi", text)
-    width = re.search(r"\s-x 0\.\.([\d.]+)mm", text)
-    height = re.search(r"\s-y 0\.\.([\d.]+)mm", text)
+    # "-x auto|0..216.069mm [216.069]"
+    width = re.search(r"\s-x (?:auto\|)?0\.\.([\d.]+)mm", text)
+    height = re.search(r"\s-y (?:auto\|)?0\.\.([\d.]+)mm", text)
     return {
         "modes": modes.group(1).split("|") if modes else ["Color", "Gray"],
         "resolutions": [int(x) for x in res.group(1).split("|") if x.isdigit()] if res else [150, 300, 600],
@@ -456,8 +458,37 @@ def op_scan(req):
         os.unlink(path)
         if proc.returncode in (-15, -9):
             raise RuntimeError("cancelled")
+        if any("DeviceBusy" in t or "Device busy" in t for t in tail):
+            # the printer is printing, or still holds an earlier scan that was cut short
+            raise RuntimeError("busy")
         raise RuntimeError("scan:" + (" ".join(t for t in tail if t)[-200:] or str(proc.returncode)))
     return {"path": path}
+
+
+def scan_file(path):
+    # only the helper's own temporary scans are ever read or written
+    if not (os.path.basename(path).startswith("lucid-scan-") and os.path.exists(path)):
+        raise ValueError("path")
+    return path
+
+
+def op_scan_crop(req):
+    # x, y, w, h as fractions of the page; a new file, the old one goes
+    import tempfile
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf
+    src = scan_file(req["path"])
+    pb = GdkPixbuf.Pixbuf.new_from_file(src)
+    W, H = pb.get_width(), pb.get_height()
+    x = max(0, min(W - 1, round(float(req["x"]) * W)))
+    y = max(0, min(H - 1, round(float(req["y"]) * H)))
+    w = max(1, min(W - x, round(float(req["w"]) * W)))
+    h = max(1, min(H - y, round(float(req["h"]) * H)))
+    fd, out = tempfile.mkstemp(prefix="lucid-scan-", suffix=".png")
+    os.close(fd)
+    pb.new_subpixbuf(x, y, w, h).savev(out, "png", [], [])
+    os.unlink(src)
+    return {"path": out}
 
 
 def op_scan_cancel(req):
@@ -477,10 +508,11 @@ def scans_dir(folder):
 
 
 def op_scan_save(req):
-    pages = [p for p in req.get("pages") or [] if os.path.basename(p).startswith("lucid-scan-") and os.path.exists(p)]
+    pages = [scan_file(p) for p in req.get("pages") or []]
     if not pages:
         raise ValueError("pages")
-    fmt = req.get("format", "pdf")
+    # several pages are one document: always a pdf
+    fmt = req.get("format", "pdf") if len(pages) == 1 else "pdf"
     name = re.sub(r"[/\\]+", "-", req.get("name") or "").strip() or time.strftime("%Y-%m-%d %H.%M.%S")
     base = scans_dir(req.get("folder"))
 
@@ -518,9 +550,7 @@ def op_scan_save(req):
 
 
 def op_scan_drop(req):
-    p = req.get("path", "")
-    if os.path.basename(p).startswith("lucid-scan-") and os.path.exists(p):
-        os.unlink(p)
+    os.unlink(scan_file(req.get("path", "")))
     return {}
 
 
@@ -776,7 +806,7 @@ OPS = {
     "pause": op_pause, "accept": op_accept, "share": op_share, "keepJobs": op_keep_jobs,
     "reprint": op_reprint, "connections": op_connections, "setDevice": op_set_device,
     "setDriver": op_set_driver, "scanners": op_scanners, "scan": op_scan,
-    "scanCancel": op_scan_cancel, "scanSave": op_scan_save, "scanDrop": op_scan_drop,
+    "scanCancel": op_scan_cancel, "scanCrop": op_scan_crop, "scanSave": op_scan_save, "scanDrop": op_scan_drop,
 }
 
 
@@ -826,6 +856,12 @@ def selftest():
     assert reason_of(["none"]) == ""
     m = re.match(r"device `([^']+)' is a (.+)$", "device `pixma:04A9176D_56D8FB' is a CANON Canon PIXMA MG2500 Series multi-function peripheral")
     assert m and m.group(1) == "pixma:04A9176D_56D8FB"
+    assert re.search(r"\s-x (?:auto\|)?0\.\.([\d.]+)mm", "    -x auto|0..216.069mm [216.069]").group(1) == "216.069"
+    try:
+        scan_file("/etc/passwd")
+        raise AssertionError("scan_file let an outside path through")
+    except ValueError:
+        pass
     assert reason_of(["marker-supply-low-warning", "media-empty-error"]) == "media-empty"
     print("ok")
 
