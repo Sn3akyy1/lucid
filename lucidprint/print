@@ -6,6 +6,7 @@
 #
 #   print [add|options:<queue>]   the window, or straight to adding a printer
 #                          or to one printer's options
+#   print --background     start without a window, to give notices (at login)
 #   print --install        write the desktop entry for this copy
 #   print --quit           stop the running one
 #   print --quit-if-idle   stop it unless its window is open
@@ -69,8 +70,13 @@ for arg in "$@"; do
             fi
             exit 0
             ;;
-        --help|-h) sed -n '2,11s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
-        add|home|options:*) page=$arg ;;
+        --help|-h) sed -n '2,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --background)
+            running && exit 0
+            PRINT_BACKGROUND=1 setsid qs -p "$entry" -n -d &>/dev/null < /dev/null &
+            exit 0
+            ;;
+        add|home|options:*|lamp:*) page=$arg ;;
         *) echo "print: no page called '$arg'" >&2; exit 2 ;;
     esac
 done

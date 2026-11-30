@@ -16,6 +16,14 @@ Rectangle {
     // what to say about it: { label, icon, tone: "ok" | "busy" | "warn" | "bad", help }
     function statusOf(p) {
         const r = p.reason;
+        if (p.stalled && !r)
+            return {
+            "label": I18n.tr("Stopped?"),
+            "icon": "help",
+            "tone": "warn",
+            "help": I18n.tr("It has not moved for a minute. Is its orange lamp flashing?")
+        };
+
         if (r === "media-empty" || r === "media-needed")
             return {
             "label": I18n.tr("Out of paper"),
@@ -214,6 +222,16 @@ Rectangle {
         Flow {
             width: parent.width
             spacing: Theme.dp(10)
+
+            // something is wrong: what the printer's lamps say comes first
+            Button {
+                visible: card.printer.stalled || card.status.tone === "bad"
+                variant: "filled"
+                size: "m"
+                icon: "help"
+                text: I18n.tr("What is it saying?")
+                onClicked: card.win.go("lamp", card.printer.name)
+            }
 
             Button {
                 variant: "tonal"

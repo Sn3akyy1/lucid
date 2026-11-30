@@ -14,10 +14,11 @@ FloatingWindow {
     required property var app
     property string startPage: ""
     // "home" | "add" | "options"
-    property string page: win.startPage === "add" ? "add" : (win.startPage.indexOf("options:") === 0 ? "options" : "home")
-    // the printer the options page is about
-    property string printerName: win.startPage.indexOf("options:") === 0 ? win.startPage.slice(8) : ""
-    readonly property int pageIndex: ["home", "add", "options"].indexOf(win.page)
+    // "home" | "add" | "options" | "lamp"; "options:<queue>" and "lamp:<queue>" name a printer
+    property string page: win.startPage.split(":")[0] || "home"
+    // the printer the options and lamp pages are about
+    property string printerName: win.startPage.indexOf(":") > 0 ? win.startPage.slice(win.startPage.indexOf(":") + 1) : ""
+    readonly property int pageIndex: Math.max(0, ["home", "add", "options", "lamp"].indexOf(win.page))
 
     function go(key, name) {
         if (name !== undefined)
@@ -27,9 +28,10 @@ FloatingWindow {
     }
 
     function present(key) {
-        // "options:<queue>" opens that printer's options, as a notice about it would
-        if (key.indexOf("options:") === 0)
-            win.go("options", key.slice(8));
+        // "options:<queue>" or "lamp:<queue>" open that page for one printer, as a notice does
+        const colon = key.indexOf(":");
+        if (colon > 0)
+            win.go(key.slice(0, colon), key.slice(colon + 1));
         else if (key === "add" || key === "home")
             win.go(key);
 
@@ -131,6 +133,9 @@ FloatingWindow {
                         if (win.page === "add")
                             return I18n.tr("Add a printer");
 
+                        if (win.page === "lamp")
+                            return I18n.tr("What is it saying?");
+
                         if (win.page === "options") {
                             const p = win.app.printer(win.printerName);
                             return p ? p.info : I18n.tr("Printer");
@@ -171,7 +176,7 @@ FloatingWindow {
             clip: true
 
             Item {
-                width: pane.width * 3
+                width: pane.width * 4
                 height: pane.height
                 x: -win.pageIndex * pane.width
 
@@ -200,6 +205,16 @@ FloatingWindow {
                     win: win
                     printer: win.app.printer(win.printerName)
                     shown: win.page === "options"
+                }
+
+                LampPage {
+                    x: pane.width * 3
+                    width: pane.width
+                    height: pane.height
+                    app: win.app
+                    win: win
+                    printer: win.app.printer(win.printerName)
+                    shown: win.page === "lamp"
                 }
 
                 Behavior on x {

@@ -165,15 +165,30 @@ def printers():
 JOB_ATTRS = [
     "job-id", "job-name", "job-printer-uri", "job-state", "job-state-reasons",
     "job-media-sheets-completed", "job-impressions", "job-impressions-completed",
-    "job-originating-user-name", "time-at-creation",
+    "job-originating-user-name", "time-at-creation", "job-printer-state-message",
 ]
+
+# a page takes the MG2500 about 46 s; a job with nothing new for longer is
+# almost surely waiting on the printer (no paper, a jam): cups never hears of
+# it over usb, so this is the only sign there is
+STALL = 60
+_since = {}  # job id -> (what it last looked like, since when)
 
 
 def jobs():
     c = conn()
     listed = []
-    for jid, j in c.getJobs(which_jobs="not-completed", requested_attributes=JOB_ATTRS).items():
+    now = time.time()
+    got = c.getJobs(which_jobs="not-completed", requested_attributes=JOB_ATTRS)
+    for jid in list(_since):
+        if jid not in got:
+            del _since[jid]
+    for jid, j in got.items():
         uri = j.get("job-printer-uri", "")
+        look = (j.get("job-state"), j.get("job-impressions-completed"), j.get("job-printer-state-message"))
+        if _since.get(jid, (None,))[0] != look:
+            _since[jid] = (look, now)
+        still = int(now - _since[jid][1]) if j.get("job-state") == 5 else 0
         listed.append({
             "id": jid,
             "title": j.get("job-name") or "",
@@ -184,6 +199,7 @@ def jobs():
             "done": j.get("job-impressions-completed") or j.get("job-media-sheets-completed") or 0,
             "user": j.get("job-originating-user-name") or "",
             "at": j.get("time-at-creation") or 0,
+            "stalled": still >= STALL,
         })
     listed.sort(key=lambda j: j["id"])
     return listed
@@ -193,7 +209,11 @@ def snapshot():
     if cups is None:
         return {"ev": "state", "ok": False, "error": "nopycups", "printers": [], "jobs": []}
     try:
-        return {"ev": "state", "ok": True, "printers": printers(), "jobs": jobs()}
+        listed, queue = printers(), jobs()
+        for p in listed:
+            p["stalled"] = any(j["stalled"] and j["printer"] == p["name"] for j in queue)
+        return {"ev": "state", "ok": True, "printers": listed, "jobs": queue,
+                "background": os.path.exists(AUTOSTART)}
     except (RuntimeError, cups.IPPError) as e:
         # cups is not running, or refused
         return {"ev": "state", "ok": False, "error": "nocups", "detail": str(e), "printers": [], "jobs": []}
@@ -422,12 +442,65 @@ def op_start_cups(req):
     return {}
 
 
+# ---- notices, while the app runs (in the background from login, if chosen)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "autostart", "lucid.print-watch.desktop")
+words = {}  # the notices' text, sent translated by the window
+_told = set()  # jobs already noticed as stalled
+
+
+def op_words(req):
+    words.update(req.get("words") or {})
+    return {}
+
+
+def op_background(req):
+    if req.get("on"):
+        os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
+        with open(AUTOSTART, "w") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=Print (notices)\n"
+                    f"Exec=\"{os.path.join(HERE, 'print')}\" --background\n"
+                    "NoDisplay=true\nX-GNOME-Autostart-enabled=true\n")
+    elif os.path.exists(AUTOSTART):
+        os.unlink(AUTOSTART)
+    return {}
+
+
+def notify(title, body, actions, then):
+    # notify-send waits for a choice; the name of the one taken comes back
+    def run():
+        cmd = ["notify-send", "-a", words.get("app", "Print"), "-i", os.path.join(HERE, "print.svg")]
+        cmd += [f"--action={k}={v}" for k, v in actions]
+        r = subprocess.run(cmd + [title, body], capture_output=True, text=True)
+        then(r.stdout.strip())
+    threading.Thread(target=run, daemon=True).start()
+
+
+def open_window(page):
+    subprocess.Popen([os.path.join(HERE, "print"), page], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def notice(snap):
+    if not snap.get("ok") or not words:
+        return
+    names = {p["name"]: p["info"] for p in snap["printers"]}
+    for j in snap["jobs"]:
+        if j["stalled"] and j["id"] not in _told:
+            _told.add(j["id"])
+            name = j["printer"]
+            notify(words.get("stuckTitle", "%1 stopped").replace("%1", names.get(name, name)),
+                   words.get("stuckBody", ""), [("look", words.get("look", "See why"))],
+                   lambda chosen, name=name: chosen == "look" and open_window("lamp:" + name))
+
+
 OPS = {
     "refresh": op_refresh, "test": op_test, "cancel": op_cancel, "hold": op_hold,
     "default": op_default, "option": op_option, "rename": op_rename,
     "remove": op_remove, "devices": op_devices, "add": op_add,
     "drivers": op_drivers, "installDriver": op_install_driver,
-    "startCups": op_start_cups,
+    "startCups": op_start_cups, "words": op_words, "background": op_background,
 }
 
 
@@ -442,7 +515,7 @@ def handle(req):
         emit({"id": rid, "ok": False, "error": "denied" if denied else "bus", "detail": str(e)})
     except Exception as e:  # noqa: BLE001 - every failure goes back to the window, none kills the helper
         emit({"id": rid, "ok": False, "error": type(e).__name__, "detail": str(e)})
-    if req.get("op") not in ("refresh", "devices", "drivers"):
+    if req.get("op") not in ("refresh", "devices", "drivers", "words"):
         emit(snapshot())
 
 
@@ -456,6 +529,7 @@ def poll():
         if text != last:
             emit(snap)
             last = text
+        notice(snap)
         time.sleep(2)
 
 

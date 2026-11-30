@@ -10,6 +10,10 @@ Scope {
     id: app
 
     property bool ready: false
+    // started at login to watch for trouble: no window, and it stays
+    readonly property bool background: Quickshell.env("PRINT_BACKGROUND") === "1"
+    // notices are on (the autostart entry is there): this process stays too
+    property bool watching: false
     property bool windowOpen: false
     property string startPage: Quickshell.env("PRINT_PAGE") || ""
     // the helper's last snapshot
@@ -49,6 +53,14 @@ Scope {
         }
         if (m.ev === "ready") {
             app.ready = true;
+            app.call("words", {
+                "words": {
+                    "app": I18n.tr("Printers"),
+                    "stuckTitle": I18n.tr("%1 has stopped"),
+                    "stuckBody": I18n.tr("It has not moved for a minute. Is its orange lamp flashing?"),
+                    "look": I18n.tr("See why")
+                }
+            });
             const q = app._queue;
             app._queue = [];
             for (const l of q) daemon.write(l)
@@ -58,6 +70,7 @@ Scope {
             app.printers = m.printers || [];
             app.jobs = m.jobs || [];
             app.trouble = m.ok ? "" : (m.error || "nocups");
+            app.watching = m.background === true;
             app.heard = true;
             return ;
         }
@@ -138,7 +151,11 @@ Scope {
         idle.restart();
     }
 
-    Component.onCompleted: app.open(app.startPage)
+    Component.onCompleted: {
+        if (!app.background)
+            app.open(app.startPage);
+
+    }
 
     Process {
         id: daemon
@@ -178,7 +195,7 @@ Scope {
 
         interval: Quickshell.env("PRINT_EXIT_ON_CLOSE") === "1" ? 0 : 300000
         onTriggered: {
-            if (!app.windowOpen)
+            if (!app.windowOpen && !app.background && !app.watching)
                 Qt.quit();
 
         }

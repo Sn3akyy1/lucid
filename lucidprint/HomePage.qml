@@ -177,6 +177,56 @@ Item {
 
                     }
 
+                    Divider {
+                        width: parent.width
+                    }
+
+                    // notices with the window closed: the app starts with the session
+                    Item {
+                        width: parent.width
+                        height: Math.max(Theme.dp(48), watchText.implicitHeight)
+
+                        Column {
+                            id: watchText
+
+                            anchors.left: parent.left
+                            anchors.right: watchSwitch.left
+                            anchors.rightMargin: Theme.dp(12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.dp(2)
+
+                            LText {
+                                width: parent.width
+                                role: "bodyLarge"
+                                wrapMode: Text.Wrap
+                                text: I18n.tr("Tell me when a printer stops")
+                            }
+
+                            LText {
+                                width: parent.width
+                                role: "bodyMedium"
+                                color: Theme.subtext
+                                wrapMode: Text.Wrap
+                                text: I18n.tr("Even with this window closed, from when you log in")
+                            }
+
+                        }
+
+                        Switch {
+                            id: watchSwitch
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            checked: page.app.watching
+                            onToggled: (v) => {
+                                page.app.call("background", {
+                                    "on": v
+                                });
+                            }
+                        }
+
+                    }
+
                 }
 
             }

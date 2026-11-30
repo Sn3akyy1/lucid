@@ -432,6 +432,20 @@ Item {
                     }
 
                     OptionRow {
+                        icon: "help"
+                        title: I18n.tr("What its lamps mean")
+                        subtitle: I18n.tr("Count the flashes and see what to do")
+
+                        Button {
+                            variant: "text"
+                            icon: "arrow_forward"
+                            text: I18n.tr("Open")
+                            onClicked: page.win.go("lamp", page.p.name)
+                        }
+
+                    }
+
+                    OptionRow {
                         icon: "open_in_new"
                         title: I18n.tr("Everything CUPS can do")
                         subtitle: I18n.tr("Its own page in the browser, for the rarely needed settings")
