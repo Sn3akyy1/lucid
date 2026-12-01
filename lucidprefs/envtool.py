@@ -441,12 +441,13 @@ def font_split(desc):
         return ("", 0)
     m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?)$", desc.strip())
     if not m:
-        return (desc.strip(), 0)
-    return (m.group(1).strip(), int(float(m.group(2))))
+        return (desc.strip().rstrip(", "), 0)
+    return (m.group(1).strip().rstrip(", "), int(float(m.group(2))))
 
 
 def qfont(family, size):
     """The QFont string qt5ct/qt6ct store fonts as."""
+    family = (family or "").strip().rstrip(",")
     return f'"{family},{size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"'
 
 
