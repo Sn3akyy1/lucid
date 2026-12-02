@@ -20,6 +20,12 @@ PanelWindow {
     readonly property int wheelStep: 190
     readonly property bool placeholders: notes.placeholders
 
+    // a picture's width: the whole line, or its share of a row it sits in
+    function shotWidth(pic, full, gap) {
+        const n = pic.across || 1;
+        return n > 1 ? Math.floor((full - gap * (n - 1)) * (pic.share || 1 / n)) : full;
+    }
+
     function show() {
         body.contentY = 0;
         sheet.open = true;
@@ -301,6 +307,8 @@ PanelWindow {
                     }
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durQuick
                         }
@@ -329,16 +337,24 @@ PanelWindow {
                     markup: notes.intro
                 }
 
-                // the pictures under the intro of the changelog's section
-                Repeater {
-                    model: sheet.visible ? notes.heroes : []
+                // the pictures under the intro of the changelog's section; the
+                // ones a line of it holds together sit side by side
+                Flow {
+                    width: content.width
+                    visible: notes.heroes.length > 0
+                    spacing: Theme.dp(20)
 
-                    Shot {
-                        required property var modelData
+                    Repeater {
+                        model: sheet.visible ? notes.heroes : []
 
-                        width: content.width
-                        path: modelData.src
-                        alt: modelData.alt
+                        Shot {
+                            required property var modelData
+
+                            width: sheet.shotWidth(modelData, content.width, Theme.dp(20))
+                            path: modelData.src
+                            alt: modelData.alt
+                        }
+
                     }
 
                 }
@@ -402,15 +418,22 @@ PanelWindow {
                             markup: section.modelData.intro
                         }
 
-                        Repeater {
-                            model: section.modelData.images
+                        Flow {
+                            width: section.width
+                            visible: section.modelData.images.length > 0
+                            spacing: Theme.dp(12)
 
-                            Shot {
-                                required property var modelData
+                            Repeater {
+                                model: section.modelData.images
 
-                                width: section.width
-                                path: modelData.src
-                                alt: modelData.alt
+                                Shot {
+                                    required property var modelData
+
+                                    width: sheet.shotWidth(modelData, section.width, Theme.dp(12))
+                                    path: modelData.src
+                                    alt: modelData.alt
+                                }
+
                             }
 
                         }

@@ -113,7 +113,7 @@ Google Sans Flex, built in
 <td><img src="assets/lucidshot.webp" alt="LucidShot over a frozen screen"><br><sub><b>LucidShot.</b> Drag out a region or click a window on the frozen screen.</sub></td>
 </tr>
 <tr>
-<td><img src="assets/lock-screen.webp" alt="The lock screen with a big two-tone clock, the song playing and the weather"><br><sub><b>The lock screen.</b> Six styles and widgets you place yourself; the login screen wears it too.</sub></td>
+<td><img src="assets/lock-screen.webp" alt="The lock screen with a big two-tone clock, the song playing and the weather"><br><sub><b>The lock screen.</b> Ten styles and widgets you place yourself; the login screen wears it too.</sub></td>
 <td><img src="assets/language.webp" alt="Settings in German, with the on-screen keyboard in the German layout"><br><sub><b>Your language.</b> Settings in German, and the on-screen keyboard in your layout.</sub></td>
 </tr>
 <tr>
