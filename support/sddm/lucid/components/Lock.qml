@@ -395,6 +395,11 @@ QtObject {
 
     // the machine as sysfs shows it, handed over by Main.qml
     property var sys: null
+    // the battery widget's view of it, the names the shell's Lockscreen uses
+    readonly property bool hasBattery: !!root.sys && root.sys.hasBattery
+    readonly property int batteryPercent: root.sys ? root.sys.batteryPercent : 0
+    readonly property bool charging: !!root.sys && root.sys.charging
+    readonly property bool batteryLow: !!root.sys && root.sys.batteryLow
     readonly property var statusItems: {
         var s = root.sys;
         var out = [];

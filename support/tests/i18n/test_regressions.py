@@ -190,6 +190,7 @@ class OwnApps(unittest.TestCase):
 
     writers = {
         "lucid.clock": "lucidclock/clock",
+        "lucid.print": "lucidprint/print",
         "lucid.lumen": "lucidlumen/lumen",
         "lucid.lens": "lucidlens/lens",
         "org.quickshell": "install.sh",

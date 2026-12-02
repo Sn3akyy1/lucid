@@ -17,6 +17,7 @@ expand_more arrow_back person_add favorite home call mail star alarm timer add
 drag_indicator backspace keyboard_return shift keyboard_arrow_down
 keyboard_tab chevron_left chevron_right keyboard_arrow_up remove skip_previous play_pause
 skip_next volume_off volume_down volume_up brightness_low brightness_high
+calendar_month hourglass_top av_timer
 """.split()
 WEATHER = "clear_day clear_night partly_cloudy_day partly_cloudy_night cloud rainy weather_snowy thunderstorm foggy".split()
 

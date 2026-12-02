@@ -51,6 +51,15 @@ hl.window_rule({
     center = true,
 })
 
+-- and so does print, the printers app
+hl.window_rule({
+    name  = "float-lucid-print",
+    match = { class = "^(lucid\\.print)$" },
+
+    float  = true,
+    center = true,
+})
+
 hl.window_rule({
     match = { class = "org.gnome.Calculator" },
 

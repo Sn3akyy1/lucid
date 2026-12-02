@@ -552,6 +552,22 @@ def app_lens():
     return tile("n", 90) + [shrink_part(p, 0.78, 5.3, 5.6) for p in photo_print("search")]
 
 
+# print's printer: a sheet feeding in behind, the body in the accent with a dark
+# slot, its lamp, and the printed page coming out of the slot with lines on it
+def printer(fam="p"):
+    return [("paper", rr(15.5, 8.5, 17, 13, 2.2), grad(k("n", 99), k("n", 95), 8.5, 21.5)),
+            ("base", rr(8, 19.4, 32, 15, 4.5), k(fam, 30)),
+            ("body", rr(8, 18.2, 32, 15, 4.5), grad(k(fam, 70), k(fam, 50), 18.2, 33.2)),
+            ("slot", rr(13, 27.4, 22, 3.4, 1.7), k(fam, 20)),
+            ("lamp", circle(34.4, 22.6, 1.6), k("n", 99)),
+            ("page", rr(14.6, 29.1, 18.8, 12.6, 0.6, 0.6, 2.4, 2.4), grad(k("n", 99), k("n", 95), 29.1, 41.7)),
+            ("lines", pill(18.4, 33.8, 29.6, 33.8, 1.9) + pill(18.4, 37.6, 25.2, 37.6, 1.9), k(fam, 60))]
+
+
+def app_print():
+    return tile("c", 15) + printer()
+
+
 # lucid's broken orbit as a fill, on the logo's own angles: outer arc, round cap,
 # inner arc, round cap
 def orbit(cx, cy, r, w, a0=58, a1=340):
@@ -606,7 +622,7 @@ GLYPH_APPS = {  # slot: (material symbol, look)
     "app-archive": ("folder_zip", "light"), "app-fonts": ("match_case", "light"), "app-help": ("help", "accent"),
     "app-weather": ("partly_cloudy_day", "accent"),
 }
-MORE_APPS = {"app-lumen": app_lumen, "app-lens": app_lens, "app-lucid-settings": app_lucid_settings}
+MORE_APPS = {"app-lumen": app_lumen, "app-lens": app_lens, "app-lucid-settings": app_lucid_settings, "app-print": app_print}
 
 
 def _ids(slot, *keys):
@@ -621,6 +637,7 @@ for _slot, _keys in (
                        "pcmanfm-qt", "caja", "files", "system-file-manager", "org.xfce.thunar")),
         ("app-lumen", ("lucid.lumen", "lumen")),
         ("app-lens", ("lucid.lens", "lens")),
+        ("app-print", ("lucid.print",)),
         # the shell's own process, so the settings window goes by quickshell's id
         ("app-lucid-settings", ("org.quickshell", "quickshell")),
         ("app-terminal", ("kitty", "foot", "footclient", "alacritty", "wezterm", "org.wezfurlong.wezterm", "ghostty",
@@ -816,5 +833,9 @@ def motion(slot, names):
         out = each({"dy": -1.6, "sx": 1.06, "sy": 1.06, "ox": "c", "oy": "c", "box": "tile"}, skip=("lift", "tile"))
         if "tile" in names:
             out["tile"] = {"dy": -1.6}
+        if slot == "app-print":
+            # the sheet feeds in and the printed page comes out a little further
+            out["paper"]["dy"] = -2.8
+            out["page"]["dy"] = out["lines"]["dy"] = -0.5
         return out
     return {}

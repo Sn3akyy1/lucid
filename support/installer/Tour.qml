@@ -14,7 +14,7 @@ Item {
     }, {
         "file": "lock-screen",
         "title": I18n.tr("Lock screen"),
-        "blurb": I18n.tr("Six styles and widgets you place yourself, worn by the login screen too")
+        "blurb": I18n.tr("Ten styles and widgets you place yourself, worn by the login screen too")
     }, {
         "file": "edit-mode",
         "title": I18n.tr("Edit mode"),

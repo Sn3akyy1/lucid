@@ -460,6 +460,7 @@ else
         --exclude='./lucidprefs/prefs.json' \
         --exclude='./lucidbar/blur.json' \
         --exclude='./lucidbar/chrono.json' \
+        --exclude='./lucidbar/alarms.json' \
         --exclude='./lucidbar/clock_reminders.json' \
         --exclude='./lucidbar/mpris_shazam.json' \
         --exclude='./luciddocks/pinned.json' \
@@ -703,9 +704,10 @@ seed moji-config.json      lucidmoji/config.json
 seed moji-state.json       lucidmoji/state.json
 seed keys-state.json       lucidkeys/state.json
 seed widgets.json          lucidwidgets/widgets.json
-# where the desktop icons sit, and the timers and stopwatch that are running,
-# have no shipped default: they are only carried over
-for state in luciddesktop/icons.json lucidbar/chrono.json; do
+# where the desktop icons sit, the timers and stopwatch that are running, and
+# the clock app's alarms have no shipped default: they are only carried over.
+# left behind in the backup, an update would silence every alarm you had set
+for state in luciddesktop/icons.json lucidbar/chrono.json lucidbar/alarms.json; do
     if [[ ! -s "$SHELL_DIR/$state" && -n "$BACKUP" && -s "$BACKUP/$state" ]]; then
         mkdir -p "$(dirname "$SHELL_DIR/$state")"
         cp "$BACKUP/$state" "$SHELL_DIR/$state"

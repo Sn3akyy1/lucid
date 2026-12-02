@@ -44,6 +44,7 @@ qs kill -p "$SHELL_DIR" 2>/dev/null || true
 qs kill -p "$SHELL_DIR/lumen.qml" 2>/dev/null || true
 qs kill -p "$SHELL_DIR/lens.qml" 2>/dev/null || true
 qs kill -p "$SHELL_DIR/clock.qml" 2>/dev/null || true
+qs kill -p "$SHELL_DIR/print.qml" 2>/dev/null || true
 
 if [[ -d "$SHELL_DIR" ]]; then
     if ask "Move $SHELL_DIR to $SHELL_DIR.removed-$STAMP?"; then
@@ -56,6 +57,9 @@ if [[ -d "$SHELL_DIR" ]]; then
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lumen.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lens.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.clock.desktop"
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.print.desktop"
+        # print's notices at login start it from the folder that just moved
+        rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lucid.print-watch.desktop"
         # the settings window's entry, which hands the name back to quickshell's own
         ENTRY="${XDG_DATA_HOME:-$HOME/.local/share}/applications/org.quickshell.desktop"
         if grep -qs '^Name=Lucid Settings$' "$ENTRY"; then

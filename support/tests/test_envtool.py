@@ -43,6 +43,33 @@ class QFont(unittest.TestCase):
         self.assertEqual(envtool.qfont_parse(envtool.qfont(family, size)),
                          ("Noto Sans", 9))
 
+    def test_family_list_gives_its_first(self):
+        # a Pango family list; a QFont string holds one family
+        self.assertEqual(
+            envtool.qfont("Noto Sans, Cantarell", 11),
+            '"Noto Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"')
+
+
+class QFontParse(unittest.TestCase):
+    def test_plain(self):
+        self.assertEqual(
+            envtool.qfont_parse('"Noto Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"'),
+            ("Noto Sans", 9))
+
+    def test_written_by_an_earlier_version(self):
+        # "Noto Sans,,9,...": the empty field is Pango's comma, the size follows
+        self.assertEqual(
+            envtool.qfont_parse('"Noto Sans,,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"'),
+            ("Noto Sans", 9))
+
+
+class FontFamily(unittest.TestCase):
+    def test_saved_with_a_comma(self):
+        # a family an earlier version saved to prefs.json comes back clean
+        self.assertEqual(envtool.font_family("Noto Sans,"), "Noto Sans")
+        self.assertEqual(envtool.font_family(" Noto Sans , "), "Noto Sans")
+        self.assertEqual(envtool.font_family(None), "")
+
 
 if __name__ == "__main__":
     unittest.main()
