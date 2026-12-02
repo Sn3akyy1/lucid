@@ -41,7 +41,7 @@ The shell, its own apps, its own icons, pointer and login screen, all coloured b
 > the bar is off; your other calendars beside your reminders; a wallpaper sheet
 > in edit mode; and Spotify in Lucid's colours. The shell shows the highlights
 > once after you update; everything is in the
-> [changelog](CHANGELOG.md#v1212--2026-11-28).
+> [changelog](CHANGELOG.md#v1212--2026-12-02).
 
 > [!NOTE]
 > **Hear about new versions** with **Watch → Custom → Releases** at the top of
