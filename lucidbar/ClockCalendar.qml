@@ -240,6 +240,8 @@ Item {
             color: digit.typing ? Theme.primary : Theme.alpha(Theme.subtext, 0.4)
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durFastEffects
                 }

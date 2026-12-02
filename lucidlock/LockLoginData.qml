@@ -17,6 +17,11 @@ QtObject {
     readonly property string greeting: Lockscreen.greeting
     readonly property string displayName: Lockscreen.displayName
     readonly property bool focused: Lockscreen.focused
+    // the login screen reads the battery off sysfs, as the chips do
+    readonly property bool hasBattery: Lockscreen.hasBattery
+    readonly property int batteryPercent: Lockscreen.batteryPercent
+    readonly property bool charging: Lockscreen.charging
+    readonly property bool batteryLow: Lockscreen.batteryLow
     property string host: ""
     readonly property string lockedWord: data.host !== "" ? data.host : I18n.tr("Locked")
     readonly property var locale: I18n.locale

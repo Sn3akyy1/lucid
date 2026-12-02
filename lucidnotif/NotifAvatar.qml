@@ -67,6 +67,8 @@ Item {
         visible: avatar.framed || !img.visible
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(220)
             }

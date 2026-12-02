@@ -602,6 +602,8 @@ Item {
         color: frame.bare ? "transparent" : (body.item && body.item.fill !== undefined ? body.item.fill : Theme.bg)
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durSlowEffects
             }
@@ -856,6 +858,8 @@ Item {
             border.color: Theme.alpha(Theme.text, 0.12)
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durFastEffects
                 }

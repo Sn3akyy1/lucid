@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs
+import qs.lucidicons
 import qs.lucidlumen
 import qs.lucidui
 
@@ -10,6 +11,13 @@ import qs.lucidui
 // printer's options slides the pane sideways, the back arrow slides it home
 FloatingWindow {
     id: win
+
+    // how a page slides in and out
+    component PageSlide: NumberAnimation {
+        duration: Theme.durMedium
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Theme.easeEmphasizedDecel
+    }
 
     required property var app
     property string startPage: ""
@@ -23,6 +31,21 @@ FloatingWindow {
     readonly property int pageIndex: Math.max(0, ["home", "add", "options", "lamp", "scan"].indexOf(win.page))
     // the two sections, printing and scanning; the rest are pages within printing
     readonly property bool top: win.page === "home" || win.page === "scan"
+    // the page sliding out, and the one shown before this change. only these two
+    // are drawn: a jump past the pages between them must not show them going by
+    property int fromIndex: -1
+    property int _shownIndex: -1
+
+    // a page's place: on screen, or waiting on the side it comes in from
+    function slotX(i) {
+        return i === win.pageIndex ? 0 : (i < win.pageIndex ? -pane.width : pane.width);
+    }
+
+    onPageIndexChanged: {
+        win.fromIndex = win._shownIndex;
+        win._shownIndex = win.pageIndex;
+    }
+    Component.onCompleted: win._shownIndex = win.pageIndex
 
     function go(key, name) {
         if (name !== undefined)
@@ -119,14 +142,34 @@ FloatingWindow {
                     onClicked: win.go("home")
                 }
 
-                Image {
+                // gravity's print icon in the wallpaper's colours, or with legacy
+                // icons on the file launchers show
+                Item {
                     visible: win.top
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.dp(36)
                     height: Theme.dp(36)
-                    sourceSize: Qt.size(width * 2, height * 2)
-                    source: Qt.resolvedUrl("print.svg")
-                    smooth: true
+
+                    TonalIcon {
+                        visible: !win.app.legacyIcons
+                        anchors.centerIn: parent
+                        size: parent.width
+                        slot: "app-print"
+                        hovered: logoHover.hovered
+                    }
+
+                    Image {
+                        visible: win.app.legacyIcons
+                        anchors.fill: parent
+                        sourceSize: Qt.size(width * 2, height * 2)
+                        source: Qt.resolvedUrl("print.svg")
+                        smooth: true
+                    }
+
+                    HoverHandler {
+                        id: logoHover
+                    }
+
                 }
 
                 Tabs {
@@ -200,62 +243,86 @@ FloatingWindow {
             radius: Theme.shapeXl
             clip: true
 
-            Item {
-                width: pane.width * 5
+            HomePage {
+                x: win.slotX(0)
+                visible: win.pageIndex === 0 || win.fromIndex === 0
+                width: pane.width
                 height: pane.height
-                x: -win.pageIndex * pane.width
-
-                HomePage {
-                    x: 0
-                    width: pane.width
-                    height: pane.height
-                    app: win.app
-                    win: win
-                }
-
-                AddPage {
-                    x: pane.width
-                    width: pane.width
-                    height: pane.height
-                    app: win.app
-                    win: win
-                    shown: win.page === "add"
-                }
-
-                OptionsPage {
-                    x: pane.width * 2
-                    width: pane.width
-                    height: pane.height
-                    app: win.app
-                    win: win
-                    printer: win.app.printer(win.printerName)
-                    shown: win.page === "options"
-                }
-
-                LampPage {
-                    x: pane.width * 3
-                    width: pane.width
-                    height: pane.height
-                    app: win.app
-                    win: win
-                    printer: win.app.printer(win.printerName)
-                    shown: win.page === "lamp"
-                }
-
-                ScanPage {
-                    x: pane.width * 4
-                    width: pane.width
-                    height: pane.height
-                    app: win.app
-                    win: win
-                    shown: win.page === "scan"
-                }
+                app: win.app
+                win: win
 
                 Behavior on x {
-                    NumberAnimation {
-                        duration: Theme.durMedium
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.easeEmphasizedDecel
+                    PageSlide {
+                    }
+
+                }
+
+            }
+
+            AddPage {
+                x: win.slotX(1)
+                visible: win.pageIndex === 1 || win.fromIndex === 1
+                width: pane.width
+                height: pane.height
+                app: win.app
+                win: win
+                shown: win.page === "add"
+
+                Behavior on x {
+                    PageSlide {
+                    }
+
+                }
+
+            }
+
+            OptionsPage {
+                x: win.slotX(2)
+                visible: win.pageIndex === 2 || win.fromIndex === 2
+                width: pane.width
+                height: pane.height
+                app: win.app
+                win: win
+                printer: win.app.printer(win.printerName)
+                shown: win.page === "options"
+
+                Behavior on x {
+                    PageSlide {
+                    }
+
+                }
+
+            }
+
+            LampPage {
+                x: win.slotX(3)
+                visible: win.pageIndex === 3 || win.fromIndex === 3
+                width: pane.width
+                height: pane.height
+                app: win.app
+                win: win
+                printer: win.app.printer(win.printerName)
+                shown: win.page === "lamp"
+
+                Behavior on x {
+                    PageSlide {
+                    }
+
+                }
+
+            }
+
+            ScanPage {
+                x: win.slotX(4)
+                visible: win.pageIndex === 4 || win.fromIndex === 4
+                width: pane.width
+                height: pane.height
+                app: win.app
+                win: win
+                shown: win.page === "scan"
+
+                Behavior on x {
+                    PageSlide {
                     }
 
                 }

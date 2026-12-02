@@ -13,7 +13,7 @@ BarPill {
     // one focused before the shell started goes unseen until the focus moves:
     // until then, the window Hyprland lists as focused last stands in
     property bool heardFocus: false
-    readonly property var startFocus: root.heardFocus ? null : (Hyprland.toplevels.values.find((t) => {
+    readonly property var startFocus: root.heardFocus ? null : (Monitors.windows.find((t) => {
         return t && t.lastIpcObject && t.lastIpcObject.focusHistoryID === 0;
     }) || null)
     // Hyprland keeps the last window as active on an empty workspace, so the
@@ -45,9 +45,7 @@ BarPill {
     readonly property int horizontalPadding: Theme.barDp(11)
     readonly property bool iconOnly: Prefs.windowModuleText === "icon"
     // every window on the workspace in view, in Hyprland's order
-    readonly property var here: root.active && root.active.workspace && root.active.workspace.toplevels ? root.active.workspace.toplevels.values.filter((t) => {
-        return !!t;
-    }) : []
+    readonly property var here: root.active && root.active.workspace ? Monitors.windowsOn(root.active.workspace) : []
     readonly property var others: root.here.filter((t) => {
         return t !== root.active;
     })
@@ -238,6 +236,8 @@ BarPill {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }

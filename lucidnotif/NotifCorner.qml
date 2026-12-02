@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 
@@ -64,8 +65,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "lucid-notif-card"
-    // a click can take the keys, so the reply field can be typed in
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // no keys at rest: on-demand, the cards took them from your window as they
+    // popped up. a reply field takes them with its own grab, as the bar's popup does
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     // the full height and never resized: a window sized by its cards would be
     // resized on every frame they move
     implicitWidth: corner.cardW + corner.margin * 2
@@ -79,6 +81,14 @@ PanelWindow {
             easing.bezierCurve: Theme.easeEmphasizedDecel
         }
 
+    }
+
+    // the reply field's keys: while one is open the cards hold the keyboard, and a
+    // click anywhere else lets it go and closes the reply
+    HyprlandFocusGrab {
+        active: Notifs.replying && corner.visible
+        windows: [corner]
+        onCleared: Notifs.replyingId = -1
     }
 
     // unset must leave the choice to hyprland, which null would not

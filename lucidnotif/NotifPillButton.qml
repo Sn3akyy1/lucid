@@ -29,6 +29,8 @@ Item {
         color: Theme.layer(btn.container, btn.ink, !btn.enabled ? 0 : (area.pressed ? Theme.statePressed : (area.containsMouse ? Theme.stateHover : 0)))
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(140)
             }

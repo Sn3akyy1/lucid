@@ -76,6 +76,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }
@@ -109,6 +111,8 @@ Item {
             font.letterSpacing: 0.1
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }

@@ -259,6 +259,8 @@ Column {
                             opacity: chipDrag.carrying ? 0.4 : 1
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.ms(120)
                                 }
@@ -379,6 +381,8 @@ Column {
                 opacity: option.here ? 0.55 : (optDrag.carrying ? 0.4 : 1)
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.ms(120)
                     }

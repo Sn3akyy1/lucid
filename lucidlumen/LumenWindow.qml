@@ -2985,6 +2985,8 @@ FloatingWindow {
                 }
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durShort
                     }
@@ -3174,6 +3176,8 @@ FloatingWindow {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -3208,6 +3212,8 @@ FloatingWindow {
                             elide: Text.ElideRight
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durShort
                                 }

@@ -52,6 +52,8 @@ Rectangle {
     }
 
     Behavior on color {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durShort
         }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.lucidicons
 
 // the printers app's process side: printd.py reads cups and changes it, this
 // keeps its last word (printers, jobs) for the window and passes requests on.
@@ -24,9 +25,11 @@ Scope {
     // cups shares the printers marked shared / keeps a day of copies to reprint
     property bool sharing: false
     property bool keepJobs: false
-    // "" when cups answers; "nocups" | "nopycups" otherwise
+    // "" when cups answers; "nocups" (not running) | "missing" (not installed) otherwise
     property string trouble: ""
     property bool heard: false
+    // lucid's legacy icons are on: the window shows print.svg, as launchers do
+    property bool legacyIcons: false
     property int _nextId: 1
     property var _pending: ({})
     property var _queue: []
@@ -225,6 +228,23 @@ Scope {
             startPage: printApp.startPage
         }
 
+    }
+
+    // lucid's prefs, read only: which of lucid's icon sets the window's icon is
+    // drawn from, or none with legacy icons on
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/quickshell/lucidprefs/prefs.json"
+        blockLoading: true
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const p = JSON.parse(text());
+                LucidIcons.set = p.envIconSet || "gravity";
+                app.legacyIcons = p.envLegacyIcons === true;
+            } catch (e) {
+            }
+        }
     }
 
     IpcHandler {

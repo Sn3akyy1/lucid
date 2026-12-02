@@ -10,6 +10,8 @@ ClippingRectangle {
 
     property var cards: []
     property string wallpaper: ""
+    // the dock's pinned apps, which the Apps module and the dock show
+    readonly property var apps: pins.apps
 
     readonly property var screenInfo: Monitors.mainScreen
     readonly property real screenW: thumb.screenInfo ? thumb.screenInfo.width : 1920
@@ -20,6 +22,10 @@ ClippingRectangle {
     readonly property real fit: thumb.drawW / thumb.screenW
 
     implicitHeight: Math.round(thumb.width * thumb.screenH / thumb.screenW)
+
+    PinnedApps {
+        id: pins
+    }
     radius: Theme.radiusMd
     color: Theme.bgSunken
 
@@ -91,31 +97,23 @@ ClippingRectangle {
 
         }
 
-        // the bar's three islands and the dock, above the cards like the real thing
-        Repeater {
-            model: Prefs.barEnabled ? [[0.009, 0.212], [0.463, 0.074], [0.851, 0.14]] : []
-
-            Rectangle {
-                required property var modelData
-
-                x: stage.width * modelData[0]
-                y: Prefs.barBottom ? stage.height - (Prefs.effectiveBarTopMargin * thumb.fit) - height : Prefs.effectiveBarTopMargin * thumb.fit
-                width: stage.width * modelData[1]
-                height: Math.max(Theme.dp(2), Theme.dp(Prefs.barHeight) * thumb.fit)
-                radius: height / 2
-                color: Theme.bgOpaque
-            }
-
+        // the bar and the dock as their pages have them, above the cards like the real thing
+        BarSketch {
+            width: stage.width
+            height: stage.height
+            span: thumb.screenW
+            fit: thumb.fit
+            detail: false
+            apps: thumb.apps
+            visible: Prefs.barEnabled
         }
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Prefs.effectiveDockBottomMargin * thumb.fit
-            width: stage.width * 0.22
-            height: Math.max(Theme.dp(3), (Theme.dp(Prefs.dockIconSize) + Theme.dp(20)) * thumb.fit)
-            radius: height * 0.3
-            color: Theme.bgOpaque
+        DockSketch {
+            width: stage.width
+            height: stage.height
+            fit: thumb.fit
+            detail: false
+            apps: thumb.apps
             // a dynamic dock is up whenever the desktop is
             visible: Prefs.dockOn && (!Prefs.dockAutoHide || Prefs.dockDynamicHide)
         }

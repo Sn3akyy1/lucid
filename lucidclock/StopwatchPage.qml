@@ -130,6 +130,8 @@ Item {
                     color: page.running ? Theme.alpha(Theme.primary, 0.1) : Theme.withBlur(Theme.bgTile)
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durShort
                         }

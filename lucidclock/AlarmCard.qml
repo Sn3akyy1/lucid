@@ -172,6 +172,8 @@ GroupRow {
                     text: CM.hourText(card.a.hour, card.app ? card.app.h24 : false) + ":" + CM.pad(card.a.minute)
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durShort
                         }
@@ -359,6 +361,8 @@ GroupRow {
                             }
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durShort
                                 }

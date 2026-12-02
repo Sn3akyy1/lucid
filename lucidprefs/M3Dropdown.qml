@@ -186,6 +186,8 @@ Item {
         }
 
         Behavior on border.color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }

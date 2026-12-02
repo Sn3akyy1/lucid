@@ -1555,6 +1555,7 @@ Singleton {
     property alias launcherCalculator: s.launcherCalculator
     property alias launcherSettingsResults: s.launcherSettingsResults
     property alias launcherContentScale: s.launcherContentScale
+    property alias launcherRows: s.launcherRows
     property alias launcherHiddenApps: s.launcherHiddenApps
 
     // the launcher's m3 metrics, read by the dock's geometry and the face alike
@@ -2082,6 +2083,7 @@ Singleton {
         "launcherCalculator": true,
         "launcherSettingsResults": true,
         "launcherContentScale": 0.8,
+        "launcherRows": 9,
         "launcherHiddenApps": "",
         "monitorWorkspaces": "{}"
     })
@@ -2897,6 +2899,7 @@ Singleton {
             property bool launcherCalculator: true
             property bool launcherSettingsResults: true
             property real launcherContentScale: 0.8
+            property int launcherRows: 9
             property string launcherHiddenApps: ""
             property string monitorWorkspaces: "{}"
         }

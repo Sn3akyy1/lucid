@@ -81,6 +81,11 @@ WidgetBase {
         }
     }
     property real livePos: 0
+    // the position as last handed over, and when: the ring coasts on from this
+    // copy. player.position itself is already the current position whenever it
+    // is read, so coasting on from it counted the time since then twice: the
+    // ring ran on at double speed and snapped back at every poll, once a second
+    property real posBase: 0
     property double posStamp: 0
     readonly property real progress: lm.length > 0 ? Math.min(1, lm.livePos / lm.length) : 0
 
@@ -98,7 +103,8 @@ WidgetBase {
     Connections {
         function onPositionChanged() {
             lm.posStamp = Date.now();
-            lm.livePos = lm.player.position;
+            lm.posBase = lm.player.position;
+            lm.livePos = lm.posBase;
         }
 
         target: lm.player
@@ -121,7 +127,7 @@ WidgetBase {
         running: Lockscreen.live && lm.playing && lm.style !== "compact"
         interval: 50
         repeat: true
-        onTriggered: lm.livePos = Math.min(lm.length, lm.player.position + (Date.now() - lm.posStamp) / 1000)
+        onTriggered: lm.livePos = Math.min(lm.length, lm.posBase + (Date.now() - lm.posStamp) / 1000)
     }
 
     // ── card ────────────────────────────────────────────────────────────────

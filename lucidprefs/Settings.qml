@@ -1255,6 +1255,8 @@ FloatingWindow {
                             }
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durQuick
                                 }
@@ -1414,6 +1416,8 @@ FloatingWindow {
                 color: Theme.withBlur(Theme.bgSunken)
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durShort
                     }

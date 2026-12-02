@@ -32,6 +32,8 @@ Item {
         border.color: check.checked ? check.mark : (area.containsMouse ? Theme.text : Theme.outlineStrong)
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }
@@ -39,6 +41,8 @@ Item {
         }
 
         Behavior on border.color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }

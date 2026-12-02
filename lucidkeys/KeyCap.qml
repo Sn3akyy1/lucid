@@ -63,6 +63,8 @@ Item {
         scale: cap.pressedDown ? 0.94 : 1
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
                 easing.type: Theme.easeStandard
@@ -93,6 +95,8 @@ Item {
             color: Theme.alpha(cap.capInk, cap.pressedDown ? Theme.statePressed : (hover.hovered ? Theme.stateHover : 0))
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durQuick
                     easing.type: Theme.easeStandard

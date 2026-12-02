@@ -42,6 +42,8 @@ Item {
         bottomRightRadius: li.last ? li.outerRadius : li.innerRadius
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durDefaultEffects
             }

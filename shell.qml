@@ -1215,7 +1215,7 @@ ShellRoot {
                 color: Theme.bg
 
                 Behavior on color {
-                    enabled: bar.laidOut
+                    enabled: bar.laidOut && !Theme.paletteSwap
 
                     ColorAnimation {
                         duration: Theme.barMs(260)

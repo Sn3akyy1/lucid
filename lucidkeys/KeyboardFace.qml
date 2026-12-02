@@ -292,6 +292,8 @@ Item {
                             font.weight: tabItem.selected ? Font.Medium : Font.Normal
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durQuick
                                 }
@@ -364,6 +366,8 @@ Item {
                             color: Theme.alpha(Theme.text, ctlHover.hovered && !ctl.dead ? Theme.stateHover : 0)
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durQuick
                                 }

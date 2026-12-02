@@ -452,6 +452,8 @@ Item {
     }
 
     Behavior on tint {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durShort
         }

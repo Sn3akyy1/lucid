@@ -130,6 +130,8 @@ WidgetBody {
             scale: ckTap.pressed ? 0.86 : 1
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durDefaultEffects
                 }
@@ -445,6 +447,8 @@ WidgetBody {
         border.color: w.inkAccent
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durDefaultEffects
             }

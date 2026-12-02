@@ -35,6 +35,8 @@ Item {
         color: Theme.layer(line.tones.surface, line.tones.ink, line.interactive && area.containsMouse ? Theme.stateHover * 0.6 : 0)
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(180)
             }

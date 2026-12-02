@@ -2449,6 +2449,8 @@ FloatingWindow {
             }
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durMedium
                 }

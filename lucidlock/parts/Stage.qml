@@ -251,7 +251,10 @@ Item {
         "weather": weatherC,
         "status": statusC,
         "power": powerC,
-        "message": messageC
+        "message": messageC,
+        "calendar": calendarC,
+        "battery": batteryC,
+        "progress": progressC
     })
 
     function dp(px) {
@@ -384,6 +387,30 @@ Item {
 
     }
 
+    Component {
+        id: calendarC
+
+        Calendar {
+        }
+
+    }
+
+    Component {
+        id: batteryC
+
+        Battery {
+        }
+
+    }
+
+    Component {
+        id: progressC
+
+        DayProgress {
+        }
+
+    }
+
     onLayoutChanged: st.relayout(true)
     onGreeterChanged: st.relayout(true)
     onEditingChanged: st.relayout(true)
@@ -445,6 +472,14 @@ Item {
                 return bentoC;
             case "deck":
                 return deckC;
+            case "island":
+                return islandC;
+            case "horizon":
+                return horizonC;
+            case "gallery":
+                return galleryC;
+            case "columns":
+                return columnsC;
             }
             return centreC;
         }
@@ -596,6 +631,42 @@ Item {
         id: deckC
 
         PresetDeck {
+            stage: st
+        }
+
+    }
+
+    Component {
+        id: islandC
+
+        PresetIsland {
+            stage: st
+        }
+
+    }
+
+    Component {
+        id: horizonC
+
+        PresetHorizon {
+            stage: st
+        }
+
+    }
+
+    Component {
+        id: galleryC
+
+        PresetGallery {
+            stage: st
+        }
+
+    }
+
+    Component {
+        id: columnsC
+
+        PresetColumns {
             stage: st
         }
 

@@ -173,6 +173,8 @@ SettingCard {
                         color: chip.selected ? Theme.accentContainer : (chipArea.containsMouse ? Theme.bgHover : Theme.bgSunken)
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durQuick
                             }
@@ -226,6 +228,8 @@ SettingCard {
         scale: btnArea.pressed ? 0.94 : 1
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }

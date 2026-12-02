@@ -49,6 +49,8 @@ Item {
         border.color: field.error ? Theme.error : (input.activeFocus ? Theme.accent : Theme.outlineStrong)
 
         Behavior on border.color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }

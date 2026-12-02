@@ -441,6 +441,8 @@ BarPill {
                 }
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.barMs(220)
                     }
@@ -681,6 +683,8 @@ BarPill {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.barMs(120)
                             }
@@ -759,6 +763,8 @@ BarPill {
                         elide: Text.ElideRight
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.barMs(220)
                             }

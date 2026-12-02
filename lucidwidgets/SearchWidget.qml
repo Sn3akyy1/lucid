@@ -137,6 +137,8 @@ WidgetBody {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -196,6 +198,8 @@ WidgetBody {
             color: Theme.alpha(w.ink, fieldTap.pressed ? 0.14 : (fieldTap.containsMouse ? 0.11 : 0.08))
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }
@@ -260,6 +264,8 @@ WidgetBody {
                         scale: modeTap.pressed ? 0.9 : 1
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }

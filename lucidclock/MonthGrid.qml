@@ -228,6 +228,8 @@ Item {
                             color: c.isSelected && !c.modelData.today ? Theme.secondaryContainer : "transparent"
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durFastEffects
                                 }

@@ -43,7 +43,7 @@ Item {
     }
     readonly property var tlByAddress: {
         const m = ({});
-        for (const t of Hyprland.toplevels.values) {
+        for (const t of Monitors.windows) {
             const o = t.lastIpcObject;
             if (o && o.address)
                 m[o.address] = t;
@@ -134,7 +134,7 @@ Item {
     // apps stashed in each special workspace, one entry per app, parallel to specialList
     readonly property var specialApps: {
         const byName = ({});
-        for (const t of Hyprland.toplevels.values) {
+        for (const t of Monitors.windows) {
             const ws = t.workspace;
             if (!ws || ws.id >= 0)
                 continue;
@@ -492,7 +492,7 @@ Item {
     readonly property int pendingCount: Object.keys(root.pendingMoves).length + Object.keys(root.pendingSwaps).length
     readonly property var windowList: {
         const out = [];
-        for (const t of Hyprland.toplevels.values) {
+        for (const t of Monitors.windows) {
             const o = t.lastIpcObject;
             if (!o || !o.address || !o.at || !o.size || !o.workspace)
                 continue;
@@ -566,7 +566,7 @@ Item {
 
     function slotOccupied(index) {
         const ws = index >= 0 && index < root.barCount ? root.wsAt(index) : null;
-        return ws ? (ws.toplevels ? ws.toplevels.values.length > 0 : true) : false;
+        return ws ? (ws.toplevels ? Monitors.windowsOn(ws).length > 0 : true) : false;
     }
 
     // two cells share a run when both are in use and no display gap parts them
@@ -903,7 +903,7 @@ Item {
         });
         let pmChanged = false;
         let psChanged = false;
-        for (const t of Hyprland.toplevels.values) {
+        for (const t of Monitors.windows) {
             const o = t.lastIpcObject;
             if (!o || !o.address)
                 continue;
@@ -1503,7 +1503,7 @@ Item {
         color: root.restingColor
 
         Behavior on color {
-            enabled: root.hostWindow ? root.hostWindow.laidOut : false
+            enabled: (root.hostWindow ? root.hostWindow.laidOut : false) && !Theme.paletteSwap
 
             ColorAnimation {
                 duration: Theme.barMs(260)
@@ -1913,6 +1913,8 @@ Item {
                                     }
 
                                     Behavior on color {
+                                        enabled: !Theme.paletteSwap
+
                                         ColorAnimation {
                                             duration: Theme.barMs(200)
                                             easing.type: Easing.OutCubic
@@ -1973,6 +1975,8 @@ Item {
                                 }
 
                                 Behavior on ink {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(200)
                                         easing.type: Easing.OutCubic
@@ -2328,6 +2332,8 @@ Item {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.barMs(200)
                                 easing.type: Easing.OutCubic
@@ -2586,6 +2592,8 @@ Item {
                                         color: Theme.alpha(Theme.bgSunken, 0.15)
 
                                         Behavior on color {
+                                            enabled: !Theme.paletteSwap
+
                                             ColorAnimation {
                                                 duration: Theme.barMs(150)
                                             }
@@ -2607,6 +2615,8 @@ Item {
                                 }
 
                                 Behavior on color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -2614,6 +2624,8 @@ Item {
                                 }
 
                                 Behavior on border.color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -2655,6 +2667,8 @@ Item {
                                 font.variableAxes: Theme.axes(root.labelFontSize, tile.isActive ? 620 : 480, 0)
 
                                 Behavior on color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -2713,6 +2727,8 @@ Item {
                                 }
 
                                 Behavior on color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -2720,6 +2736,8 @@ Item {
                                 }
 
                                 Behavior on border.color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -2764,6 +2782,8 @@ Item {
                                 font.pixelSize: root.labelFontSize
 
                                 Behavior on color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -3065,6 +3085,8 @@ Item {
                             }
 
                             Behavior on border.color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.barMs(150)
                                 }
@@ -3099,6 +3121,8 @@ Item {
                             color: Theme.alpha(Theme.bgSunken, shade.lit ? 0 : 0.5)
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.barMs(180)
                                     easing.type: Easing.OutCubic
@@ -3222,6 +3246,8 @@ Item {
         }
 
         Behavior on tint {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.barMs(150)
             }

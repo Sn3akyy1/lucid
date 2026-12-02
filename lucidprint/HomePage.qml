@@ -12,6 +12,10 @@ Item {
     required property var win
     readonly property bool wide: page.width >= Theme.dp(860)
     readonly property bool several: page.app.printers.length > 1
+    // cups or what lucid reads it with is not installed: offered from here
+    readonly property bool missing: page.app.trouble === "missing"
+    // installing it or switching it on, behind the password dialog
+    property bool working: false
 
     // ---- cups away, or nothing to show yet
     Column {
@@ -22,7 +26,7 @@ Item {
 
         Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            name: page.app.trouble !== "" ? "power_settings_new" : "print"
+            name: page.app.trouble !== "" && !page.missing ? "power_settings_new" : "print"
             size: Theme.dp(56)
             color: Theme.subtext
         }
@@ -33,7 +37,7 @@ Item {
             role: "titleLarge"
             weight: 600
             wrapMode: Text.Wrap
-            text: page.app.trouble === "nopycups" ? I18n.tr("Print needs python-pycups") : (page.app.trouble !== "" ? I18n.tr("Printing is switched off") : I18n.tr("No printers yet"))
+            text: page.missing ? I18n.tr("Printing needs CUPS") : (page.app.trouble !== "" ? I18n.tr("Printing is switched off") : I18n.tr("No printers yet"))
         }
 
         LText {
@@ -42,26 +46,48 @@ Item {
             role: "bodyLarge"
             color: Theme.subtext
             wrapMode: Text.Wrap
-            text: page.app.trouble === "nopycups" ? I18n.tr("Install it with: sudo pacman -S python-pycups") : (page.app.trouble !== "" ? I18n.tr("The print service (CUPS) is not running on this computer.") : I18n.tr("Plug one in by USB or switch it on in your network, and add it here."))
+            text: page.missing ? I18n.tr("It is what lets this computer talk to printers. Lucid installs it and asks for your password.") : (page.app.trouble !== "" ? I18n.tr("The print service (CUPS) is not running on this computer.") : I18n.tr("Plug one in by USB or switch it on in your network, and add it here."))
         }
 
-        Button {
-            visible: page.app.trouble !== "nopycups"
+        Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            variant: "filled"
-            size: "m"
-            icon: page.app.trouble !== "" ? "power_settings_new" : "add"
-            text: page.app.trouble !== "" ? I18n.tr("Switch it on") : I18n.tr("Add a printer")
-            onClicked: {
-                if (page.app.trouble === "")
-                    page.win.go("add");
-                else
-                    page.app.call("startCups", {}, (m) => {
-                    if (m.ok === false)
-                        page.win.toast(page.win.trouble(m));
+            spacing: Theme.dp(10)
 
-                });
+            Button {
+                variant: "filled"
+                size: "m"
+                disabled: page.working
+                icon: page.missing ? "download" : (page.app.trouble !== "" ? "power_settings_new" : "add")
+                text: page.missing ? I18n.tr("Install") : (page.app.trouble !== "" ? I18n.tr("Switch it on") : I18n.tr("Add a printer"))
+                onClicked: {
+                    if (page.app.trouble === "") {
+                        page.win.go("add");
+                        return ;
+                    }
+                    // both ask for the password; installing takes a while
+                    page.working = true;
+                    const done = (m) => {
+                        page.working = false;
+                        if (m.ok === false)
+                            page.win.toast(String(m.detail || "").indexOf("install:") === 0 ? I18n.tr("CUPS could not be installed") : page.win.trouble(m));
+
+                    };
+                    if (page.missing)
+                        page.app.call("installDriver", {
+                            "package": "cups"
+                        }, done);
+                    else
+                        page.app.call("startCups", {}, done);
+                }
             }
+
+            LoadingIndicator {
+                visible: page.working
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.dp(36)
+                height: Theme.dp(36)
+            }
+
         }
 
     }

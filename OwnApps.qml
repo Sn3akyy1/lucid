@@ -12,7 +12,7 @@ Singleton {
     id: root
 
     // by desktop file id or window class, the English as lucid writes it
-    // (lucidclock/clock, lucidlumen/lumen, lucidlens/lens, install.sh)
+    // (lucidclock/clock, lucidprint/print, lucidlumen/lumen, lucidlens/lens, install.sh)
     readonly property var words: ({
         "lucid.clock": {
             "Clock": I18n.tr("Clock"),
@@ -21,6 +21,12 @@ Singleton {
             "Timer": I18n.tr("Timer"),
             "Stopwatch": I18n.tr("Stopwatch"),
             "Reminders": I18n.tr("Reminders")
+        },
+        "lucid.print": {
+            "Print": I18n.tr("Print"),
+            "Your printers, what they are printing, adding one and its options, and scanning": I18n.tr("Your printers, what they are printing, adding one and its options, and scanning"),
+            "Add a printer": I18n.tr("Add a printer"),
+            "Scan": I18n.trc("scanner", "Scan")
         },
         "lucid.lumen": {
             "Lumen": I18n.tr("Lumen"),

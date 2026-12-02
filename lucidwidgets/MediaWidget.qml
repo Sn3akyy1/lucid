@@ -133,6 +133,8 @@ WidgetBody {
     }
 
     Behavior on ink {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durSlowEffects
         }
@@ -140,6 +142,8 @@ WidgetBody {
     }
 
     Behavior on inkAccent {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durSlowEffects
         }
@@ -147,6 +151,8 @@ WidgetBody {
     }
 
     Behavior on fgInkAccent {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durSlowEffects
         }

@@ -406,7 +406,8 @@ Item {
             extra: ({
                 "media": mediaC,
                 "notifications": notifsC,
-                "agenda": agendaC
+                "agenda": agendaC,
+                "timer": timerC
             })
             onPicked: (type) => {
                 return surface.picked(type);
@@ -483,6 +484,14 @@ Item {
         id: agendaC
 
         LockAgenda {
+        }
+
+    }
+
+    Component {
+        id: timerC
+
+        LockTimer {
         }
 
     }

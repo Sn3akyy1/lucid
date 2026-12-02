@@ -263,6 +263,9 @@ Singleton {
 
             path: Qt.resolvedUrl("themes/" + modelData.id + ".json").toString().replace("file://", "")
             blockLoading: true
+            // a rebuilt set shows at once; one caught mid-write fails to parse and the old one stays
+            watchChanges: true
+            onFileChanged: reload()
             onLoaded: root._take(modelData.id, text())
             onLoadFailed: root._read++
         }

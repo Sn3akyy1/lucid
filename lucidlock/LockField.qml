@@ -367,6 +367,8 @@ Item {
         color: field.good ? Theme.accentContainer : (field.bad ? Theme.wrongContainer : Lockscreen.cardHigh)
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(180)
             }
@@ -398,6 +400,8 @@ Item {
         visible: opacity > 0.01
 
         Behavior on border.color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(180)
             }
@@ -456,6 +460,8 @@ Item {
             visible: opacity > 0.01
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.ms(180)
                 }
@@ -523,6 +529,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(180)
             }
@@ -663,6 +671,8 @@ Item {
             scale: submitTap.pressed ? 0.9 : 1
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.ms(180)
                 }

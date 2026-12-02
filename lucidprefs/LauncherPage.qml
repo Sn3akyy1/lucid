@@ -81,7 +81,7 @@ Column {
         SettingRow {
             title: I18n.tr("Row height")
             resetKey: "launcherDensity"
-            description: I18n.tr("Comfortable gives each result the full 56dp Material list row. Compact trims it so more results fit before the panel has to scroll.")
+            description: I18n.tr("Comfortable gives each result the full 56dp Material list row. Compact trims it, so the same rows take less of the screen.")
             stacked: true
 
             M3Segmented {
@@ -96,6 +96,25 @@ Column {
                 }]
                 onChosen: (k) => {
                     return Prefs.launcherDensity = k;
+                }
+            }
+
+        }
+
+        SettingRow {
+            title: I18n.tr("Rows")
+            resetKey: "launcherRows"
+            description: I18n.tr("How many rows the panel shows before its list scrolls: applications, themes, commands, emoji, power actions and the clipboard history alike. Section headings are not counted, and on a short screen the panel stops at the screen's height.")
+            stacked: true
+
+            M3Slider {
+                width: parent.width
+                from: 4
+                to: 14
+                stepSize: 1
+                value: Prefs.launcherRows
+                onMoved: (v) => {
+                    return Prefs.launcherRows = Math.round(v);
                 }
             }
 

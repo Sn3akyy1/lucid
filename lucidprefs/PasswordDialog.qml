@@ -193,6 +193,8 @@ Item {
                         color: index < dialog.strength ? dialog.strengthColor : Theme.outline
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }

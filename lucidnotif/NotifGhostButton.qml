@@ -35,6 +35,8 @@ Item {
         visible: btn.active || btn.tonal
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(180)
             }
@@ -84,6 +86,8 @@ Item {
         fill: btn.active ? 1 : 0
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(140)
             }

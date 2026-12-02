@@ -51,6 +51,8 @@ Rectangle {
     border.color: Theme.accent
 
     Behavior on color {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durShort
         }

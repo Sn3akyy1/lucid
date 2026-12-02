@@ -65,7 +65,7 @@ Item {
     }
 
     Behavior on color {
-        enabled: icon.animateColor
+        enabled: icon.animateColor && !Theme.paletteSwap
 
         ColorAnimation {
             duration: Theme.durFastEffects

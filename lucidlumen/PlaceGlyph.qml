@@ -39,7 +39,7 @@ Item {
     }
 
     Behavior on color {
-        enabled: glyph.animateColor
+        enabled: glyph.animateColor && !Theme.paletteSwap
 
         ColorAnimation {
             duration: Theme.durFastEffects

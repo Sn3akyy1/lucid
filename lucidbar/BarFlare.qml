@@ -20,6 +20,8 @@ Item {
     property real tint: flare.hovered ? Theme.stateHover : 0
 
     Behavior on tint {
+        enabled: !Theme.paletteSwap
+
         NumberAnimation {
             duration: Theme.barMs(150)
             easing.type: Easing.OutCubic

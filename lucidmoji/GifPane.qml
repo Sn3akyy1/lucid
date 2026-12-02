@@ -639,6 +639,8 @@ Item {
                     color: Theme.alpha(Theme.cShadow, tileHover.hovered ? 0.3 : 0.45)
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durQuick
                         }

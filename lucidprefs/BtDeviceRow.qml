@@ -99,6 +99,8 @@ Column {
                 color: Theme.alpha(Theme.accent, dev.isConnected ? 0.24 : 0.11)
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durShort
                     }
@@ -234,6 +236,8 @@ Column {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }
@@ -400,6 +404,8 @@ Column {
                             }
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durQuick
                                 }

@@ -72,6 +72,8 @@ Item {
             color: slider.dragging ? Theme.accent : Theme.bgHigh
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durQuick
                 }
@@ -92,6 +94,8 @@ Item {
             font.weight: Font.DemiBold
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durQuick
                 }
@@ -190,6 +194,8 @@ Item {
             }
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durQuick
                 }

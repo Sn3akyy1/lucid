@@ -5,6 +5,7 @@
 # cups-pk-helper over d-bus for what needs an admin (adding, renaming, removing
 # a printer), so lucid's polkit agent asks for the password. a request is
 # {op, id, ...}; the reply carries the same id, and events carry "ev" instead
+import importlib
 import json
 import os
 import re
@@ -36,6 +37,25 @@ def emit(msg):
 
 def conn():
     return cups.Connection()
+
+
+def pycups():
+    # installed from the window while this runs: look again, no restart needed
+    global cups
+    if cups is None:
+        importlib.invalidate_caches()
+        try:
+            import cups
+        except ImportError:
+            return False
+    return True
+
+
+def cupsd():
+    # cups itself; a machine printing through another one's cups has none, so
+    # this only counts once cups is not answering. cupsd is root's alone (0700),
+    # so look for the file and its unit, not for something this user may run
+    return any(os.path.exists(p) for p in ("/usr/bin/cupsd", "/usr/sbin/cupsd", "/usr/lib/systemd/system/cups.service"))
 
 
 # ---- reading
@@ -276,8 +296,9 @@ def history():
 
 
 def snapshot():
-    if cups is None:
-        return {"ev": "state", "ok": False, "error": "nopycups", "printers": [], "jobs": []}
+    if not pycups():
+        # cups, or what lucid reads it with, is not installed: the window offers to
+        return {"ev": "state", "ok": False, "error": "missing", "printers": [], "jobs": []}
     try:
         listed, queue = printers(), jobs()
         for p in listed:
@@ -288,8 +309,8 @@ def snapshot():
                 "sharing": st.get("_share_printers") == "1",
                 "keepJobs": st.get("PreserveJobFiles", "No") not in ("No", "no", "Off", "off", "0", "false")}
     except (RuntimeError, cups.IPPError) as e:
-        # cups is not running, or refused
-        return {"ev": "state", "ok": False, "error": "nocups", "detail": str(e), "printers": [], "jobs": []}
+        # cups is not running, or refused, or not installed at all
+        return {"ev": "state", "ok": False, "error": "nocups" if cupsd() else "missing", "detail": str(e), "printers": [], "jobs": []}
 
 
 # ---- the admin side, through cups-pk-helper and the polkit agent
@@ -725,13 +746,18 @@ def op_drivers(req):
     return {"drivers": drivers_for(req.get("deviceId", ""), req.get("model", ""))}
 
 
+# what the window offers to install. cups comes with pycups, which this reads
+# it through, and cups-pk-helper, which asks polkit for the admin side
+PACKAGES = {"gutenprint": ["gutenprint"], "sane": ["sane"], "cups": ["cups", "python-pycups", "cups-pk-helper"]}
+
+
 def op_install_driver(req):
     # shortcut: arch only (lucid's installer is pacman too); other package
     # managers would need their own line here
-    pkg = req.get("package", "gutenprint")
-    if pkg not in ("gutenprint", "sane"):
+    pkgs = PACKAGES.get(req.get("package", "gutenprint"))
+    if not pkgs:
         raise ValueError("package")
-    r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", pkg], capture_output=True, text=True)
+    r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", *pkgs], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("install:" + (r.stderr.strip().splitlines() or [""])[-1])
     return {}

@@ -1287,19 +1287,21 @@ Singleton {
     // after them sit on top wherever a peak reaches up behind one
     readonly property var footBars: ({ "type": "visualiser", "variant": "bars", "at": "bl", "x": 0, "y": 940, "w": 1920, "h": 140, "stretch": true, "pinned": true, "opts": { "density": "fine" } })
 
-    // laid out on a 1920x1080 screen. "at" pins a card to an edge, t/m/b then l/c/r,
-    // so a cluster holds together at any other size; "stretch" pins both sides.
-    // cards stop at y 924, clear of the bars
+    // laid out on a 1920x1080 screen at interface size 1. "at" pins a card to an edge,
+    // t/m/b then l/c/r, so a cluster holds together at any other size, and it grows or
+    // shrinks about that corner; "stretch" pins both sides. the grid: 40 in from the
+    // sides, the top row at y 100 under the bar, 16 between cards, and nothing below
+    // y 924, clear of the bars. a column shares one width, zoomed to it where it must
     readonly property var presets: [{
         "id": "collage",
         "name": I18n.tr("Collage"),
         "blurb": I18n.tr("Notes, cover art, the time and your charge, stacked on the right."),
         "cards": [
             root.footBars,
-            { "type": "notes", "variant": "sticky", "at": "tr", "x": 1646, "y": 112 },
-            { "type": "media", "variant": "art", "at": "tr", "x": 1386, "y": 185 },
-            { "type": "battery", "variant": "ring", "at": "tr", "x": 1658, "y": 372, "zoom": 1.25 },
-            { "type": "clock", "variant": "stack", "at": "tr", "x": 1410, "y": 445 }
+            { "type": "notes", "variant": "sticky", "at": "tr", "x": 1636, "y": 100 },
+            { "type": "media", "variant": "art", "at": "tr", "x": 1376, "y": 172 },
+            { "type": "battery", "variant": "ring", "at": "tr", "x": 1637, "y": 360, "zoom": 1.35 },
+            { "type": "clock", "variant": "stack", "at": "tr", "x": 1376, "y": 432, "zoom": 1.11 }
         ]
     }, {
         "id": "bookends",
@@ -1307,10 +1309,10 @@ Singleton {
         "blurb": I18n.tr("Date and weather on the left, the time and your music on the right."),
         "cards": [
             root.footBars,
-            { "type": "calendar", "variant": "month", "at": "tl", "x": 20, "y": 110 },
-            { "type": "weather", "variant": "compact", "at": "tl", "x": 26, "y": 432, "zoom": 1.5 },
-            { "type": "clock", "variant": "stack", "at": "tr", "x": 1612, "y": 178, "zoom": 1.25 },
-            { "type": "media", "variant": "card", "at": "tr", "x": 1612, "y": 489 }
+            { "type": "calendar", "variant": "month", "at": "tl", "x": 40, "y": 100 },
+            { "type": "weather", "variant": "compact", "at": "tl", "x": 40, "y": 422, "zoom": 1.53 },
+            { "type": "clock", "variant": "stack", "at": "br", "x": 1592, "y": 164, "zoom": 1.31 },
+            { "type": "media", "variant": "card", "at": "br", "x": 1592, "y": 489 }
         ]
     }, {
         "id": "dashboard",
@@ -1318,14 +1320,14 @@ Singleton {
         "blurb": I18n.tr("The day down the left, the machine and your list down the right."),
         "cards": [
             root.footBars,
-            { "type": "clock", "variant": "stack", "at": "tl", "x": 46, "y": 287, "zoom": 1.25 },
-            { "type": "media", "variant": "card", "at": "tl", "x": 349, "y": 283 },
-            { "type": "calendar", "variant": "month", "at": "tl", "x": 33, "y": 618 },
-            { "type": "weather", "variant": "compact", "at": "tl", "x": 349, "y": 734, "zoom": 1.5 },
-            { "type": "battery", "variant": "bar", "at": "tr", "x": 1622, "y": 126 },
-            { "type": "system", "variant": "rings", "at": "tr", "x": 1578, "y": 260 },
-            { "type": "system", "variant": "graph", "at": "tr", "x": 1562, "y": 434 },
-            { "type": "todo", "variant": "list", "at": "tr", "x": 1586, "y": 636 }
+            { "type": "clock", "variant": "stack", "at": "bl", "x": 40, "y": 281, "zoom": 1.36 },
+            { "type": "media", "variant": "card", "at": "bl", "x": 356, "y": 281, "zoom": 1.09 },
+            { "type": "calendar", "variant": "month", "at": "bl", "x": 40, "y": 618 },
+            { "type": "weather", "variant": "compact", "at": "bl", "x": 356, "y": 771, "zoom": 1.6 },
+            { "type": "battery", "variant": "bar", "at": "tr", "x": 1581, "y": 100, "zoom": 1.15 },
+            { "type": "system", "variant": "rings", "at": "tr", "x": 1579, "y": 245, "zoom": 0.94 },
+            { "type": "system", "variant": "graph", "at": "tr", "x": 1579, "y": 402, "zoom": 0.94 },
+            { "type": "todo", "variant": "list", "at": "tr", "x": 1581, "y": 606, "zoom": 1.03 }
         ]
     }, {
         "id": "minimal",
@@ -1333,7 +1335,7 @@ Singleton {
         "blurb": I18n.tr("Just the time on the wallpaper, and the music along the bottom."),
         "cards": [
             root.footBars,
-            { "type": "clock", "variant": "minimal", "at": "bl", "x": 56, "y": 756, "zoom": 1.75 }
+            { "type": "clock", "variant": "minimal", "at": "bl", "x": 40, "y": 756, "zoom": 1.75 }
         ]
     }, {
         "id": "focus",
@@ -1341,8 +1343,8 @@ Singleton {
         "blurb": I18n.tr("The time and what is left to do, front and centre."),
         "cards": [
             root.footBars,
-            { "type": "clock", "variant": "analog", "at": "tc", "x": 652, "y": 120, "zoom": 1.25 },
-            { "type": "todo", "variant": "focus", "at": "tc", "x": 933, "y": 120, "zoom": 1.25 }
+            { "type": "clock", "variant": "analog", "at": "tc", "x": 639, "y": 100, "zoom": 1.3 },
+            { "type": "todo", "variant": "focus", "at": "tc", "x": 931, "y": 100, "zoom": 1.25 }
         ]
     }, {
         "id": "planner",
@@ -1350,10 +1352,10 @@ Singleton {
         "blurb": I18n.tr("The hour, the month, a list and a notepad, in reading order."),
         "cards": [
             root.footBars,
-            { "type": "clock", "variant": "digital", "at": "tl", "x": 40, "y": 100 },
-            { "type": "todo", "variant": "list", "at": "tl", "x": 356, "y": 100 },
-            { "type": "calendar", "variant": "month", "at": "tl", "x": 40, "y": 264 },
-            { "type": "notes", "variant": "lined", "at": "tl", "x": 356, "y": 404 }
+            { "type": "clock", "variant": "digital", "at": "tl", "x": 40, "y": 100, "zoom": 1.07 },
+            { "type": "todo", "variant": "list", "at": "tl", "x": 356, "y": 100, "zoom": 1.06 },
+            { "type": "calendar", "variant": "month", "at": "tl", "x": 40, "y": 274 },
+            { "type": "notes", "variant": "lined", "at": "tl", "x": 356, "y": 434 }
         ]
     }, {
         "id": "studio",
@@ -1371,7 +1373,7 @@ Singleton {
             root.footBars,
             { "type": "media", "variant": "art", "at": "tl", "x": 40, "y": 100 },
             { "type": "palette", "variant": "swatches", "at": "tl", "x": 300, "y": 100 },
-            { "type": "palette", "variant": "ramp", "at": "tl", "x": 300, "y": 288 },
+            { "type": "palette", "variant": "ramp", "at": "tl", "x": 300, "y": 348 },
             { "type": "notes", "variant": "sticky", "at": "tl", "x": 40, "y": 360, "opts": { "tint": "tertiary" } }
         ]
     }, {
@@ -1380,11 +1382,11 @@ Singleton {
         "blurb": I18n.tr("The day across the top, a timer and a photo under it."),
         "cards": [
             root.footBars,
-            { "type": "glance", "variant": "line", "at": "tl", "x": 40, "y": 96 },
-            { "type": "timer", "variant": "ring", "at": "tl", "x": 40, "y": 214 },
-            { "type": "photo", "variant": "shape", "at": "tl", "x": 300, "y": 214 },
-            { "type": "calendar", "variant": "agenda", "at": "tr", "x": 1560, "y": 96 },
-            { "type": "fetch", "variant": "terminal", "at": "tr", "x": 1510, "y": 320 }
+            { "type": "glance", "variant": "line", "at": "tl", "x": 40, "y": 100 },
+            { "type": "timer", "variant": "ring", "at": "tl", "x": 40, "y": 212, "zoom": 1.01 },
+            { "type": "photo", "variant": "shape", "at": "tl", "x": 278, "y": 212, "zoom": 1.01 },
+            { "type": "calendar", "variant": "agenda", "at": "tr", "x": 1499, "y": 100, "zoom": 1.19 },
+            { "type": "fetch", "variant": "terminal", "at": "tr", "x": 1500, "y": 354 }
         ]
     }, {
         "id": "traveller",
@@ -1392,9 +1394,9 @@ Singleton {
         "blurb": I18n.tr("Three cities, the forecast and the week ahead."),
         "cards": [
             root.footBars,
-            { "type": "clock", "variant": "world", "at": "tr", "x": 964, "y": 100 },
-            { "type": "weather", "variant": "forecast", "at": "tr", "x": 1244, "y": 100 },
-            { "type": "calendar", "variant": "week", "at": "tr", "x": 1580, "y": 100 }
+            { "type": "clock", "variant": "world", "at": "tr", "x": 1561, "y": 100, "zoom": 1.21 },
+            { "type": "weather", "variant": "forecast", "at": "tr", "x": 1560, "y": 358 },
+            { "type": "calendar", "variant": "week", "at": "tr", "x": 1559, "y": 606, "zoom": 1.07 }
         ]
     }, {
         "id": "monitor",
@@ -1402,10 +1404,10 @@ Singleton {
         "blurb": I18n.tr("Load, memory, disk and charge, tucked into a corner."),
         "cards": [
             root.footBars,
-            { "type": "system", "variant": "rings", "at": "br", "x": 1284, "y": 556 },
-            { "type": "battery", "variant": "detail", "at": "br", "x": 1632, "y": 558 },
-            { "type": "system", "variant": "bars", "at": "br", "x": 1308, "y": 730 },
-            { "type": "system", "variant": "graph", "at": "br", "x": 1592, "y": 738 }
+            { "type": "system", "variant": "rings", "at": "br", "x": 1244, "y": 558 },
+            { "type": "battery", "variant": "detail", "at": "br", "x": 1580, "y": 556, "zoom": 1.07 },
+            { "type": "system", "variant": "bars", "at": "br", "x": 1580, "y": 754 },
+            { "type": "system", "variant": "graph", "at": "br", "x": 1244, "y": 724 }
         ]
     }, {
         "id": "corners",
@@ -1416,20 +1418,20 @@ Singleton {
             { "type": "clock", "variant": "digital", "at": "tl", "x": 40, "y": 100 },
             { "type": "weather", "variant": "current", "at": "tr", "x": 1616, "y": 100 },
             { "type": "media", "variant": "row", "at": "bl", "x": 40, "y": 806 },
-            { "type": "battery", "variant": "bar", "at": "br", "x": 1632, "y": 806 }
+            { "type": "battery", "variant": "bar", "at": "br", "x": 1620, "y": 812 }
         ]
-       }, {
+    }, {
         "id": "expressive",
         "name": I18n.tr("Expressive"),
         "blurb": I18n.tr("Shaped toggles and apps, the sun and the day's progress, in Material You's shapes."),
         "cards": [
             root.footBars,
-            { "type": "clock", "variant": "dial", "at": "tl", "x": 40, "y": 96 },
-            { "type": "toggles", "variant": "shapes", "at": "tl", "x": 276, "y": 92 },
-            { "type": "progress", "variant": "ring", "at": "tl", "x": 48, "y": 336 },
-            { "type": "sun", "variant": "times", "at": "tl", "x": 268, "y": 350 },
-            { "type": "search", "variant": "pill", "at": "tr", "x": 1440, "y": 96 },
-            { "type": "weather", "variant": "detail", "at": "tr", "x": 1540, "y": 186 },
+            { "type": "clock", "variant": "dial", "at": "tl", "x": 40, "y": 100, "zoom": 1.04 },
+            { "type": "toggles", "variant": "shapes", "at": "tl", "x": 284, "y": 100 },
+            { "type": "progress", "variant": "ring", "at": "tl", "x": 40, "y": 345, "zoom": 1.12 },
+            { "type": "sun", "variant": "times", "at": "tl", "x": 284, "y": 371 },
+            { "type": "search", "variant": "pill", "at": "tr", "x": 1440, "y": 100 },
+            { "type": "weather", "variant": "detail", "at": "tr", "x": 1540, "y": 188 },
             { "type": "shortcuts", "variant": "shapes", "at": "tr", "x": 1652, "y": 408 }
         ]
     }]
@@ -2165,6 +2167,9 @@ Singleton {
         var r = p.refScale || 1;
         var s = Math.max(0.6, Math.min(1.6, Math.min(W / RW, H / RH)));
         var out = [];
+        // each placed card's "at" and whether it runs out to both sides, alongside out
+        var pins = [];
+        var stretched = [];
         for (var i = 0; i < p.cards.length; i++) {
             var c = p.cards[i];
             var v = root.variantAt(c.type, c.variant);
@@ -2213,10 +2218,44 @@ Singleton {
                 entry.uid = c.uid;
 
             out.push(entry);
+            pins.push(at);
+            stretched.push(c.stretch === true);
         }
         var now = Prefs.interfaceScale;
         if (Math.abs(now - r) >= 0.001) {
-            var pos = root.rescaled(out, W, H, r, now);
+            // each cluster grows or shrinks about the corner the preset pins it to
+            var pos = root.rescaled(out, W, H, r, now, pins);
+            var span = (e, k) => {
+                return e.bw * e.zoom * root.sizeScale(e.type, e.variant, k);
+            };
+            var tall = (e, k) => {
+                return e.bh * e.zoom * root.sizeScale(e.type, e.variant, k);
+            };
+            // a stretched card that starts beside a card keeps its gap to it as that card
+            // grows or shrinks, and its far side where it was
+            for (var a = 0; a < out.length; a++) {
+                if (!stretched[a] || out[a].wx <= 0)
+                    continue;
+
+                var e = out[a];
+                var next = -1;
+                var gap = 49;
+                for (var b = 0; b < out.length; b++) {
+                    var o = out[b];
+                    var g = e.wx - (o.wx + span(o, r));
+                    if (!stretched[b] && !root.resizable(o.type, o.variant) && g >= 0 && g < gap && o.wy < e.wy + tall(e, r) && e.wy < o.wy + tall(o, r)) {
+                        next = b;
+                        gap = g;
+                    }
+                }
+                if (next < 0)
+                    continue;
+
+                var lim2 = root.sizeLimits(e.type, e.variant);
+                var nx = pos[next].x + span(out[next], now) + gap * now / r;
+                e.bw = Math.round(Math.max(lim2.minW, Math.min(lim2.maxW, (e.wx + e.bw * e.zoom - nx) / e.zoom)));
+                pos[a].x = Math.round(nx);
+            }
             for (var j = 0; j < out.length; j++) {
                 out[j].wx = pos[j].x;
                 out[j].wy = pos[j].y;
@@ -2269,8 +2308,11 @@ Singleton {
     // where cards laid out at interface size `from` sit at `to`: each cluster is scaled
     // about the edge or corner of the screen it is nearest, so a cluster in a corner
     // stays in that corner and closes up rather than drifting to the top left. a card
-    // that keeps its own size stays put. cards: {type, variant, wx, wy, bw, bh, zoom}
-    function rescaled(cards, W, H, from, to) {
+    // that keeps its own size stays put. cards: {type, variant, wx, wy, bw, bh, zoom}.
+    // pins, when given, is each card's preset "at": a cluster then scales about the
+    // corner its first pinned card names, not whichever third of the screen it is in,
+    // so a tall column pinned to the top keeps its top edge
+    function rescaled(cards, W, H, from, to, pins) {
         var f = to / from;
         var box = cards.map((c) => {
             var k = root.sizeScale(c.type, c.variant, from);
@@ -2297,6 +2339,16 @@ Singleton {
             var cy = (e.y0 + e.y1) / 2;
             var ax = cx < W / 3 ? e.x0 : (cx > W * 2 / 3 ? e.x1 : cx);
             var ay = cy < H / 3 ? e.y0 : (cy > H * 2 / 3 ? e.y1 : cy);
+            var pin = "";
+            for (var j = 0; pins && pin === "" && j < box.length; j++) {
+                if (ext[j] === e && box[j].fixed && pins[j])
+                    pin = pins[j];
+
+            }
+            if (pin !== "") {
+                ax = pin.charAt(1) === "l" ? e.x0 : (pin.charAt(1) === "r" ? e.x1 : cx);
+                ay = pin.charAt(0) === "t" ? e.y0 : (pin.charAt(0) === "b" ? e.y1 : cy);
+            }
             return ({
                 "x": Math.round(Math.max(0, Math.min(W - b.w * f, ax + (b.x - ax) * f))),
                 "y": Math.round(Math.max(0, Math.min(H - b.h * f, ay + (b.y - ay) * f)))

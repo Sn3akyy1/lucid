@@ -327,6 +327,336 @@ Item {
 
         }
 
+        Item {
+            anchors.fill: parent
+            visible: thumb.preset === "island"
+
+            Pill {
+                x: thumb.w * 0.05
+                y: thumb.h * 0.07
+                width: thumb.w * 0.12
+                height: thumb.h * 0.05
+            }
+
+            Pill {
+                x: thumb.w * 0.83
+                y: thumb.h * 0.07
+                width: thumb.w * 0.12
+                height: thumb.h * 0.05
+            }
+
+            // the island: two tiles, the face and the field
+            Card {
+                x: thumb.w * 0.34
+                y: thumb.h * 0.16
+                width: thumb.w * 0.32
+                height: thumb.h * 0.64
+                radius: Math.max(3, thumb.h * 0.07)
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.1
+                    spacing: thumb.w * 0.012
+
+                    Rectangle {
+                        width: thumb.w * 0.09
+                        height: thumb.h * 0.15
+                        radius: height * 0.26
+                        color: Theme.accentContainer
+                    }
+
+                    Rectangle {
+                        width: thumb.w * 0.09
+                        height: thumb.h * 0.15
+                        radius: height * 0.26
+                        color: Theme.atTone(Theme.accentContainer, Theme.toneOf(Theme.accentContainer) + (Theme.isLight ? -6 : 14))
+                    }
+
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.47
+                    width: thumb.h * 0.1
+                    height: width
+                    radius: width / 2
+                    color: thumb.minute
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.7
+                    width: parent.width * 0.74
+                    height: thumb.h * 0.06
+                    radius: height / 2
+                    color: Theme.surfaceHighest
+                }
+
+            }
+
+            Pill {
+                x: thumb.w * 0.4
+                y: thumb.h * 0.88
+                width: thumb.w * 0.2
+                height: thumb.h * 0.05
+            }
+
+        }
+
+        Item {
+            anchors.fill: parent
+            visible: thumb.preset === "horizon"
+
+            Pill {
+                x: thumb.w * 0.44
+                y: thumb.h * 0.07
+                width: thumb.w * 0.12
+                height: thumb.h * 0.05
+            }
+
+            // the band: the time, the week, the face and the field
+            Card {
+                x: thumb.w * 0.04
+                y: thumb.h * 0.36
+                width: thumb.w * 0.92
+                height: thumb.h * 0.28
+                radius: Math.max(3, thumb.h * 0.07)
+
+                Row {
+                    x: thumb.w * 0.05
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: thumb.w * 0.01
+
+                    Rectangle {
+                        width: thumb.w * 0.07
+                        height: thumb.h * 0.09
+                        radius: height / 2
+                        color: thumb.hour
+                    }
+
+                    Rectangle {
+                        width: thumb.w * 0.09
+                        height: thumb.h * 0.09
+                        radius: height / 2
+                        color: thumb.minute
+                    }
+
+                }
+
+                Row {
+                    anchors.centerIn: parent
+                    spacing: thumb.w * 0.012
+
+                    Repeater {
+                        model: 7
+
+                        Rectangle {
+                            required property int index
+
+                            width: thumb.w * 0.018
+                            height: thumb.h * 0.11
+                            radius: width / 2
+                            color: index === 3 ? thumb.minute : Theme.surfaceHighest
+                        }
+
+                    }
+
+                }
+
+                Rectangle {
+                    x: parent.width - thumb.w * 0.27
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: thumb.h * 0.1
+                    height: width
+                    radius: width / 2
+                    color: Theme.accentContainer
+                }
+
+                Rectangle {
+                    x: parent.width - thumb.w * 0.2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: thumb.w * 0.16
+                    height: thumb.h * 0.07
+                    radius: height / 2
+                    color: Theme.surfaceHighest
+                }
+
+            }
+
+            Pill {
+                x: thumb.w * 0.38
+                y: thumb.h * 0.88
+                width: thumb.w * 0.24
+                height: thumb.h * 0.05
+            }
+
+        }
+
+        Item {
+            anchors.fill: parent
+            visible: thumb.preset === "gallery"
+
+            // the time in one corner, the sign-in in the other
+            Row {
+                x: thumb.w * 0.06
+                y: thumb.h * 0.66
+                spacing: thumb.w * 0.012
+
+                Rectangle {
+                    width: thumb.w * 0.1
+                    height: thumb.h * 0.11
+                    radius: height / 2
+                    color: thumb.hour
+                }
+
+                Rectangle {
+                    width: thumb.w * 0.13
+                    height: thumb.h * 0.11
+                    radius: height / 2
+                    color: thumb.minute
+                }
+
+            }
+
+            Pill {
+                x: thumb.w * 0.06
+                y: thumb.h * 0.83
+                width: thumb.w * 0.18
+                height: thumb.h * 0.05
+            }
+
+            Pill {
+                x: thumb.w * 0.84
+                y: thumb.h * 0.07
+                width: thumb.w * 0.1
+                height: thumb.h * 0.05
+            }
+
+            Card {
+                x: thumb.w * 0.7
+                y: thumb.h * 0.6
+                width: thumb.w * 0.24
+                height: thumb.h * 0.12
+            }
+
+            Rectangle {
+                x: thumb.w * 0.7
+                y: thumb.h * 0.8
+                width: thumb.h * 0.09
+                height: width
+                radius: width / 2
+                color: Theme.accentContainer
+            }
+
+            Pill {
+                x: thumb.w * 0.76
+                y: thumb.h * 0.81
+                width: thumb.w * 0.18
+                height: thumb.h * 0.07
+            }
+
+        }
+
+        Item {
+            anchors.fill: parent
+            visible: thumb.preset === "columns"
+
+            Pill {
+                x: thumb.w * 0.44
+                y: thumb.h * 0.07
+                width: thumb.w * 0.12
+                height: thumb.h * 0.05
+            }
+
+            // the month down the left
+            Grid {
+                x: thumb.w * 0.06
+                y: thumb.h * 0.25
+                columns: 5
+                spacing: thumb.w * 0.008
+
+                Repeater {
+                    model: 20
+
+                    Rectangle {
+                        required property int index
+
+                        width: thumb.w * 0.022
+                        height: width
+                        radius: width / 2
+                        color: index === 12 ? thumb.minute : Theme.alpha(thumb.hour, 0.5)
+                    }
+
+                }
+
+            }
+
+            Pill {
+                x: thumb.w * 0.06
+                y: thumb.h * 0.56
+                width: thumb.w * 0.15
+                height: thumb.h * 0.035
+                color: thumb.minute
+            }
+
+            // the time in its ring
+            Rectangle {
+                x: (thumb.w - width) / 2
+                y: thumb.h * 0.22
+                width: thumb.h * 0.36
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.width: Math.max(1.5, thumb.h * 0.018)
+                border.color: thumb.minute
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.5
+                    height: thumb.h * 0.06
+                    radius: height / 2
+                    color: thumb.hour
+                }
+
+            }
+
+            Pill {
+                x: thumb.w * 0.42
+                y: thumb.h * 0.84
+                width: thumb.w * 0.16
+                height: thumb.h * 0.06
+            }
+
+            Card {
+                x: thumb.w * 0.74
+                y: thumb.h * 0.24
+                width: thumb.w * 0.2
+                height: thumb.h * 0.1
+            }
+
+            Card {
+                x: thumb.w * 0.74
+                y: thumb.h * 0.38
+                width: thumb.w * 0.2
+                height: thumb.h * 0.18
+            }
+
+            Pill {
+                x: thumb.w * 0.8
+                y: thumb.h * 0.6
+                width: thumb.w * 0.14
+                height: thumb.h * 0.05
+            }
+
+            Pill {
+                x: thumb.w * 0.05
+                y: thumb.h * 0.88
+                width: thumb.w * 0.1
+                height: thumb.h * 0.05
+            }
+
+        }
+
         // chosen: a check on the corner, and an accent rim inside the edge
         Rectangle {
             anchors.right: parent.right

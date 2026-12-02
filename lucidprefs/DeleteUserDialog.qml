@@ -115,6 +115,8 @@ Item {
                 color: dialog.removeFiles ? Theme.errorContainer : Theme.bgSunken
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durShort
                     }
