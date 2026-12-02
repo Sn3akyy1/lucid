@@ -2800,6 +2800,21 @@ td code {
   margin: 18px 0;
 }
 
+/* a line of pictures in the changelog, side by side until the page is too narrow */
+.release .shot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.release .shot-row figure.shot {
+  flex-basis: 240px;
+  min-width: 0;
+  margin: 0;
+}
+
 .release > p:first-of-type {
   font-size: 1.08rem;
 }

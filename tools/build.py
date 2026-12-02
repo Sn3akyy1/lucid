@@ -212,7 +212,7 @@ def link(href):
     if href.startswith("http") or href.startswith("#") or href.startswith("mailto:"):
         return href
     if href.startswith("CHANGELOG.md"):
-        return "changelog.html" + href[len("CHANGELOG.md"):].replace("#v121--2026-11-13", "#v1-21").replace("#v1211--2026-11-22", "#v1-21-1")
+        return "changelog.html" + href[len("CHANGELOG.md"):].replace("#v121--2026-11-13", "#v1-21").replace("#v1211--2026-11-22", "#v1-21-1").replace("#v1212--2026-12-02", "#v1-21-2")
     return GH + "/blob/main/" + href
 
 
@@ -294,9 +294,20 @@ def md(text, shift=0):
         if s.startswith("<img") or s.startswith("<picture") or s.startswith("<p>") or s.startswith("<div") or s.startswith("</"):
             flush()
             if s.startswith("<img"):
-                src = re.search(r'src="([^"]+)"', s).group(1)
-                alt = (re.search(r'alt="([^"]*)"', s) or [None, ""])[1]
-                out.append('<figure class="shot"><img src="%s" alt="%s" loading="lazy"></figure>' % (img_src(src), alt))
+                # a line of pictures sits side by side, the way github shows it;
+                # each keeps its share of the row by the width it was given there
+                figs = []
+                for tag in re.findall(r"<img\b[^>]*>", s):
+                    src = re.search(r'src="([^"]+)"', tag).group(1)
+                    alt = (re.search(r'alt="([^"]*)"', tag) or [None, ""])[1]
+                    width = (re.search(r'width="(\d+)"', tag) or [None, "1"])[1]
+                    figs.append((img_src(src), alt, width))
+                if len(figs) == 1:
+                    out.append('<figure class="shot"><img src="%s" alt="%s" loading="lazy"></figure>' % figs[0][:2])
+                else:
+                    out.append('<div class="shot-row">%s</div>' % "".join(
+                        '<figure class="shot" style="flex-grow: %s"><img src="%s" alt="%s" loading="lazy"></figure>' % (w, src, alt)
+                        for src, alt, w in figs))
             i += 1
             continue
         lm = re.match(r"^(\s*)(- |\d+\. )(.*)$", line)
