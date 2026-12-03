@@ -943,29 +943,94 @@ Singleton {
         return p.length > 0 ? p : (Quickshell.env("HOME") + "/.config/quickshell/assets/fallback.jpg");
     }
 
+    readonly property var wallpaperRules: {
+        var map = ({});
+        var lines = wallpaperRulesFile.text().split(/\r?\n/);
+        var home = Quickshell.env("HOME") || "";
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (line === "" || line.charAt(0) === "#")
+                continue;
+
+            var parts = line.split(/\s+/);
+            var out = parts.shift();
+            if (!out || parts.length === 0)
+                continue;
+
+            var args = [];
+            for (var j = 0; j < parts.length; j++) {
+                var arg = parts[j];
+                if (arg.indexOf("~/") === 0)
+                    arg = home + arg.slice(1);
+                args.push(arg);
+            }
+
+            // common case: "output /path/to/file" or "output /path with spaces"
+            var tail = args.join(" ").trim();
+            var img = "";
+            if (tail.charAt(0) === "/")
+                img = tail;
+            else
+                for (var k = args.length - 1; k >= 0; k--)
+                    if (args[k].charAt(0) === "/") { img = args[k]; break; }
+
+            if (img !== "")
+                map[out] = img;
+        }
+        return map;
+    }
+
+    function wallpaperFor(screenName) {
+        var key = String(screenName || "");
+        if (key !== "" && root.wallpaperRules[key])
+            return root.wallpaperRules[key];
+        return root.wallpaper;
+    }
+
     FileView {
         id: wallpaperFile
 
         path: Quickshell.env("HOME") + "/.cache/current_wallpaper"
         watchChanges: true
         onFileChanged: reload()
+        onLoaded: paperSettle.restart()
     }
 
-    // decoded ahead of time, off the gui thread, at each screen's size: the lock
-    // used to decode the wallpaper in its first frame and an 8k png takes 0.7 s,
-    // all of it black on screen. the lock's own Image asks for the same picture
-    // at the same size and fill (LockSurface's paperSize), so it comes straight
-    // out of the image cache. a moment after a change, so a browse through the
-    // picker decodes only the picture it stops on
-    property string paperUrl: ""
+    FileView {
+        id: wallpaperRulesFile
+
+        path: Quickshell.env("HOME") + "/.config/lucid/wallpaper-outputs.conf"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: paperSettle.restart()
+    }
+
+    // decoded ahead of time, off the gui thread, at each screen's size. the lock's
+    // own Image asks for the same picture at the same size and fill, so it comes
+    // straight out of the image cache. a moment after a change, so a browse through
+    // the picker decodes only the picture it stops on
+    property int paperTick: 0
+    property var paperUrls: ({})
+
+    function refreshPaperUrls() {
+        var next = ({});
+        var screens = Quickshell.screens || [];
+        for (var i = 0; i < screens.length; i++) {
+            var name = screens[i].name;
+            next[name] = "file://" + encodeURI(root.wallpaperFor(name));
+        }
+        root.paperUrls = next;
+        root.paperTick += 1;
+    }
 
     onWallpaperChanged: paperSettle.restart()
+    onWallpaperRulesChanged: paperSettle.restart()
 
     Timer {
         id: paperSettle
 
         interval: 1500
-        onTriggered: root.paperUrl = "file://" + encodeURI(root.wallpaper)
+        onTriggered: root.refreshPaperUrls()
     }
 
     Variants {
@@ -975,7 +1040,7 @@ Singleton {
             required property var modelData
 
             visible: false
-            source: root.paperUrl
+            source: root.paperUrls[modelData.name] || ""
             sourceSize: Qt.size(modelData.width, modelData.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -1093,6 +1158,7 @@ Singleton {
         root.pushLockedHint();
         root.restoreXray();
         root.forgetCaptures();
+        root.refreshPaperUrls();
         paperSettle.restart();
     }
 

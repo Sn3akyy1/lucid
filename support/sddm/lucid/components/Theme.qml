@@ -38,20 +38,42 @@ Item {
         void lookConf.location;
         return root.look !== "" && lookConf.value("accent", "") !== "";
     }
-    readonly property url background: {
-        if (root.lookOwn)
+    function safeOutputName(name) {
+        return String(name || "").replace(/[^A-Za-z0-9._-]/g, "_");
+    }
+
+    function backgroundFor(outputName) {
+        void lookConf.location;
+        const out = root.safeOutputName(outputName);
+        if (root.lookOwn) {
+            if (out !== "")
+                return root.lookDir + "background-" + out + ".jpg";
             return root.lookDir + "background.jpg";
+        }
 
         const shared = config.background;
         return shared ? Qt.resolvedUrl("../" + shared) : "";
     }
+
+    readonly property url background: root.backgroundFor("")
+
     // the account's live wallpaper, when it had one: a silent copy that plays
     // over background.jpg, which is its first frame
-    readonly property url backgroundVideo: {
+    function backgroundVideoFor(outputName) {
         void lookConf.location;
-        const v = root.lookOwn ? lookConf.value("backgroundVideo", "") : "";
+        if (!root.lookOwn)
+            return "";
+        const out = root.safeOutputName(outputName);
+        if (out !== "") {
+            const ov = lookConf.value("backgroundVideo-" + out, "");
+            if (ov)
+                return root.lookDir + ov;
+        }
+        const v = lookConf.value("backgroundVideo", "");
         return v ? root.lookDir + v : "";
     }
+
+    readonly property url backgroundVideo: root.backgroundVideoFor("")
     // sharp copies, blurred here as the lock does; older ones came blurred
     readonly property bool backgroundSharp: {
         void lookConf.location;

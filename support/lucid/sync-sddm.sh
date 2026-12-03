@@ -299,20 +299,64 @@ PY
     # no jpeg:size hint: libjpeg then scales while decoding, up as well as
     # down, and too far for a picture wider than the screen
     WALL=$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null || true)
-    if [[ -n "$WALL" && -f "$WALL" ]]; then
-        TMPJ=$(mktemp --suffix=.jpg "$OUT/.background.XXXXXX")
-        IM=$(command -v magick || command -v convert || true)
-        if [[ -n "$IM" ]]; then
-            MAGICK_THREAD_LIMIT="${MAGICK_THREAD_LIMIT:-2}" \
-                "$IM" "$WALL[0]" -auto-orient -strip \
-                  -resize "${SCREEN}^>" \
-                  -quality 95 -sampling-factor 4:4:4 "$TMPJ"
-        else
-            cp "$WALL" "$TMPJ"
-        fi
-        chmod 644 "$TMPJ"
-        mv -f "$TMPJ" "$OUT/background.jpg"
+    WALL_RULES_FILE="$HOME/.config/lucid/wallpaper-outputs.conf"
+    declare -A WALL_RULES=()
+    if [[ -f "$WALL_RULES_FILE" ]]; then
+        while read -r RULE_OUT RULE_ARGS; do
+            [[ -z "${RULE_OUT:-}" || "$RULE_OUT" == \#* ]] && continue
+            RULE_PATH="${RULE_ARGS/#\~/$HOME}"
+            if [[ -n "$RULE_PATH" && -f "$RULE_PATH" ]]; then
+                WALL_RULES["$RULE_OUT"]="$RULE_PATH"
+            else
+                for ARG in $RULE_ARGS; do
+                    ARG="${ARG/#\~/$HOME}"
+                    if [[ -f "$ARG" ]]; then
+                        WALL_RULES["$RULE_OUT"]="$ARG"
+                        break
+                    fi
+                done
+            fi
+        done < "$WALL_RULES_FILE"
     fi
+
+    write_bg() {
+        local src="$1" dst="$2"
+        [[ -n "$src" && -f "$src" ]] || return 0
+        local tmp im
+        tmp=$(mktemp --suffix=.jpg "$OUT/.background.XXXXXX")
+        im=$(command -v magick || command -v convert || true)
+        if [[ -n "$im" ]]; then
+            MAGICK_THREAD_LIMIT="${MAGICK_THREAD_LIMIT:-2}" \
+                "$im" "$src[0]" -auto-orient -strip \
+                  -resize "${SCREEN}^>" \
+                  -quality 95 -sampling-factor 4:4:4 "$tmp"
+        else
+            cp "$src" "$tmp"
+        fi
+        chmod 644 "$tmp"
+        mv -f "$tmp" "$OUT/$dst"
+    }
+
+    if [[ -n "$WALL" && -f "$WALL" ]]; then
+        write_bg "$WALL" "background.jpg"
+    fi
+
+    # per-output backgrounds for multi-monitor greeters; fallback stays background.jpg
+    OUTPUTS=()
+    if command -v hyprctl &>/dev/null && command -v jq &>/dev/null; then
+        while read -r NAME; do
+            [[ -n "$NAME" ]] && OUTPUTS+=("$NAME")
+        done < <(hyprctl monitors -j 2>/dev/null | jq -r '.[] | .name' 2>/dev/null || true)
+    fi
+    if [[ ${#OUTPUTS[@]} -eq 0 && ${#WALL_RULES[@]} -gt 0 ]]; then
+        for NAME in "${!WALL_RULES[@]}"; do OUTPUTS+=("$NAME"); done
+    fi
+    for OUT_NAME in "${OUTPUTS[@]}"; do
+        OUT_WALL="${WALL_RULES[$OUT_NAME]:-$WALL}"
+        SAFE_OUT=$(printf '%s' "$OUT_NAME" | tr -c 'A-Za-z0-9._-' '_')
+        [[ -n "$OUT_WALL" && -f "$OUT_WALL" ]] || continue
+        write_bg "$OUT_WALL" "background-${SAFE_OUT}.jpg"
+    done
     exit 0
 fi
 

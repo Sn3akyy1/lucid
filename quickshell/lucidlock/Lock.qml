@@ -28,6 +28,7 @@ Scope {
                 // only the shell's own screen gets the field and the cards
                 primary: !Monitors.mainScreen || pane.screen === Monitors.mainScreen
                 capture: Lockscreen.captureFor(pane.screen)
+                screenName: pane.screen ? pane.screen.name : ""
                 paperSize: pane.screen ? Qt.size(pane.screen.width, pane.screen.height) : Qt.size(0, 0)
             }
 

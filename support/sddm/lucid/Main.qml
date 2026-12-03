@@ -11,6 +11,7 @@ Item {
 
     // sddm loads this once per screen. only one of them asks for a password
     readonly property bool primary: (typeof primaryScreen === "undefined") ? true : primaryScreen
+    readonly property string outputName: (typeof screenName !== "undefined" && screenName) ? String(screenName) : ""
     // the arrival driver, linear in time so each block can ease its own slice
     property real t: 0
     // 1 while the greeter is here, 0 once the password has been taken
@@ -211,8 +212,8 @@ Item {
     property bool paperLive: false
 
     function showPaper() {
-        var src = Theme.background;
-        var video = Theme.backgroundVideo;
+        var src = Theme.backgroundFor(surface.outputName);
+        var video = Theme.backgroundVideoFor(surface.outputName);
         var top = surface.paperLayers.length > 0 ? surface.paperLayers[surface.paperLayers.length - 1] : null;
         if (top && String(top.src) === String(src) && String(top.video) === String(video))
             return ;

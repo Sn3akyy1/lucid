@@ -18,6 +18,8 @@ Item {
     // the size the wallpaper is decoded at: its screen's, the size Lockscreen
     // has it decoded at already. unset (the settings preview) keeps its own
     property size paperSize: Qt.size(0, 0)
+    // the output this surface lives on, for per-display wallpapers
+    property string screenName: ""
     // settings' preview: drawn, never locked. no capture, no pam, and the face
     // it shows is the preview's to choose
     property bool preview: false
@@ -259,7 +261,7 @@ Item {
                 anchors.fill: parent
                 // encoded, or a wallpaper with a space in its name never loads.
                 // a lock waits for its screen's size, or it decodes the original
-                source: surface.preview || surface.paperSize.width > 0 ? "file://" + encodeURI(Lockscreen.wallpaper) : ""
+                source: surface.preview || surface.paperSize.width > 0 ? "file://" + encodeURI(Lockscreen.wallpaperFor(surface.screenName)) : ""
                 sourceSize: surface.paperSize.width > 0 ? surface.paperSize : undefined
                 fillMode: Image.PreserveAspectCrop
                 // never in the first frame: Lockscreen has it decoded already, and
@@ -269,10 +271,11 @@ Item {
                 cache: true
             }
 
-            // a live wallpaper keeps moving behind the blur
+            // a live wallpaper keeps moving behind the blur; a per-display still
+            // override keeps that screen on its own picture instead
             Loader {
                 anchors.fill: parent
-                active: !surface.preview && LiveWall.wanted && LiveWall.lockVideo !== ""
+                active: !surface.preview && LiveWall.wanted && LiveWall.lockVideo !== "" && !Lockscreen.wallpaperRules[surface.screenName]
                 source: Qt.resolvedUrl("LockLive.qml")
                 onLoaded: item.source = Qt.binding(() => {
                     return LiveWall.lockVideo;
