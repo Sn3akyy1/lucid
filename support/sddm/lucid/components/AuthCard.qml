@@ -234,7 +234,7 @@ Rectangle {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: Lock.manual ? "Other account" : Lock.displayName
+                            text: Lock.manual ? Lock.tr("Other account") : Lock.displayName
                             color: Lock.sheet === "users" ? Theme.fgAccentContainer : Theme.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontHeadlineSm
@@ -323,7 +323,7 @@ Rectangle {
                     anchors.left: nameLead.right
                     anchors.leftMargin: Theme.dp(14)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Username"
+                    text: Lock.tr("Username")
                     color: Theme.subtextDim
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLg
@@ -565,7 +565,7 @@ Rectangle {
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Caps Lock"
+                                text: Lock.tr("Caps Lock")
                                 color: Theme.warning
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontLabelSm

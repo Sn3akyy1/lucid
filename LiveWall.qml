@@ -42,7 +42,7 @@ Singleton {
         const mons = Hyprland.monitors.values;
         for (let i = 0; i < mons.length; i++) {
             const ws = mons[i].activeWorkspace;
-            const windows = ws ? ws.toplevels.values.length : 0;
+            const windows = Monitors.windowsOn(ws).length;
             let still = Lockscreen.locked || (root.gameMode && Prefs.liveGameMode === "pause");
             if (Prefs.livePauseUnder === "any")
                 still = still || windows > 0;

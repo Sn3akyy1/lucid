@@ -38,8 +38,8 @@ Item {
         "bluetooth": "pair headphones airpods",
         "kdeconnect": "kde connect android",
         "notifications": "dnd popups toast usb camera",
-        "idle": "lock suspend screen off timeout hypridle",
-        "datetime": "clock timezone time zone units metric imperial celsius fahrenheit mph km/h",
+        "idle": "lock suspend screen off timeout hypridle aod always on ambient standby burn-in",
+        "datetime": "clock timezone time zone units metric imperial celsius fahrenheit mph km/h calendar calendars ical ics webcal subscribe google outlook icloud events",
         "storage": "disk space full free clean cleanup cache trash duplicates large files drive ssd health smart trim mount usb",
         "about": "version update",
         "systeminfo": "system about device hardware software os operating kernel architecture cpu processor gpu graphics memory ram storage disk packages uptime host hostname session desktop compositor quickshell"

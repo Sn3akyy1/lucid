@@ -158,6 +158,8 @@ Item {
                             color: ll.when === 0 ? ll.inkAhead : ll.ink
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durMedium
                                 }

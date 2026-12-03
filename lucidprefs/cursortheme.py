@@ -17,7 +17,7 @@ kinds of reader find it:
                    "duration" ms, then build in the new colours
   retire           legacy cursors are on: hide the theme from hyprcursor
   nudge            the finder's size changed: let the plugin load again now
-  settle           Hyprland read its config again: hold the next setcursor
+  reload           hyprctl reload, in turn with the setcursors
   probe            what is on disk: its colours, sizes and shadow
 
 The json carries the set (see SETS), colours (see ROLES), size and shadow.
@@ -591,10 +591,11 @@ def max_scale():
 
 # the cursor plugin keeps a large copy of the theme for shake to find, and
 # loads it on a thread of its own whenever the theme's name or size changes,
-# when it is loaded, and when the size it grows to changes. hyprcursor cannot
-# read two themes at once, and a setcursor reads one on Hyprland's own thread:
-# landing while that load reads its theme, it takes Hyprland down. so every
-# setcursor of Lucid's takes this lock, and after one that sets a load off the
+# when it is loaded, when the size it grows to changes, and when Hyprland reads
+# its config again while it has no copy. hyprcursor cannot read two themes at
+# once, and a setcursor reads one on Hyprland's own thread: landing while that
+# load reads its theme, it takes Hyprland down. so every setcursor and every
+# reload of Lucid's takes this lock, and after one that sets a load off the
 # next waits SETTLE, which is many times what the load spends reading: only
 # the reading touches what hyprcursor shares (meta.cpp's currentMeta), ~13 ms
 # for this theme, then ~45 ms drawing it at 144 px, which shares nothing.
@@ -607,12 +608,15 @@ SETTLE = 0.5
 
 
 class _locked:
+    def __init__(self, wait=True):
+        self.wait = wait
+
     def __enter__(self):
         import fcntl
         self.fh = open(LOCK, "a")
         fcntl.flock(self.fh, fcntl.LOCK_EX)
         try:
-            left = os.path.getmtime(CHANGED) + SETTLE - time.time()
+            left = os.path.getmtime(CHANGED) + SETTLE - time.time() if self.wait else 0
         except OSError:
             left = 0
         if left > 0:
@@ -632,7 +636,9 @@ class _locked:
 # plugin would keep its copy in the old ones until Hyprland restarts. switched
 # off, with a setcursor to make it let the copy go, then on, the setcursor after
 # loads it afresh. (a size a pixel off would also do, but a load it cannot start
-# at once, it starts later on a pointer shape change, outside the lock)
+# at once, it starts later on a pointer shape change, outside the lock.) a
+# reload in between would switch it on again and start that load just before
+# the second setcursor (#137, #142), which is why reloads take the lock too
 HIRES = "plugin.dynamic_cursors.hyprcursor.enabled"
 # a kill between off and on would leave the copy off for good
 STOPS = {signal.SIGTERM, signal.SIGINT, signal.SIGHUP}
@@ -704,11 +710,14 @@ def nudge():
     return {"ok": True, "nudged": True}
 
 
-def settle():
-    """Hyprland has read its config again, which may have set a load off"""
-    with _locked() as lk:
+def reload():
+    """hyprctl reload, under the lock, so never inside a recolour. reading the
+    config sets the plugin's load off when it has no copy, so the next setcursor
+    waits. a reload reads no theme on Hyprland's own thread: it needn't wait"""
+    with _locked(wait=False) as lk:
+        r = run(["hyprctl", "reload"], timeout=10)
         lk.changed()
-    return {"ok": True}
+    return {"ok": r is not None and r.returncode == 0}
 
 
 def nudge_gtk():
@@ -867,8 +876,8 @@ def main():
             out = retire()
         elif cmd == "nudge":
             out = nudge()
-        elif cmd == "settle":
-            out = settle()
+        elif cmd == "reload":
+            out = reload()
         else:
             out = {"ok": False, "error": "unknown command %s" % cmd}
     except ImportError as e:

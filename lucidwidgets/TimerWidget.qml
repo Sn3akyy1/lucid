@@ -43,7 +43,7 @@ WidgetBody {
     }
 
     // the big round action: pill at rest, squarer under the finger
-    component Fab: Rectangle {
+    component Fab: PlayButton {
         id: fab
 
         property string icon: "play_arrow"
@@ -54,34 +54,13 @@ WidgetBody {
 
         width: fab.d * 1.25
         height: fab.d
-        radius: fabTap.pressed ? fab.d * 0.28 : fab.d / 2
+        playing: fab.icon === "pause"
+        glyph: fab.icon
+        heldRadius: fab.d * 0.28
         color: fab.quiet ? Theme.alpha(w.ink, 0.1) : w.inkAccent
-
-        Behavior on radius {
-            NumberAnimation {
-                duration: Theme.durFastSpatial
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.curveDefaultSpatial
-            }
-
-        }
-
-        Icon {
-            anchors.centerIn: parent
-            name: fab.icon
-            size: fab.d * 0.46
-            fill: 1
-            color: fab.quiet ? w.ink : w.fgInkAccent
-        }
-
-        StateLayer {
-            id: fabTap
-
-            radius: parent.radius
-            tint: fab.quiet ? w.ink : w.fgInkAccent
-            onClicked: fab.tapped()
-        }
-
+        glyphColor: fab.quiet ? w.ink : w.fgInkAccent
+        glyphSize: fab.d * 0.46
+        onClicked: fab.tapped()
     }
 
     // ring: the countdown in a thick ring, or a row of one-tap presets

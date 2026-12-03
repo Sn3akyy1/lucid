@@ -15,6 +15,9 @@ Item {
     property bool primary: true
     // the desktop a moment before the lock
     property string capture: ""
+    // the size the wallpaper is decoded at: its screen's, the size Lockscreen
+    // has it decoded at already. unset (the settings preview) keeps its own
+    property size paperSize: Qt.size(0, 0)
     // settings' preview: drawn, never locked. no capture, no pam, and the face
     // it shows is the preview's to choose
     property bool preview: false
@@ -193,10 +196,48 @@ Item {
         target: Lockscreen
     }
 
+    // the arrival starts on the first frame the screen shows. a lock surface is
+    // made, configured by the compositor and drawn a while after this, and an
+    // arrival started at creation played its dive out unseen behind black
+    property bool waitingForFrame: false
+
+    function arrive() {
+        if (!surface.waitingForFrame)
+            return ;
+
+        surface.waitingForFrame = false;
+        frameCap.stop();
+        // an unlock that came first has the clock now
+        if (!Lockscreen.leaving)
+            enterAnim.start();
+
+    }
+
+    Connections {
+        function onFrameSwapped() {
+            surface.arrive();
+        }
+
+        target: surface.waitingForFrame ? surface.Window.window : null
+    }
+
+    // a window that never reports a frame still arrives
+    Timer {
+        id: frameCap
+
+        interval: 1000
+        onTriggered: surface.arrive()
+    }
+
     Component.onCompleted: {
         surface.t = 0;
         surface.u = 0;
-        enterAnim.start();
+        if (surface.preview) {
+            enterAnim.start();
+        } else {
+            surface.waitingForFrame = true;
+            frameCap.start();
+        }
         Qt.callLater(surface.focusInput);
     }
 
@@ -216,11 +257,15 @@ Item {
 
             Image {
                 anchors.fill: parent
-                // encoded, or a wallpaper with a space in its name never loads
-                source: "file://" + encodeURI(Lockscreen.wallpaper)
+                // encoded, or a wallpaper with a space in its name never loads.
+                // a lock waits for its screen's size, or it decodes the original
+                source: surface.preview || surface.paperSize.width > 0 ? "file://" + encodeURI(Lockscreen.wallpaper) : ""
+                sourceSize: surface.paperSize.width > 0 ? surface.paperSize : undefined
                 fillMode: Image.PreserveAspectCrop
-                // a dive uncovers it within a few frames
-                asynchronous: !surface.dive
+                // never in the first frame: Lockscreen has it decoded already, and
+                // a picture it has not got to yet arrives late rather than holding
+                // the screen black
+                asynchronous: true
                 cache: true
             }
 
@@ -361,7 +406,8 @@ Item {
             extra: ({
                 "media": mediaC,
                 "notifications": notifsC,
-                "agenda": agendaC
+                "agenda": agendaC,
+                "timer": timerC
             })
             onPicked: (type) => {
                 return surface.picked(type);
@@ -438,6 +484,14 @@ Item {
         id: agendaC
 
         LockAgenda {
+        }
+
+    }
+
+    Component {
+        id: timerC
+
+        LockTimer {
         }
 
     }

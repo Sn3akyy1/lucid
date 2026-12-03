@@ -187,6 +187,8 @@ PKG_REQUIRED=(hyprland quickshell qt6-5compat qt6-declarative qt6-multimedia qt6
 # each of these backs one feature; missing ones degrade that feature only
 PKG_FEATURES=(
     matugen jq imagemagick
+    # importing a colour scheme from a git url clones it (add-theme.py)
+    git
     networkmanager qrencode bluez bluez-utils bluez-obex
     kdeconnect sshfs python-gobject
     libpulse wireplumber brightnessctl upower hypridle hyprsunset
@@ -195,6 +197,8 @@ PKG_FEATURES=(
     python-pillow python-numpy python-fonttools
     cava songrec curl libnotify awww fastfetch
     python-pywal noto-fonts-emoji
+    # subscribed calendars: the repeats and time zones inside .ics files
+    python-dateutil
     # the shell is the session's own polkit agent; polkitd and its setuid
     # helper are the backend it drives
     xdg-utils zenity polkit
@@ -254,6 +258,7 @@ declare -A PKG_ALTS=(
     [qt6ct]="qt6ct-kde"
     [xdg-desktop-portal-gtk]="xdg-desktop-portal-gnome xdg-desktop-portal-kde"
     [kimageformats]="qt6-avif-image-plugin"
+    [spicetify-cli]="spicetify-cli-git"
 )
 
 # a couple of the dock's AUR packages need something in place before the build
@@ -349,6 +354,14 @@ if [[ $WITH_APPS -eq 1 ]]; then
         fi
         WANTED+=("$p")
     done
+fi
+
+# lucid's spotify theme is a spicetify one, and the look puts it on: with
+# spotify coming or already here, spicetify comes with it. one installed by its
+# own script (into ~/.spicetify) counts
+if [[ $WITH_LOOK -eq 1 ]] && ! command -v spicetify &>/dev/null && [[ ! -x "$HOME/.spicetify/spicetify" ]] \
+    && { [[ " ${WANTED[*]} " == *" spotify "* ]] || have_pkg spotify; }; then
+    WANTED+=(spicetify-cli)
 fi
 
 # named in the same transaction as steam, so pacman never has to pick. a re-run
@@ -447,6 +460,7 @@ else
         --exclude='./lucidprefs/prefs.json' \
         --exclude='./lucidbar/blur.json' \
         --exclude='./lucidbar/chrono.json' \
+        --exclude='./lucidbar/alarms.json' \
         --exclude='./lucidbar/clock_reminders.json' \
         --exclude='./lucidbar/mpris_shazam.json' \
         --exclude='./luciddocks/pinned.json' \
@@ -496,6 +510,12 @@ fi
 if [[ -x "$SHELL_DIR/lucidclock/clock" ]]; then
     "$SHELL_DIR/lucidclock/clock" --quit-if-idle || true
     "$SHELL_DIR/lucidclock/clock" --install && say "  clock -> app launcher"
+fi
+
+# print, the printers app, the same way
+if [[ -x "$SHELL_DIR/lucidprint/print" ]]; then
+    "$SHELL_DIR/lucidprint/print" --quit-if-idle || true
+    "$SHELL_DIR/lucidprint/print" --install && say "  print -> app launcher"
 fi
 
 # the settings window is part of the shell's own process, so it carries
@@ -684,9 +704,10 @@ seed moji-config.json      lucidmoji/config.json
 seed moji-state.json       lucidmoji/state.json
 seed keys-state.json       lucidkeys/state.json
 seed widgets.json          lucidwidgets/widgets.json
-# where the desktop icons sit, and the timers and stopwatch that are running,
-# have no shipped default: they are only carried over
-for state in luciddesktop/icons.json lucidbar/chrono.json; do
+# where the desktop icons sit, the timers and stopwatch that are running, and
+# the clock app's alarms have no shipped default: they are only carried over.
+# left behind in the backup, an update would silence every alarm you had set
+for state in luciddesktop/icons.json lucidbar/chrono.json lucidbar/alarms.json; do
     if [[ ! -s "$SHELL_DIR/$state" && -n "$BACKUP" && -s "$BACKUP/$state" ]]; then
         mkdir -p "$(dirname "$SHELL_DIR/$state")"
         cp "$BACKUP/$state" "$SHELL_DIR/$state"
@@ -1437,6 +1458,27 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                                 'touch -c ~/.config/qt6ct/qt6ct.conf'
     add_template kde            "$TPL/kde-colors.colors"       '~/.local/share/color-schemes/Lucid.colors' "cmd:qt6ct"
 
+    # spotify - Lucid's own spicetify theme. its colours are a template like any
+    # other: the hook has spicetify rewrite colors.css in Spotify's folder, and
+    # the theme's script swaps that into the running client. the folder is only
+    # replaced while it is still the one Lucid put there (.lucid), and its
+    # colours are kept, the template rewrites them on every theme change
+    if command -v spicetify &>/dev/null; then
+        SPICE_THEME="$HOME/.config/spicetify/Themes/Lucid"
+        if [[ ! -e "$SPICE_THEME" || -f "$SPICE_THEME/.lucid" ]]; then
+            mkdir -p "$SPICE_THEME"
+            for f in user.css theme.js .lucid; do
+                install -m644 "$SRC/support/spicetify/Lucid/$f" "$SPICE_THEME/$f"
+            done
+            [[ -f "$SPICE_THEME/color.ini" ]] || install -m644 "$SRC/support/spicetify/Lucid/color.ini" "$SPICE_THEME/color.ini"
+            say "  spotify theme   -> $SPICE_THEME"
+        else
+            warn "  $SPICE_THEME is another theme of that name; Lucid's stays in support/spicetify/Lucid"
+        fi
+    fi
+    add_template spicetify-lucid "$TPL/spicetify-colors.ini"   '~/.config/spicetify/Themes/Lucid/color.ini' "dir:$HOME/.config/spicetify/Themes/Lucid" \
+                                '[ "$(spicetify config current_theme 2>/dev/null)" = Lucid ] && spicetify -q -n refresh >/dev/null 2>&1; true'
+
     if [[ -n "$FF_PROFILE" ]]; then
         add_template firefox-website-colors "$TPL/firefox-colors.css" "$FF_PROFILE/chrome/colors.css"
     else
@@ -1522,7 +1564,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     # --- the look: terminal + prompt + blur -------------------------------
     # each piece is additive and backed up first, because these are files the
     # user owns and may already have tuned
-    if [[ $WITH_LOOK -eq 1 ]] && ask "  Apply the Lucid look (kitty, starship prompt, fastfetch, VSCode theme, GTK theme + icons)?"; then
+    if [[ $WITH_LOOK -eq 1 ]] && ask "  Apply the Lucid look (kitty, starship prompt, fastfetch, VSCode and Spotify themes, GTK theme + icons)?"; then
 
         # --- gtk theme + icons --------------------------------------------
         # gtk reads three places and they disagree happily. under hyprland
@@ -1723,6 +1765,73 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         vscode_wire code     "$HOME/.config/Code/User/settings.json"
         vscode_wire code-oss "$HOME/.config/Code - OSS/User/settings.json"
 
+        # spotify - spicetify switches to Lucid's theme, but only over its own
+        # default: a theme someone picked stays theirs. patching needs Spotify's
+        # app folder writable, which a packaged Spotify only is after a sudo,
+        # and a Spotify update puts the stock one back until the next apply
+        if command -v spicetify &>/dev/null && [[ -f "$HOME/.config/spicetify/Themes/Lucid/.lucid" ]]; then
+            spice_theme=$(spicetify config current_theme 2>/dev/null || true)
+            if [[ -z "$spice_theme" || "$spice_theme" == SpicetifyDefault || "$spice_theme" == Lucid ]]; then
+                spicetify -q config current_theme Lucid color_scheme lucid inject_css 1 replace_colors 1 inject_theme_js 1 || true
+                spice_app=$(spicetify config spotify_path 2>/dev/null || true)
+                spice_app="${spice_app%/}"
+                spice_prefs=$(spicetify config prefs_path 2>/dev/null || true)
+                if [[ -n "$spice_app" && -d "$spice_app/Apps" && ( -z "$spice_prefs" || ! -f "$spice_prefs" ) ]]; then
+                    # spicetify reads the prefs file spotify writes on its first
+                    # start, and patches nothing before it: a spotify installed a
+                    # minute ago has none yet
+                    say "  ${dim}spotify takes Lucid's theme after its first start: open it once, close it, then${r}"
+                    if [[ -w "$spice_app/Apps" ]]; then
+                        say "  ${dim}  spicetify backup apply${r}"
+                    else
+                        say "  ${dim}  sudo chown -R \$USER $spice_app/Apps && spicetify backup apply${r}"
+                    fi
+                elif [[ -n "$spice_app" && -d "$spice_app/Apps" ]]; then
+                    if [[ ! -w "$spice_app/Apps" ]] \
+                        && ask "  Let Spicetify theme Spotify? (makes you the owner of $spice_app/Apps, needs sudo)"; then
+                        sudo chown -R "$USER" "$spice_app/Apps" || warn "  could not take $spice_app/Apps"
+                    fi
+                    if [[ -w "$spice_app/Apps" ]]; then
+                        # a patched Spotify takes the theme with apply; a
+                        # stock one needs its backup made first
+                        if spicetify -q -n apply &>/dev/null || spicetify -q -n backup apply &>/dev/null; then
+                            say "  spotify -> Lucid's theme (it shows once Spotify restarts)"
+                        else
+                            warn "  spicetify could not patch Spotify; run: spicetify backup apply"
+                        fi
+                    else
+                        warn "  Spotify's folder isn't yours, so it keeps its own look; for Lucid's: sudo chown -R \$USER $spice_app/Apps && spicetify backup apply"
+                    fi
+                fi
+            else
+                say "  ${dim}spicetify uses $spice_theme; Lucid's: spicetify config current_theme Lucid color_scheme lucid && spicetify apply${r}"
+            fi
+        fi
+
+        # spotify's own launcher (the aur package's /usr/bin/spotify) takes its
+        # flags from spotify-flags.conf: native wayland, so Hyprland draws its
+        # pointer from the shell's theme (under xwayland Spotify keeps the
+        # colours it started with), and smooth wheel scrolling, which chromium
+        # keeps off on linux. a flag of that name already there stays as it is
+        if grep -qs 'spotify-flags.conf' /usr/bin/spotify; then
+            spotify_flags="${XDG_CONFIG_HOME:-$HOME/.config}/spotify-flags.conf"
+            spotify_added=()
+            # a last line without its newline would run into what is added
+            [[ -s "$spotify_flags" && -n "$(tail -c1 "$spotify_flags")" ]] && printf '\n' >> "$spotify_flags"
+            if ! grep -qs -- '^--enable-smooth-scrolling' "$spotify_flags"; then
+                printf '%s\n' "# added by Lucid: smooth wheel scrolling (Chromium keeps it off on Linux)" \
+                    "--enable-smooth-scrolling" >> "$spotify_flags"
+                spotify_added+=(smooth-scrolling)
+            fi
+            if ! grep -qs -- '^--ozone-platform' "$spotify_flags"; then
+                printf '%s\n' "# added by Lucid: native Wayland, so Hyprland draws the pointer from the shell's own theme" \
+                    "# (under XWayland Spotify keeps the cursor colours it loaded at start)" \
+                    "--ozone-platform=wayland" >> "$spotify_flags"
+                spotify_added+=(wayland)
+            fi
+            (( ${#spotify_added[@]} )) && say "  spotify flags   -> $spotify_flags (${spotify_added[*]})"
+        fi
+
         # starship - the prompt shape ships here; sync-starship.sh rewrites
         # only its [palettes.colors] block on every theme change, so this
         # file is what makes the prompt look like Lucid's
@@ -1879,13 +1988,22 @@ if [[ $WITH_WALLPAPERS -eq 1 && -d "$SRC/wallpapers" ]]; then
         [[ -d "$dir" ]] || continue
         theme="$(basename "$dir")"
         mkdir -p "$PICTURES_DIR/$theme"
+        # a picture already in the folder under another name is already there:
+        # the wallpapers were renamed, and an earlier install keeps the old names
+        unset wall_have
+        declare -A wall_have=()
+        while IFS= read -r -d '' f; do
+            wall_have[$(sha1sum < "$f" | cut -c1-40)]=1
+        done < <(find "$PICTURES_DIR/$theme" -maxdepth 1 -type f -print0)
         for pic in "$dir"*; do
             [[ -f "$pic" ]] || continue
             dest="$PICTURES_DIR/$theme/$(basename "$pic")"
-            if [[ -e "$dest" ]]; then
+            sum=$(sha1sum < "$pic" | cut -c1-40)
+            if [[ -e "$dest" || -n "${wall_have[$sum]:-}" ]]; then
                 WALL_KEPT=$((WALL_KEPT + 1))
             else
                 cp "$pic" "$dest"
+                wall_have[$sum]=1
                 WALL_NEW=$((WALL_NEW + 1))
             fi
         done

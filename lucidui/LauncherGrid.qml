@@ -33,6 +33,8 @@ Item {
             border.color: grid.ink
 
             Behavior on border.color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }

@@ -9,6 +9,26 @@ pragma Singleton
 Singleton {
     id: root
 
+    // hyprland's windows, without the ghosts quickshell keeps. a window list asked
+    // for just before a window closes can be answered after the close: quickshell
+    // then makes the closed window again and, as a re-read never drops one, holds it
+    // until a restart (seen 2026-12-01: Settings closed on a workspace kept it "in
+    // use"). a real window has its wayland handle; an x11 one may not, and says so
+    readonly property var windows: Hyprland.toplevels.values.filter((t) => {
+        return root.isWindow(t);
+    })
+
+    function isWindow(t) {
+        return !!t && (t.wayland !== null || (!!t.lastIpcObject && t.lastIpcObject.xwayland === true));
+    }
+
+    // the real windows on a workspace
+    function windowsOn(ws) {
+        return ws && ws.toplevels ? ws.toplevels.values.filter((t) => {
+            return root.isWindow(t);
+        }) : [];
+    }
+
     readonly property string dataPath: Quickshell.env("HOME") + "/.config/hypr/lucid-monitors.lua"
     readonly property string modulePath: Quickshell.env("HOME") + "/.config/hypr/modules/monitors.lua"
 
@@ -1206,7 +1226,8 @@ Singleton {
         onSaved: {
             if (dataFile.reloadAfter) {
                 root.gatherPending = true;
-                Quickshell.execDetached(["hyprctl", "reload"]);
+                // in turn with the pointer's setcursors (cursortheme.py)
+                Quickshell.execDetached(["python3", Pointer.helper, "reload"]);
             } else {
                 Quickshell.execDetached(["hyprctl", "eval", "if LucidMonitors then LucidMonitors.apply() end"]);
             }

@@ -146,6 +146,8 @@ PanelWindow {
             color: ed.problem !== "" ? Theme.error : Theme.accent
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durQuick
                 }

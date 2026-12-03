@@ -64,6 +64,8 @@ Item {
         color: btn.glyphColor
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(140)
             }

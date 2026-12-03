@@ -8,6 +8,9 @@ import qs.lucidui
 Column {
     id: page
 
+    // shown in edit mode's wallpaper sheet: only the wallpaper's cards, two tiles to a
+    // row, and no deleting, since the dialog that asks lives in Settings
+    property bool inSheet: false
     readonly property string home: Quickshell.env("HOME")
     readonly property string currentTheme: Prefs.currentTheme
     readonly property var modeOptions: [{
@@ -37,6 +40,15 @@ Column {
         Quickshell.execDetached([page.home + "/.config/hypr/scripts/wallpaper/set-wallpaper.sh", path]);
     }
 
+    // a tile in a row of them: fixed in Settings, half the row in edit mode's sheet
+    function tileWidth(rowWidth) {
+        return page.inSheet ? Math.max(Theme.dp(150), Math.floor((rowWidth - Theme.dp(10)) / 2)) : Theme.dp(150);
+    }
+
+    function tileHeight(tileWidth) {
+        return page.inSheet ? Math.round(tileWidth * 88 / 150) : Theme.dp(88);
+    }
+
     spacing: Theme.dp(26)
 
     onWallpaperDirChanged: wallpaperScan.restart()
@@ -51,6 +63,8 @@ Column {
     }
 
     Connections {
+        enabled: !page.inSheet
+
         function onThemeDeleteRequested(id) {
             themeDelete.running = false;
             themeDelete.command = ["sh", "-c", "rm -rf \"" + page.home + "/.config/lucid/themes/" + id + "\"; echo done"];
@@ -156,11 +170,14 @@ Column {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                var chosen = text.trim();
-                if (chosen === "")
+                var chosen = text.split("\n").filter(function(line) {
+                    return line !== "";
+                });
+                if (chosen.length === 0)
                     return;
 
-                wallpaperImport.command = ["sh", "-c", "mkdir -p \"" + page.wallpaperDir + "\" && cp -n \"" + chosen + "\" \"" + page.wallpaperDir + "/\" && echo \"" + page.wallpaperDir + "/$(basename \"" + chosen + "\")\""];
+                // the paths go in as arguments, never into the script: a quote in a name can't break it
+                wallpaperImport.command = ["sh", "-c", "dir=$1; shift; mkdir -p \"$dir\" || exit 1; for f; do t=\"$dir/$(basename -- \"$f\")\"; [ -e \"$t\" ] || cp -- \"$f\" \"$t\" || continue; printf '%s\\n' \"$t\"; done", "sh", page.wallpaperDir].concat(chosen);
                 wallpaperImport.running = true;
             }
         }
@@ -172,11 +189,13 @@ Column {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                var added = text.trim();
-                wallpaperScan.restart();
+                var added = text.split("\n").filter(function(line) {
+                    return line !== "";
+                });
                 Prefs.wallpapersChanged();
-                if (added !== "")
-                    page.applyWallpaper(added);
+                // one picked is put on; several are only added, to choose from
+                if (added.length === 1)
+                    page.applyWallpaper(added[0]);
 
             }
         }
@@ -195,22 +214,27 @@ Column {
         id: wallpaperDelete
 
         stdout: StdioCollector {
-            onStreamFinished: {
-                wallpaperScan.restart();
-                Prefs.wallpapersChanged();
-            }
+            onStreamFinished: Prefs.wallpapersChanged()
         }
 
     }
 
     Connections {
+        // Settings' copy deletes; the sheet's only looks again once it has
         function onWallpaperDeleteRequested(path) {
+            if (page.inSheet)
+                return;
+
             wallpaperDelete.running = false;
             wallpaperDelete.command = ["sh", "-c", "gio trash \"" + path + "\" 2>/dev/null || rm -f \"" + path + "\"; echo done"];
             wallpaperDelete.running = true;
         }
 
         function onLiveWallpapersChanged() {
+            wallpaperScan.restart();
+        }
+
+        function onWallpapersChanged() {
             wallpaperScan.restart();
         }
 
@@ -265,6 +289,7 @@ Column {
 
     SettingCard {
         title: I18n.tr("THEME")
+        visible: !page.inSheet
 
         SettingRow {
             title: I18n.tr("Light or dark")
@@ -402,6 +427,8 @@ Column {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -509,6 +536,8 @@ Column {
                             }
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durQuick
                                 }
@@ -553,6 +582,7 @@ Column {
 
     SettingCard {
         title: I18n.tr("MORE ON COLOUR")
+        visible: !page.inSheet
 
         SettingRow {
             title: I18n.tr("Palettes and applications")
@@ -594,6 +624,8 @@ Column {
                 spacing: Theme.dp(14)
 
                 Flow {
+                    id: pictureFlow
+
                     width: parent.width
                     spacing: Theme.dp(10)
 
@@ -603,6 +635,9 @@ Column {
                         WallpaperTile {
                             id: pictureTile
 
+                            width: page.tileWidth(pictureFlow.width)
+                            height: page.tileHeight(pictureTile.width)
+                            removable: !page.inSheet
                             selected: page.appliedWallpaper === pictureTile.path
                             onPicked: page.applyWallpaper(pictureTile.path)
                         }
@@ -628,7 +663,7 @@ Column {
                         variant: "filled"
                         iconPath: "add"
                         onClicked: {
-                            wallpaperPicker.command = ["python3", Qt.resolvedUrl("pickfile.py").toString().replace("file://", ""), "--title", "Add wallpaper", "--filter", "Images=image/jpeg,image/png,image/webp"];
+                            wallpaperPicker.command = ["python3", Qt.resolvedUrl("pickfile.py").toString().replace("file://", ""), "--multiple", "--title", "Add wallpaper", "--filter", "Images=image/jpeg,image/png,image/webp"];
                             wallpaperPicker.running = true;
                         }
                     }
@@ -661,6 +696,8 @@ Column {
                 spacing: Theme.dp(14)
 
                 Flow {
+                    id: liveFlow
+
                     width: parent.width
                     spacing: Theme.dp(10)
 
@@ -670,6 +707,9 @@ Column {
                         WallpaperTile {
                             id: liveTile
 
+                            width: page.tileWidth(liveFlow.width)
+                            height: page.tileHeight(liveTile.width)
+                            removable: !page.inSheet
                             live: true
                             selected: LiveWall.video === liveTile.path
                             onPicked: page.applyWallpaper(liveTile.path)
@@ -693,7 +733,7 @@ Column {
                     variant: "filled"
                     iconPath: "add"
                     onClicked: {
-                        wallpaperPicker.command = ["python3", Qt.resolvedUrl("pickfile.py").toString().replace("file://", ""), "--title", "Add wallpaper", "--filter", "Videos=video/mp4,video/webm,video/x-matroska,video/quicktime,video/x-m4v"];
+                        wallpaperPicker.command = ["python3", Qt.resolvedUrl("pickfile.py").toString().replace("file://", ""), "--multiple", "--title", "Add wallpaper", "--filter", "Videos=video/mp4,video/webm,video/x-matroska,video/quicktime,video/x-m4v"];
                         wallpaperPicker.running = true;
                     }
                 }

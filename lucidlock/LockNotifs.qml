@@ -157,6 +157,13 @@ WidgetBase {
                         easing.bezierCurve: Theme.easeEmphasizedDecel
                     }
 
+                    // a move that lands mid-add strands the add's fade
+                    NumberAnimation {
+                        property: "opacity"
+                        to: 1
+                        duration: Theme.ms(200)
+                    }
+
                 }
 
                 add: Transition {
@@ -183,19 +190,20 @@ WidgetBase {
                         implicitHeight: rowItem.isHeader ? Theme.dp(24) : group.implicitHeight
                         height: rowItem.implicitHeight
 
+                        // the shade's subheader: the section's name in the accent
                         Text {
                             anchors.left: parent.left
                             anchors.leftMargin: Theme.dp(6)
                             anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Theme.dp(4)
+                            anchors.bottomMargin: Theme.dp(3)
                             visible: rowItem.isHeader
                             text: rowItem.isHeader ? rowItem.modelData.label : ""
-                            color: Theme.subtextDim
+                            color: Theme.accent
                             font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontLabelSm
-                            font.variableAxes: Theme.axes(Theme.fontLabelSm, 600, 0)
-                            font.letterSpacing: 0.6
+                            font.pixelSize: Theme.fontLabelMd
+                            font.variableAxes: Theme.axes(Theme.fontLabelMd, 620, 0)
+                            font.letterSpacing: 0.2
                         }
 
                         NotifGroup {

@@ -389,6 +389,8 @@ Item {
         antialiasing: true
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }
@@ -763,6 +765,8 @@ Item {
             }
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }
@@ -797,6 +801,8 @@ Item {
             }
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }

@@ -191,6 +191,8 @@ WidgetBody {
                     }
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durDefaultEffects
                         }
@@ -266,6 +268,8 @@ WidgetBody {
                     }
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durDefaultEffects
                         }
@@ -339,6 +343,8 @@ WidgetBody {
                 }
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durDefaultEffects
                     }

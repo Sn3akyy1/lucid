@@ -31,13 +31,19 @@ set -euo pipefail
 # explicit sync. the legacy 470/390 branches stay on the OpenGL path
 MIN_NVIDIA_DRIVER=555
 
-# major version of the loaded proprietary driver, empty when it is not loaded
+# major version of the loaded nvidia driver, empty when it is not loaded. the
+# first dotted number on the NVRM line, which reads
+#   NVIDIA UNIX x86_64 Kernel Module  550.78  ...                 (proprietary)
+#   NVIDIA UNIX Open Kernel Module for x86_64  580.105.08  ...    (open modules)
 nvidia_driver_major() {
     if [[ ! -r $LUCID_NVIDIA_VERSION_FILE ]]; then
         return 0
     fi
-    sed -n '/NVRM version:/{s/.*Kernel Module *\([0-9]\{1,\}\)\.[0-9].*/\1/p;q}' \
-        "$LUCID_NVIDIA_VERSION_FILE"
+    awk '/NVRM version:/ {
+        for (i = 1; i <= NF; i++)
+            if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?$/) { split($i, v, "."); print v[1]; exit }
+        exit
+    }' "$LUCID_NVIDIA_VERSION_FILE"
 }
 
 # the card the compositor renders on: an explicit device list wins, then the

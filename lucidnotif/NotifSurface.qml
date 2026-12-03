@@ -1,15 +1,19 @@
 import QtQuick
 import qs
 
-// a card in the shade: its own surface, swipes sideways to dismiss
+// one segment of a stack in the shade: its own surface, swipes sideways to
+// dismiss. the corners say where it sits: round on the stack's ends, tight
+// where it joins its neighbour
 Item {
     id: item
 
     property var notification: null
-    property int radius: Theme.shapeLg
+    property int topRadius: Theme.radiusLg
+    property int bottomRadius: Theme.radiusLg
     property int groupCount: 0
     property string groupKey: ""
     property bool inGroup: false
+    property bool fresh: false
     // false on the lock screen, where a card must not be able to start anything
     property bool interactive: true
     property bool redacted: false
@@ -17,6 +21,7 @@ Item {
     property real arrivalGlow: 0
     readonly property real throwLimit: Math.max(Theme.dp(56), item.width * 0.3)
     readonly property bool grouped: item.groupCount > 1
+    readonly property NotifTones tones: body.tones
 
     implicitHeight: surface.height
     height: surface.height
@@ -29,10 +34,15 @@ Item {
     Rectangle {
         id: surface
 
+        readonly property color ground: item.arrivalGlow > 0 ? Theme._mix(item.tones.surface, item.tones.progress, item.arrivalGlow * 0.28) : item.tones.surface
+
         width: item.width
-        height: body.implicitHeight + Theme.dp(22)
-        radius: item.radius
-        color: item.arrivalGlow > 0 ? Theme._mix(Theme.bgHover, body.tint, item.arrivalGlow * 0.3) : Theme.bgHover
+        height: body.implicitHeight + (item.inGroup ? Theme.dp(24) : Theme.dp(28))
+        topLeftRadius: item.topRadius
+        topRightRadius: item.topRadius
+        bottomLeftRadius: item.bottomRadius
+        bottomRightRadius: item.bottomRadius
+        color: Theme.layer(surface.ground, item.tones.ink, item.interactive && body.hovered && !dragArea.drag.active ? Theme.stateHover * 0.6 : 0)
         opacity: 1 - Math.min(0.85, Math.abs(x) / (item.width * 0.8))
         clip: true
 
@@ -42,51 +52,27 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: Theme.dp(13)
-            anchors.rightMargin: Theme.dp(13)
-            anchors.topMargin: Theme.dp(11)
+            anchors.leftMargin: Theme.dp(14)
+            anchors.rightMargin: Theme.dp(14)
+            anchors.topMargin: item.inGroup ? Theme.dp(12) : Theme.dp(14)
             notification: item.notification
             interactive: item.interactive
             redacted: item.redacted
+            fresh: item.fresh
             bodyLines: 6
             showAppName: !item.inGroup
             showAvatar: !item.inGroup
+            // under the heading's text, past its smaller avatar
+            indent: item.inGroup
+            indentWidth: Theme.dp(44)
 
-            // the collapsed head of a stack shows how deep it goes
+            // the collapsed head of a stack: how deep it goes, and the way in
             trailingContent: [
-                Row {
-                    spacing: Theme.dp(2)
+                NotifCountPill {
                     visible: item.grouped
-
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(12))
-                        height: Theme.dp(18)
-                        radius: height / 2
-                        color: Theme.bgHigh
-
-                        Text {
-                            id: countText
-
-                            anchors.centerIn: parent
-                            text: item.groupCount
-                            color: Theme.subtext
-                            font.family: Theme.fontFamily
-                            font.bold: true
-                            font.pixelSize: Theme.fs(10)
-                            font.variableAxes: Theme.axes(Theme.fs(10), 640, 0)
-                        }
-
-                    }
-
-                    NotifGhostButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        size: Theme.dp(22)
-                        iconSize: Theme.dp(15)
-                        iconPath: Notifs.icons.expand_more
-                        onClicked: Notifs.toggleGroup(item.groupKey)
-                    }
-
+                    count: item.groupCount
+                    tones: body.tones
+                    onClicked: Notifs.toggleGroup(item.groupKey)
                 }
             ]
         }
@@ -168,8 +154,10 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
-                duration: Theme.ms(220)
+                duration: Theme.ms(180)
             }
 
         }

@@ -92,7 +92,7 @@ PanelWindow {
     }
 
     function toplevelOf(a) {
-        return Hyprland.toplevels.values.find((t) => {
+        return Monitors.windows.find((t) => {
             return sw.addr(t) === a;
         }) || null;
     }
@@ -105,7 +105,7 @@ PanelWindow {
     // focus seen since the shell started goes first, hyprland's own history after.
     // quickshell can keep a toplevel hyprland has forgotten; it has no workspace
     function ranked() {
-        const list = Hyprland.toplevels.values.filter((t) => {
+        const list = Monitors.windows.filter((t) => {
             return t && t.workspace && sw.addr(t) !== "" && !(t.lastIpcObject && t.lastIpcObject.mapped === false);
         });
         list.sort((x, y) => {
@@ -245,7 +245,7 @@ PanelWindow {
     // a window closed while the switcher is up leaves it; new ones wait for next time
     function prune() {
         const live = {};
-        const all = Hyprland.toplevels.values;
+        const all = Monitors.windows;
         for (let i = 0; i < all.length; i++) live[sw.addr(all[i])] = true
         const keep = sw.selected();
         let gone = false;
@@ -680,6 +680,8 @@ PanelWindow {
                                     }
 
                                     Behavior on border.color {
+                                        enabled: !Theme.paletteSwap
+
                                         ColorAnimation {
                                             duration: Theme.barMs(150)
                                         }
@@ -747,6 +749,8 @@ PanelWindow {
                                 }
 
                                 Behavior on color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -754,6 +758,8 @@ PanelWindow {
                                 }
 
                                 Behavior on border.color {
+                                    enabled: !Theme.paletteSwap
+
                                     ColorAnimation {
                                         duration: Theme.barMs(150)
                                     }
@@ -816,6 +822,8 @@ PanelWindow {
                                     text: tile.label
 
                                     Behavior on color {
+                                        enabled: !Theme.paletteSwap
+
                                         ColorAnimation {
                                             duration: Theme.barMs(150)
                                         }

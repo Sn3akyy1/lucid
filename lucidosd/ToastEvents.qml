@@ -730,6 +730,27 @@ Scope {
     }
     property string wifiName: ""
 
+    // the bar's wedge glyph for the joined network's signal, so the toast matches it
+    function wifiSymbol() {
+        if (!Networking.wifiEnabled)
+            return "signal_wifi_off";
+
+        for (const d of Networking.devices.values) {
+            if (d.type !== DeviceType.Wifi)
+                continue;
+
+            for (const n of d.networks.values) {
+                if (!n.connected)
+                    continue;
+
+                const raw = n.signalStrength || 0;
+                const s = raw <= 1 ? raw * 100 : raw;
+                return s >= 75 ? "signal_wifi_4_bar" : (s >= 50 ? "network_wifi_3_bar" : (s >= 25 ? "network_wifi_2_bar" : "network_wifi_1_bar"));
+            }
+        }
+        return "signal_wifi_0_bar";
+    }
+
     onLiveWifiNameChanged: wifiSettle.restart()
 
     Timer {
@@ -746,9 +767,9 @@ Scope {
                 return ;
 
             if (name !== "")
-                root.send("wifi", "wifi", name, I18n.tr("Wi-Fi connected"));
+                root.send("wifi", root.wifiSymbol(), name, I18n.tr("Wi-Fi connected"));
             else
-                root.send("wifi", "wifi_off", Networking.wifiEnabled ? I18n.tr("Wi-Fi disconnected") : I18n.tr("Wi-Fi off"), "");
+                root.send("wifi", root.wifiSymbol(), Networking.wifiEnabled ? I18n.tr("Wi-Fi disconnected") : I18n.tr("Wi-Fi off"), "");
         }
     }
 
@@ -838,7 +859,7 @@ Scope {
             root.send("preview-bt", root.glyphPath("headphones"), I18n.tr("Headphones"), I18n.tr("Connected · 80%"));
             root.send("preview-usb", "usb", I18n.tr("USB drive"), I18n.tr("USB connected"));
             root.send("preview-camera", "videocam", I18n.tr("Camera on"), I18n.tr("Firefox"));
-            root.send("preview-wifi", "wifi", root.wifiName || I18n.tr("Home network"), I18n.tr("Wi-Fi connected"));
+            root.send("preview-wifi", "signal_wifi_4_bar", root.wifiName || I18n.tr("Home network"), I18n.tr("Wi-Fi connected"));
             root.send("preview-sink", root.glyphPath("speaker"), I18n.tr("Speakers"), I18n.tr("Sound output"));
             root.send("preview-display", root.glyphPath("desktop"), "HDMI-A-1", I18n.tr("Display connected"));
             root.send("preview-power", Power.symbol(PowerProfile.Performance), Power.name(PowerProfile.Performance), I18n.tr("Power profile"));

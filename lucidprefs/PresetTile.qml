@@ -32,6 +32,8 @@ Item {
         scale: area.pressed && !tile.selected ? 0.97 : 1
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }
@@ -195,6 +197,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }

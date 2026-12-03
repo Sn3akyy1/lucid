@@ -34,7 +34,7 @@ Singleton {
     // until Apply, and closing the editor without it changes nothing
     property bool editorOpen: false
     property bool drafting: false
-    // the sheet the editor opens on: "" or "widgets"
+    // what the editor opens with: "", "widgets" (the side sheet) or "styles" (the strip)
     property string editorSheet: ""
     // ── the editor and LucidShot ───────────────────────────────────────────
     // the editor's window is on screen, and on which display
@@ -210,17 +210,18 @@ Singleton {
     }
 
     // ── edits ──────────────────────────────────────────────────────────────
+    // a style is only ever changed in the editor, on its draft, for Apply to
+    // keep. asked from anywhere else, the editor opens on that style
     function setPreset(id) {
         var p = Catalog.preset(id);
-        if (root.drafting && root.draft) {
-            if (p.id !== root.draft.preset)
-                root.draft = Object.assign({}, root.draft, {
-                    "preset": p.id
-                });
+        if (!root.editorOpen)
+            root.openEditor("styles");
 
-        } else if (p.id !== Prefs.lockPreset) {
-            Prefs.lockPreset = p.id;
-        }
+        if (root.draft && p.id !== root.draft.preset)
+            root.draft = Object.assign({}, root.draft, {
+                "preset": p.id
+            });
+
     }
 
     function _writeSlots(next) {
@@ -320,6 +321,8 @@ Singleton {
     }
     readonly property string layoutJson: JSON.stringify(root.layout)
     readonly property string weatherJson: root.weatherSnap ? JSON.stringify(root.weatherSnap) : ""
+    // the login screen says its words in the language this account's shell speaks
+    readonly property string loginLanguage: I18n.language
     // lock ok | lock old | lock readonly | lock notheme | lock notlucid | "" before the first run
     property string loginStatus: ""
     property real loginSyncedAt: 0
@@ -333,12 +336,13 @@ Singleton {
             syncAgain.restart();
             return ;
         }
-        sync.command = [root.syncScript, "--lock", root.layoutJson, root.weatherJson];
+        sync.command = [root.syncScript, "--lock", root.layoutJson, root.weatherJson, root.loginLanguage];
         sync.running = true;
     }
 
     onLayoutJsonChanged: syncSoon.restart()
     onWeatherJsonChanged: syncSoon.restart()
+    onLoginLanguageChanged: syncSoon.restart()
 
     // the editor writes on every click; the login screen only needs the last
     Timer {

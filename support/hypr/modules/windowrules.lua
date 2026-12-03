@@ -51,6 +51,15 @@ hl.window_rule({
     center = true,
 })
 
+-- and so does print, the printers app
+hl.window_rule({
+    name  = "float-lucid-print",
+    match = { class = "^(lucid\\.print)$" },
+
+    float  = true,
+    center = true,
+})
+
 hl.window_rule({
     match = { class = "org.gnome.Calculator" },
 
@@ -71,4 +80,24 @@ hl.window_rule({
 
     float  = true,
     center = true,
+})
+
+-- spotify runs under xwayland, where chromium draws its menus (the "..." app
+-- menu among them) as windows of their own, each with a soft transparent
+-- shadow round it. blurred, shadowed and rounded like a window, that margin
+-- became a frosted frame round every menu. untitled floating xwayland windows
+-- with no class are popups too (the drag fix above matches the same ones)
+hl.window_rule({
+    name  = "plain-xwayland-menus",
+    match = {
+        class    = "^([Ss]potify)?$",
+        title    = "^$",
+        xwayland = true,
+        float    = true,
+    },
+
+    no_blur   = true,
+    no_shadow = true,
+    rounding  = 0,
+    decorate  = false,
 })

@@ -872,31 +872,20 @@ BarPill {
                     onActivated: root.skip(-1)
                 }
 
-                Rectangle {
+                PlayButton {
                     width: Math.round(Theme.barDp(24) * 1.3)
                     height: Theme.barDp(24)
-                    radius: controlsPlay.pressed ? Theme.barDp(8) : Theme.barDp(12)
                     anchors.verticalCenter: parent.verticalCenter
+                    playing: root.isPlaying
+                    playGlyph: root.playGlyph
+                    pauseGlyph: root.pauseGlyph
+                    heldRadius: Theme.barDp(8)
                     color: Theme.accent
+                    glyphColor: Theme.fgAccent
+                    glyphSize: Theme.barDp(16)
                     opacity: root.player !== null && root.player.canTogglePlaying ? 1 : 0.4
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: root.isPlaying ? root.pauseGlyph : root.playGlyph
-                        size: Theme.barDp(16)
-                        fill: 1
-                        color: Theme.fgAccent
-                    }
-
-                    StateLayer {
-                        id: controlsPlay
-
-                        radius: parent.radius
-                        tint: Theme.fgAccent
-                        disabled: !(root.player !== null && root.player.canTogglePlaying)
-                        onClicked: root.togglePlay()
-                    }
-
+                    actionable: root.player !== null && root.player.canTogglePlaying
+                    onClicked: root.togglePlay()
                 }
 
                 BarSkip {
@@ -1082,41 +1071,21 @@ BarPill {
 
             }
 
-            Rectangle {
+            PlayButton {
                 visible: Prefs.mediaPlayButton && !(root.controlsFace && root.player !== null)
                 width: Math.round(Theme.barDp(24) * 1.3)
                 height: Theme.barDp(24)
-                radius: playArea.pressed ? Theme.barDp(8) : Theme.barDp(12)
                 anchors.verticalCenter: parent.verticalCenter
+                playing: root.isPlaying
+                playGlyph: root.playGlyph
+                pauseGlyph: root.pauseGlyph
+                heldRadius: Theme.barDp(8)
                 color: Theme.accent
+                glyphColor: Theme.fgAccent
+                glyphSize: Theme.barDp(16)
                 opacity: root.player !== null && root.player.canTogglePlaying ? 1 : 0.4
-
-                Behavior on radius {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveDefaultSpatial
-                    }
-
-                }
-
-                Icon {
-                    anchors.centerIn: parent
-                    name: root.isPlaying ? "pause" : "play_arrow"
-                    size: Theme.barDp(16)
-                    fill: 1
-                    color: Theme.fgAccent
-                }
-
-                StateLayer {
-                    id: playArea
-
-                    radius: parent.radius
-                    tint: Theme.fgAccent
-                    disabled: !(root.player !== null && root.player.canTogglePlaying)
-                    onClicked: root.togglePlay()
-                }
-
+                actionable: root.player !== null && root.player.canTogglePlaying
+                onClicked: root.togglePlay()
             }
 
         }
@@ -1227,9 +1196,10 @@ BarPill {
 
                     }
 
-                    Icon {
+                    SwapIcon {
                         anchors.centerIn: parent
                         name: root.player && root.player.canRaise ? root.openGlyph : (root.isPlaying ? root.pauseGlyph : root.playGlyph)
+                        turns: [root.playGlyph, root.pauseGlyph]
                         size: Theme.dp(24)
                         fill: 1
                         color: "white"
@@ -1376,14 +1346,20 @@ BarPill {
                     color: Theme.fgSecondaryContainer
                 }
 
-                Rectangle {
+                PlayButton {
                     anchors.centerIn: parent
                     width: Theme.dp(56)
                     height: Theme.dp(56)
-                    radius: vinylTap.pressed ? Theme.dp(16) : Theme.dp(28)
+                    playing: root.isPlaying
+                    playGlyph: root.playGlyph
+                    pauseGlyph: root.pauseGlyph
                     color: Theme.accent
+                    glyphColor: Theme.fgAccent
+                    glyphSize: Theme.dp(30)
                     opacity: vinylHover.hovered || !root.isPlaying ? 1 : 0
                     scale: vinylHover.hovered || !root.isPlaying ? 1 : 0.7
+                    actionable: root.player !== null && root.player.canTogglePlaying
+                    onClicked: root.togglePlay()
 
                     Behavior on opacity {
                         NumberAnimation {
@@ -1399,23 +1375,6 @@ BarPill {
                             easing.bezierCurve: Theme.curveFastSpatial
                         }
 
-                    }
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: root.isPlaying ? root.pauseGlyph : root.playGlyph
-                        size: Theme.dp(30)
-                        fill: 1
-                        color: Theme.fgAccent
-                    }
-
-                    StateLayer {
-                        id: vinylTap
-
-                        radius: parent.radius
-                        tint: Theme.fgAccent
-                        disabled: !(root.player !== null && root.player.canTogglePlaying)
-                        onClicked: root.togglePlay()
                     }
 
                 }
@@ -1681,9 +1640,10 @@ BarPill {
 
                     }
 
-                    Icon {
+                    SwapIcon {
                         anchors.centerIn: parent
                         name: root.player && root.player.canRaise ? root.openGlyph : (root.isPlaying ? root.pauseGlyph : root.playGlyph)
+                        turns: [root.playGlyph, root.pauseGlyph]
                         size: Theme.dp(24)
                         fill: 1
                         color: "white"
@@ -2208,7 +2168,7 @@ BarPill {
                         onClicked: root.skip(-1)
                     }
 
-                    Rectangle {
+                    PlayButton {
                         id: playPill
 
                         readonly property real big: Theme.dp(52)
@@ -2217,48 +2177,19 @@ BarPill {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.round(playPill.big * 1.3)
                         height: playPill.big
-                        radius: playTap.pressed ? playPill.big * 0.28 : playPill.big / 2
+                        playing: root.isPlaying
+                        playGlyph: root.playGlyph
+                        pauseGlyph: root.pauseGlyph
+                        heldRadius: playPill.big * 0.28
                         color: Theme.accent
+                        glyphColor: Theme.fgAccent
+                        glyphSize: Math.round(playPill.big * 0.5)
                         opacity: playPill.able ? 1 : 0.4
                         // the state layer alone barely shows on a saturated fill, so the pill
                         // swells under the pointer as well
-                        scale: playTap.pressed ? 0.96 : (playTap.containsMouse ? 1.05 : 1)
-
-                        Icon {
-                            anchors.centerIn: parent
-                            name: root.isPlaying ? root.pauseGlyph : root.playGlyph
-                            size: Math.round(playPill.big * 0.5)
-                            fill: 1
-                            color: Theme.fgAccent
-                        }
-
-                        StateLayer {
-                            id: playTap
-
-                            radius: parent.radius
-                            tint: Theme.fgAccent
-                            disabled: !playPill.able
-                            onClicked: root.togglePlay()
-                        }
-
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: Theme.durFastSpatial
-                                easing.type: Easing.Bezier
-                                easing.bezierCurve: Theme.curveFastSpatial
-                            }
-
-                        }
-
-                        Behavior on radius {
-                            NumberAnimation {
-                                duration: Theme.durFastSpatial
-                                easing.type: Easing.Bezier
-                                easing.bezierCurve: Theme.curveDefaultSpatial
-                            }
-
-                        }
-
+                        hoverScale: 1.05
+                        actionable: playPill.able
+                        onClicked: root.togglePlay()
                     }
 
                     IconButton {

@@ -78,6 +78,8 @@ Column {
         color: net.expanded ? Theme.bgHover : (headArea.containsMouse ? Theme.alpha(Theme.text, Theme.stateHover) : "transparent")
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }
@@ -99,6 +101,8 @@ Column {
                 color: Theme.alpha(Theme.accent, net.isConnected ? 0.24 : 0.11)
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durShort
                     }

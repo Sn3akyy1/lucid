@@ -45,6 +45,8 @@ SettingCard {
                     color: noteArea.containsMouse ? Theme.bgHover : Theme.bgSunken
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durQuick
                         }
@@ -162,6 +164,8 @@ SettingCard {
                         color: dismissArea.containsMouse ? Theme.alpha(Theme.text, Theme.stateHover) : "transparent"
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durQuick
                             }

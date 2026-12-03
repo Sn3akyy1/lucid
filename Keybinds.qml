@@ -623,7 +623,9 @@ Singleton {
     Process {
         id: reloadProc
 
-        command: ["hyprctl", "reload"]
+        // in turn with the pointer's setcursors: a reload can set the cursor
+        // plugin's theme load off, which must not meet one
+        command: ["python3", Pointer.helper, "reload"]
         onExited: countDelay.restart()
     }
 

@@ -142,6 +142,8 @@ Item {
                     color: page.running ? Theme.alpha(page.tone, 0.1) : Theme.withBlur(Theme.bgTile)
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durShort
                         }
@@ -245,33 +247,15 @@ Item {
                     onClicked: page.app.send("pomo.stop")
                 }
 
-                Rectangle {
+                PlayButton {
                     width: Theme.dp(120)
                     height: Theme.dp(76)
-                    radius: page.running ? Theme.dp(24) : height / 2
+                    playing: page.running
+                    playingRadius: Theme.dp(24)
                     color: page.running ? Theme.secondaryContainer : page.tone
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: page.running ? "pause" : "play_arrow"
-                        size: Theme.dp(34)
-                        fill: 1
-                        color: page.running ? Theme.fgSecondaryContainer : (page.onBreak ? Theme.fgTertiary : Theme.fgPrimary)
-                    }
-
-                    StateLayer {
-                        radius: parent.radius
-                        tint: Theme.fgPrimary
-                        onClicked: page.app.send("pomo.toggle")
-                    }
-
-                    Behavior on radius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                        }
-
-                    }
-
+                    glyphColor: page.running ? Theme.fgSecondaryContainer : (page.onBreak ? Theme.fgTertiary : Theme.fgPrimary)
+                    glyphSize: Theme.dp(34)
+                    onClicked: page.app.send("pomo.toggle")
                 }
 
                 IconButton {

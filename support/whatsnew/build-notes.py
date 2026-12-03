@@ -4,7 +4,8 @@
 writes lucidnews/Notes.qml, the What's new sheet's content, from that version's
 section of CHANGELOG.md, so the sheet and the changelog say the same thing:
 the intro, every ### and #### heading, each entry, code blocks, and the
-pictures, real <img> tags and the <!-- picture: <img ...> --> slots alike.
+pictures, real <img> tags and the <!-- picture: <img ...> --> slots alike;
+several on one line become a row, side by side as GitHub shows them.
 
 markdown inside an entry becomes Qt rich text: **bold**, *italic*, `code` and
 [links](url); the sheet styles <code> and <a> to the theme. run it again
@@ -55,6 +56,15 @@ ICONS = {
     "launcher": "grid_view",
     "keys and shortcuts": "keyboard",
     "settings": "settings",
+    "always-on display": "bedtime",
+    "bar": "toolbar",
+    "toasts": "toast",
+    "new defaults": "restart_alt",
+    "calendars": "calendar_month",
+    "spotify": "music_note",
+    "fixes": "build",
+    "print": "print",
+    "wallpaper and colours": "wallpaper",
 }
 
 # top-level sections the changelog keeps for itself: how to update is no news
@@ -163,9 +173,20 @@ def parse(body):
         if img and (line.lstrip().startswith("<img") or line.lstrip().startswith("<!--")):
             flush_para()
             flush_item()
-            attrs = dict(ATTR.findall(img.group(0)))
-            pic = {"src": attrs.get("src", ""), "alt": html.unescape(attrs.get("alt", ""))}
-            (heroes if cur is None else cur["images"]).append(pic)
+            # pictures on one line sit side by side, each taking the share of
+            # the row its width="" asks for (even shares when one has none)
+            pics, widths = [], []
+            for tag in IMG.findall(line):
+                attrs = dict(ATTR.findall(tag))
+                pics.append({"src": attrs.get("src", ""), "alt": html.unescape(attrs.get("alt", ""))})
+                w = re.match(r"\d+", attrs.get("width", ""))
+                widths.append(int(w.group(0)) if w else 0)
+            if len(pics) > 1:
+                total = sum(widths) if all(widths) else 0
+                for pic, w in zip(pics, widths):
+                    pic["across"] = len(pics)
+                    pic["share"] = round(w / total if total else 1 / len(pics), 4)
+            (heroes if cur is None else cur["images"]).extend(pics)
             continue
         if line.startswith("- "):
             flush_para()

@@ -75,7 +75,7 @@ Item {
     readonly property int distinctWorkspaceCount: Object.keys(dockItem.clientStats.workspaces).length
     readonly property bool active: dockItem.windowCount > 0
     readonly property bool focused: dockItem.clientStats.focused
-    readonly property bool urgent: dockItem.appId !== "" && Hyprland.toplevels.values.some((t) => {
+    readonly property bool urgent: dockItem.appId !== "" && Monitors.windows.some((t) => {
         return t.wayland && t.wayland.appId && t.wayland.appId.toLowerCase() === dockItem.appId.toLowerCase() && t.urgent;
     })
 

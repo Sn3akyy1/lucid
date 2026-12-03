@@ -1537,6 +1537,9 @@ FloatingWindow {
                 "danger": true
             } : null];
         }
+        if (win.wallpaperable(one) && !t.isTrash)
+            win.warmWallpaper(one);
+
         menu.open(win.clean(items), x, y, function(id) {
             return win.runItem(id, one, sel);
         });
@@ -2013,6 +2016,13 @@ FloatingWindow {
     // a picture or a video the wallpaper strip could show
     function wallpaperable(it) {
         return it !== null && it.kind !== "dir" && it.path !== "" && /\.(jpe?g|png|webp|mp4|webm|mkv|mov|m4v)$/i.test(it.path);
+    }
+
+    // the menu offers it as the wallpaper: its colours are worked out while the
+    // menu is open, so picking it recolours the shell together with the picture
+    // rather than a second or more after it. a palette already kept costs a stat
+    function warmWallpaper(it) {
+        Quickshell.execDetached([win.app.home + "/.config/hypr/scripts/wallpaper/set-wallpaper.sh", "--warm", "--live", it.path]);
     }
 
     function setWallpaper(it) {
@@ -2975,6 +2985,8 @@ FloatingWindow {
                 }
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durShort
                     }
@@ -3164,6 +3176,8 @@ FloatingWindow {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -3198,6 +3212,8 @@ FloatingWindow {
                             elide: Text.ElideRight
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durShort
                                 }

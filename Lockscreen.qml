@@ -345,6 +345,7 @@ Singleton {
 
     // typing or clicking anywhere crosses from glance into the field
     function engage() {
+        Aod.wake("lock");
         if (!root.focused)
             root.focused = true;
 
@@ -421,7 +422,7 @@ Singleton {
         if (!pam.start()) {
             root.pending = "";
             root.phase = "error";
-            root.pamText = "Cannot reach PAM (/etc/pam.d/" + root.pamConfig + ")";
+            root.pamText = I18n.tr("Cannot reach PAM (%1)", "/etc/pam.d/" + root.pamConfig);
         } else {
             authTimeout.restart();
         }
@@ -776,7 +777,7 @@ Singleton {
     }
 
     Timer {
-        running: root.live
+        running: root.live && !Aod.dozing
         interval: 5000
         repeat: true
         triggeredOnStart: true
@@ -805,11 +806,12 @@ Singleton {
     }
 
     // ── the day ────────────────────────────────────────────────────────────
-    // one tick a second so the clock and the greeting stay honest
+    // one tick a second so the clock and the greeting stay honest. a dozing
+    // screen keeps its own minute (Aod), so this one rests under it
     property int tick: 0
 
     Timer {
-        running: root.live
+        running: root.live && !Aod.dozing
         interval: 1000
         repeat: true
         triggeredOnStart: true
@@ -828,8 +830,8 @@ Singleton {
     }
     readonly property string hourText: root.timeText.split(":")[0]
     readonly property string minuteText: root.timeText.split(":")[1]
-    readonly property string meridiem: Prefs.clock24h ? "" : (root.now.getHours() < 12 ? "AM" : "PM")
-    readonly property string dateText: root.now.toLocaleDateString(I18n.locale, "dddd, d MMMM")
+    readonly property string meridiem: Prefs.clock24h ? "" : (root.now.getHours() < 12 ? I18n.tr("AM") : I18n.tr("PM"))
+    readonly property string dateText: root.now.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM"))
     readonly property string greeting: {
         var h = root.now.getHours();
         if (h < 5)
@@ -949,6 +951,39 @@ Singleton {
         onFileChanged: reload()
     }
 
+    // decoded ahead of time, off the gui thread, at each screen's size: the lock
+    // used to decode the wallpaper in its first frame and an 8k png takes 0.7 s,
+    // all of it black on screen. the lock's own Image asks for the same picture
+    // at the same size and fill (LockSurface's paperSize), so it comes straight
+    // out of the image cache. a moment after a change, so a browse through the
+    // picker decodes only the picture it stops on
+    property string paperUrl: ""
+
+    onWallpaperChanged: paperSettle.restart()
+
+    Timer {
+        id: paperSettle
+
+        interval: 1500
+        onTriggered: root.paperUrl = "file://" + encodeURI(root.wallpaper)
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        Image {
+            required property var modelData
+
+            visible: false
+            source: root.paperUrl
+            sourceSize: Qt.size(modelData.width, modelData.height)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+        }
+
+    }
+
     // ── power ──────────────────────────────────────────────────────────────
     // the same five the dock offers, with the same commands behind them
     readonly property var powerActions: [
@@ -1058,6 +1093,7 @@ Singleton {
         root.pushLockedHint();
         root.restoreXray();
         root.forgetCaptures();
+        paperSettle.restart();
     }
 
     IpcHandler {

@@ -40,6 +40,16 @@ cp -r "$SRC/support/sddm/lucid/." "$DEST/"
 # the lock screen's own layouts and widgets, drawn by the login screen too, so
 # the two can never look different. plain QtQuick, no shell imports
 cp -r "$SRC/lucidlock/parts" "$DEST/parts"
+# the shell's words for what the login screen says, in every language Lucid
+# ships, and the shell's own rules for picking and filling them. a table that
+# cannot be built leaves the login screen in English, never without a file
+install -m644 "$SRC/I18nCore.js" "$DEST/components/I18nCore.js"
+if ! python3 -I "$SRC/support/sddm/greeter-strings.py" "$SRC" > "$DEST/components/Strings.js.tmp"; then
+    echo "install-theme.sh: could not gather the login screen's translations, it stays in English" >&2
+    printf '.pragma library\nvar catalogues = {};\n' > "$DEST/components/Strings.js.tmp"
+fi
+mv -f "$DEST/components/Strings.js.tmp" "$DEST/components/Strings.js"
+chmod 644 "$DEST/components/Strings.js"
 # the greeter runs as its own user, so the font it draws in rides along with
 # the theme rather than in anyone's home
 install -Dm644 "$SRC/assets/fonts/GoogleSansFlex.ttf" "$DEST/fonts/GoogleSansFlex.ttf"

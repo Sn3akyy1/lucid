@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.lucidui
 
-// edit mode's floating toolbar: what is going on and how, the sheets for the bar and
-// the dock, the widget panel and the wallpapers, and the two ways out
+// edit mode's floating toolbar: what is going on and how, the sheets for the bar,
+// the dock and the wallpaper, the widget panel, and the two ways out
 Item {
     id: toolbar
 
@@ -130,10 +130,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             icon: "wallpaper"
             text: I18n.tr("Wallpaper")
-            onClicked: {
-                Edit.closeSheet();
-                Prefs.desktopActionRequested("wallpaper");
-            }
+            selected: Edit.sheet === "wallpaper"
+            onClicked: Edit.toggleSheet("wallpaper", toolbar.screenName)
         }
 
         Rectangle {

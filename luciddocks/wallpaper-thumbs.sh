@@ -67,6 +67,14 @@ while IFS=$'\t' read -r path key; do
 done < <(find "$DIR" -maxdepth 1 -type f \( "${NAMES[@]}" \) \
     -printf '%p\t%i-%s-%T@\n' | sort -t $'\t' -k1,1)
 
+# the folder's palettes too, so that picking a picture recolours the shell
+# together with it instead of a second or more after. set-wallpaper.sh works
+# out the ones it has not kept yet, at low priority, one at a time
+WALL_SCRIPT="$HOME/.config/hypr/scripts/wallpaper/set-wallpaper.sh"
+if [[ -x "$WALL_SCRIPT" ]]; then
+    ( "$WALL_SCRIPT" --warm ${LIVE:+--live} "$DIR" ) </dev/null &>/dev/null &
+fi
+
 (( ${#MISSING[@]} )) && command -v magick &>/dev/null || exit 0
 
 mkdir -p "$THUMBS"

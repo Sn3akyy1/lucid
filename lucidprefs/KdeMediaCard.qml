@@ -116,10 +116,15 @@ SettingCard {
                     onPressed: KdeConnect.mpris(card.dev.id, "Previous")
                 }
 
-                TransportButton {
-                    kind: card.playing ? "pause" : "play"
-                    primary: true
-                    onPressed: KdeConnect.mpris(card.dev.id, "PlayPause")
+                PlayButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.dp(48)
+                    height: Theme.dp(48)
+                    playing: card.playing
+                    color: Theme.accent
+                    glyphColor: Theme.fgAccent
+                    glyphSize: Theme.dp(22)
+                    onClicked: KdeConnect.mpris(card.dev.id, "PlayPause")
                 }
 
                 TransportButton {
@@ -168,6 +173,8 @@ SettingCard {
                         color: chip.selected ? Theme.accentContainer : (chipArea.containsMouse ? Theme.bgHover : Theme.bgSunken)
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durQuick
                             }
@@ -221,6 +228,8 @@ SettingCard {
         scale: btnArea.pressed ? 0.94 : 1
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }

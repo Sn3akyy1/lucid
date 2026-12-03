@@ -31,7 +31,7 @@ Scope {
     readonly property int borderSize: Math.round(HyprConfig.num("general.border_size", 2))
     // addresses (bare, as the events give them) of the windows asking
     property var urgent: []
-    readonly property var asking: root.active && root.urgent.length > 0 ? Hyprland.toplevels.values.filter((t) => {
+    readonly property var asking: root.active && root.urgent.length > 0 ? Monitors.windows.filter((t) => {
         return root.urgent.indexOf(root.bare(t.address)) !== -1;
     }) : []
     // monitor name -> the special workspace open on it, if any
@@ -69,7 +69,7 @@ Scope {
 
     function readFullscreen() {
         const out = {};
-        for (const t of Hyprland.toplevels.values) {
+        for (const t of Monitors.windows) {
             const o = t.lastIpcObject;
             if (o && o.workspace && (o.fullscreen || 0) > 0)
                 out[o.workspace.id] = t.address;

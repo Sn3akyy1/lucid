@@ -86,6 +86,8 @@ SettingCard {
                 border.color: pad.containsMouse ? Theme.accentBorder : Theme.outline
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durQuick
                     }
@@ -93,6 +95,8 @@ SettingCard {
                 }
 
                 Behavior on border.color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.durQuick
                     }
@@ -203,6 +207,8 @@ SettingCard {
             border.color: card.typing ? Theme.accent : Theme.outlineStrong
 
             Behavior on border.color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }

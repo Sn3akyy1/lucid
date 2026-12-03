@@ -3,6 +3,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs
 import qs.lucidui
 
@@ -20,13 +21,23 @@ PanelWindow {
     property color swatch: "transparent"
     property bool hasSwatch: false
 
-    // m3 snackbar metrics: 48dp container, 16dp leading pad, 12dp icon gap
+    // 1 while the whole pill is the accent fill, 0 once it has drawn back into the icon's disc
+    property real flash: 0
+    // a warning shakes once it lands; 1 is at rest
+    property real shakePhase: 1
+    readonly property real shakeX: toastWindow.shakePhase >= 1 ? 0 : Theme.dp(7) * Math.sin(toastWindow.shakePhase * Math.PI * 6) * (1 - toastWindow.shakePhase)
+
+    // m3 snackbar metrics: 48dp container, the icon in a 32dp disc 8dp in from the edge
     readonly property int pillHeight: Theme.dp(48)
-    readonly property int pillPad: Theme.dp(16)
+    readonly property int discSize: Theme.dp(32)
+    readonly property int discInset: Math.round((toastWindow.pillHeight - toastWindow.discSize) / 2)
+    readonly property int pillPad: Theme.dp(18)
     readonly property int iconGap: Theme.dp(12)
     readonly property int glyphSize: Theme.dp(20)
     readonly property int labelMax: Theme.dp(340)
     readonly property int detailMax: Theme.dp(260)
+    // how long the pill stays filled before it draws back, on top of its entrance
+    readonly property int flashHoldMs: 650
 
     // system events wait their turn here instead of cutting each other off
     property var queue: []
@@ -47,6 +58,8 @@ PanelWindow {
     })
     // the same surface as the osd and the panels, so it follows the mode like they do
     readonly property color warnTone: Theme.error
+    readonly property color fillTone: toastWindow.warn ? toastWindow.warnTone : Theme.accent
+    readonly property color fillInk: toastWindow.warn ? Theme.fgError : Theme.fgAccent
 
     // entry: { icon, label, detail, warn, swatch, key, ms }. icon is a name from
     // the list above, raw svg path data, or a single glyph
@@ -66,7 +79,7 @@ PanelWindow {
         toastWindow.label = entry.label || "";
         toastWindow.detail = entry.detail || "";
         toastWindow.warn = entry.warn === true;
-        hideTimer.interval = entry.ms > 0 ? entry.ms : (toastWindow.queue.length > 0 ? 1700 : 2200);
+        hideTimer.interval = entry.ms > 0 ? entry.ms : (toastWindow.queue.length > 0 ? 2000 : 2600);
         toastWindow.popIn();
     }
 
@@ -123,6 +136,7 @@ PanelWindow {
     // the params have to be set before the flag flips: a Behavior reads the
     // previous value of anything its animation binds to
     function popIn() {
+        const fresh = !toastWindow.shown;
         pillFade.duration = Theme.durEnter;
         pillFade.easing.bezierCurve = Theme.easeEmphasizedDecel;
         pillDrop.duration = Theme.durEnter;
@@ -133,6 +147,24 @@ PanelWindow {
         toastWindow.shown = true;
         hideTimer.restart();
         pillJelly.kickAfter(0.14, Math.round(Theme.durEnter * 0.35));
+        toastWindow.flashUp(fresh);
+    }
+
+    // a new toast lands filled; one replacing it in place fills up again
+    function flashUp(fresh) {
+        flashSettle.stop();
+        flashRise.stop();
+        if (fresh)
+            toastWindow.flash = 1;
+        else
+            flashRise.start();
+        flashHold.interval = (fresh ? Theme.durEnter : Theme.durShort) + toastWindow.flashHoldMs;
+        flashHold.restart();
+        shakeRun.stop();
+        toastWindow.shakePhase = 1;
+        if (toastWindow.warn)
+            shakeRun.start();
+
     }
 
     function popOut() {
@@ -166,7 +198,7 @@ PanelWindow {
     Timer {
         id: hideTimer
 
-        interval: 2200
+        interval: 2600
         onTriggered: {
             toastWindow.popOut();
             if (toastWindow.queue.length > 0)
@@ -183,11 +215,57 @@ PanelWindow {
         onTriggered: toastWindow.showNext()
     }
 
+    Timer {
+        id: flashHold
+
+        onTriggered: flashSettle.start()
+    }
+
+    NumberAnimation {
+        id: flashRise
+
+        target: toastWindow
+        property: "flash"
+        to: 1
+        duration: Theme.durShort
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Theme.easeEmphasizedDecel
+    }
+
+    // the fill draws back into the disc behind the icon
+    NumberAnimation {
+        id: flashSettle
+
+        target: toastWindow
+        property: "flash"
+        to: 0
+        duration: Theme.ms(560)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+    }
+
+    SequentialAnimation {
+        id: shakeRun
+
+        PauseAnimation {
+            duration: Math.round(Theme.durEnter * 0.55)
+        }
+
+        NumberAnimation {
+            target: toastWindow
+            property: "shakePhase"
+            from: 0
+            to: 1
+            duration: Theme.ms(480)
+        }
+
+    }
+
     Region {
         id: toastBlur
 
         // scaled about its centre, then hung from its top edge by the jelly
-        readonly property real paintedX: pill.x + pill.width * (1 - pill.scale * pillJelly.xScale) / 2
+        readonly property real paintedX: pill.x + toastWindow.shakeX + pill.width * (1 - pill.scale * pillJelly.xScale) / 2
         readonly property real paintedY: pill.y + pillJelly.yScale * pill.height * (1 - pill.scale) / 2
         readonly property real paintedWidth: pill.width * pill.scale * pillJelly.xScale
         readonly property real paintedHeight: pill.height * pill.scale * pillJelly.yScale
@@ -206,20 +284,25 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: toastWindow.shown ? Theme.dp(20) : Theme.dp(2)
         height: toastWindow.pillHeight
-        width: leadIcon.width + toastWindow.iconGap + labelText.width + (detailText.visible ? toastWindow.iconGap + detailText.width : 0) + toastWindow.pillPad * 2
+        width: toastWindow.discInset + toastWindow.discSize + toastWindow.iconGap + labelText.width + (detailText.visible ? toastWindow.iconGap + detailText.width : 0) + toastWindow.pillPad
         radius: Theme.pill(height)
         color: Theme.bg
         opacity: toastWindow.shown ? 1 : 0
         scale: toastWindow.shown ? 1 : 0.92
         readonly property bool jellyWobbling: pillJelly.wobbling
         // it drops in from the top edge, so it hangs from there as it settles
-        transform: Jelly {
-            id: pillJelly
+        transform: [
+            Jelly {
+                id: pillJelly
 
-            target: pill
-            anchorY: 0
-            frequency: 4.6
-        }
+                target: pill
+                anchorY: 0
+                frequency: 4.6
+            },
+            Translate {
+                x: toastWindow.shakeX
+            }
+        ]
 
         TextMetrics {
             id: labelMetrics
@@ -272,72 +355,12 @@ PanelWindow {
 
         }
 
-        Item {
-            id: leadIcon
-
-            anchors.left: parent.left
-            anchors.leftMargin: toastWindow.pillPad
-            anchors.verticalCenter: parent.verticalCenter
-            width: toastWindow.glyphSize
-            height: toastWindow.glyphSize
-
-            Rectangle {
-                visible: toastWindow.hasSwatch
-                anchors.centerIn: parent
-                width: parent.width
-                height: parent.height
-                radius: Theme.pill(height)
-                color: toastWindow.swatch
-                // a pick close to the pill's own colour would vanish without this
-                border.color: Theme.alpha(Theme.text, 0.3)
-                border.width: 1
-            }
-
-            Icon {
-                visible: !toastWindow.hasSwatch && /^[a-z0-9_]+$/.test(toastWindow.iconPath)
-                anchors.centerIn: parent
-                name: visible ? toastWindow.iconPath : ""
-                size: toastWindow.glyphSize + Theme.dp(2)
-                fill: 1
-                color: toastWindow.warn ? toastWindow.warnTone : Theme.accent
-            }
-
-            Text {
-                visible: !toastWindow.hasSwatch && toastWindow.iconGlyph !== ""
-                anchors.centerIn: parent
-                text: toastWindow.iconGlyph
-                color: toastWindow.warn ? toastWindow.warnTone : Theme.accent
-                font.family: Theme.fontFamily
-                font.pixelSize: toastWindow.glyphSize
-            }
-
-            Shape {
-                visible: !toastWindow.hasSwatch && toastWindow.iconGlyph === "" && !/^[a-z0-9_]+$/.test(toastWindow.iconPath)
-                width: 24
-                height: 24
-                scale: toastWindow.glyphSize / 24
-                anchors.centerIn: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: toastWindow.warn ? toastWindow.warnTone : Theme.accent
-                    strokeWidth: 0
-
-                    PathSvg {
-                        path: /^[a-z0-9_]+$/.test(toastWindow.iconPath) ? "" : toastWindow.iconPath
-                    }
-
-                }
-
-            }
-
-        }
-
+        // the resting words, on the dark pill
         Text {
             id: labelText
 
-            anchors.left: leadIcon.right
-            anchors.leftMargin: toastWindow.iconGap
+            anchors.left: parent.left
+            anchors.leftMargin: toastWindow.discInset + toastWindow.discSize + toastWindow.iconGap
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(Math.ceil(labelMetrics.advanceWidth), toastWindow.labelMax)
             elide: Text.ElideRight
@@ -362,6 +385,103 @@ PanelWindow {
             color: Theme.subtext
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBodyMd
+        }
+
+        // the whole pill when it lands, then it draws back into the disc behind
+        // the icon. the words are drawn again inside it in the fill's ink, so the
+        // colour changes exactly where its edge passes
+        ClippingRectangle {
+            id: fill
+
+            x: toastWindow.discInset * (1 - toastWindow.flash)
+            y: (pill.height - fill.height) / 2
+            width: toastWindow.discSize + (pill.width - toastWindow.discSize) * toastWindow.flash
+            height: toastWindow.discSize + (pill.height - toastWindow.discSize) * toastWindow.flash
+            radius: Theme.pill(fill.height)
+            color: toastWindow.fillTone
+            // a picked colour is its own disc at rest
+            visible: !toastWindow.hasSwatch || toastWindow.flash > 0.001
+
+            Text {
+                x: labelText.x - fill.x
+                y: labelText.y - fill.y
+                width: labelText.width
+                visible: toastWindow.flash > 0.001
+                elide: Text.ElideRight
+                text: toastWindow.label
+                color: toastWindow.fillInk
+                font: labelText.font
+            }
+
+            Text {
+                x: detailText.x - fill.x
+                y: detailText.y - fill.y
+                width: detailText.width
+                visible: detailText.visible && toastWindow.flash > 0.001
+                elide: Text.ElideRight
+                text: toastWindow.detail
+                color: toastWindow.fillInk
+                font: detailText.font
+            }
+
+        }
+
+        Item {
+            id: leadIcon
+
+            x: toastWindow.discInset
+            anchors.verticalCenter: parent.verticalCenter
+            width: toastWindow.discSize
+            height: toastWindow.discSize
+
+            Rectangle {
+                visible: toastWindow.hasSwatch
+                anchors.fill: parent
+                radius: Theme.pill(height)
+                color: toastWindow.swatch
+                // a pick close to the pill's own colour would vanish without this
+                border.color: Theme.alpha(Theme.text, 0.3)
+                border.width: 1
+            }
+
+            Icon {
+                visible: !toastWindow.hasSwatch && /^[a-z0-9_]+$/.test(toastWindow.iconPath)
+                anchors.centerIn: parent
+                name: visible ? toastWindow.iconPath : ""
+                size: toastWindow.glyphSize
+                fill: 1
+                color: toastWindow.fillInk
+            }
+
+            Text {
+                visible: !toastWindow.hasSwatch && toastWindow.iconGlyph !== ""
+                anchors.centerIn: parent
+                text: toastWindow.iconGlyph
+                color: toastWindow.fillInk
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.dp(18)
+            }
+
+            Shape {
+                visible: !toastWindow.hasSwatch && toastWindow.iconGlyph === "" && !/^[a-z0-9_]+$/.test(toastWindow.iconPath)
+                width: 24
+                height: 24
+                scale: toastWindow.glyphSize / 24
+                anchors.centerIn: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    fillColor: toastWindow.fillInk
+                    strokeWidth: 0
+
+                    PathSvg {
+                        path: /^[a-z0-9_]+$/.test(toastWindow.iconPath) ? "" : toastWindow.iconPath
+                    }
+
+                }
+
+            }
+
         }
 
     }

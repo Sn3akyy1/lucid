@@ -93,6 +93,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durDefaultEffects
             }
@@ -121,9 +123,12 @@ Item {
 
     }
 
-    Icon {
+    // play and pause (and a finished timer's replay) turn into one another;
+    // every other change of glyph cuts
+    SwapIcon {
         anchors.centerIn: parent
         name: ib.icon
+        turns: ["play_arrow", "pause", "replay"]
         size: ib.iconPx
         color: ib.content
         fill: ib.iconFill >= 0 ? ib.iconFill : (ib.on ? 1 : 0)

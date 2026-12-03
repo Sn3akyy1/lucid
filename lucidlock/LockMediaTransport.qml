@@ -23,52 +23,20 @@ Row {
         onClicked: media.player.previous()
     }
 
-    // the one filled thing on the card: m3's play pill
-    Rectangle {
+    // the one filled thing on the card: m3's play pill, squared off while it
+    // plays and squaring up under a press
+    PlayButton {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.round(parent.big * 1.3)
         height: parent.big
-        radius: media.playing ? Theme.shapeMd : height / 2
-        color: playHover.hovered ? Theme.accentHover : Theme.accent
-        scale: playTap.pressed ? 0.92 : 1
-
-        Behavior on radius {
-            NumberAnimation {
-                duration: Theme.ms(260)
-                easing.type: Easing.OutCubic
-            }
-
-        }
-
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.ms(110)
-                easing.type: Easing.OutCubic
-            }
-
-        }
-
-        LockGlyph {
-            anchors.centerIn: parent
-            name: media.playing ? "pause" : "play"
-            size: Math.round(parent.height * 0.5)
-            color: Theme.fgAccent
-        }
-
-        HoverHandler {
-            id: playHover
-
-            enabled: parent.enabled && !media.editing
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            id: playTap
-
-            enabled: !!media.player && media.player.canTogglePlaying && !media.editing
-            onTapped: media.player.togglePlaying()
-        }
-
+        playing: media.playing
+        playingRadius: Theme.shapeMd
+        color: Theme.accent
+        glyphColor: Theme.fgAccent
+        glyphSize: Math.round(Math.round(height * 0.5) * 1.1)
+        actionable: !!media.player && media.player.canTogglePlaying && !media.editing
+        swallowDisabled: !media.editing
+        onClicked: media.player.togglePlaying()
     }
 
     LockIconButton {

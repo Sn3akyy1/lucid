@@ -291,6 +291,8 @@ Column {
                         color: tile.active ? Theme.secondaryContainer : "transparent"
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }

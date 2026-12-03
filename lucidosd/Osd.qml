@@ -379,9 +379,10 @@ PanelWindow {
 
     }
     // idle dimming moves the backlight too: nothing ticks while you are away,
-    // or as it comes back up when you return
+    // or as it comes back up when you return. the always-on display's own
+    // dimming shows no card at all
     onBrightnessPercentChanged: {
-        if (!osdWindow.ready)
+        if (!osdWindow.ready || Aod.steering)
             return ;
 
         osdWindow.showBrightness();

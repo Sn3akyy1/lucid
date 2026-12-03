@@ -240,6 +240,8 @@ Item {
             color: digit.typing ? Theme.primary : Theme.alpha(Theme.subtext, 0.4)
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durFastEffects
                 }
@@ -298,10 +300,24 @@ Item {
             anchors.fill: parent
             anchors.margins: Theme.dp(18)
 
+            IconButton {
+                id: subscribe
+
+                anchors.right: parent.right
+                icon: "add_link"
+                tooltip: I18n.tr("Subscribe to a calendar")
+                onClicked: {
+                    if (page.host)
+                        page.host.expanded = false;
+
+                    Prefs.settingsRequested("datetime#" + I18n.tr("Subscribe to a calendar"));
+                }
+            }
+
             Column {
                 id: dayHead
 
-                width: parent.width
+                width: parent.width - subscribe.width
                 spacing: 0
 
                 LText {
@@ -313,7 +329,14 @@ Item {
                 LText {
                     role: "bodyMedium"
                     color: Theme.subtext
-                    text: page.selectedDate.toLocaleDateString(I18n.locale, I18n.tr("d MMMM yyyy")) + (page.dayItems.length ? "  ·  " + page.dayItems.length + (page.dayItems.length === 1 ? I18n.tr(" reminder") : I18n.tr(" reminders")) : "")
+                    text: {
+                        // a subscribed calendar's events are counted as events, not reminders
+                        const ev = page.dayItems.filter((r) => {
+                            return !!r.feed;
+                        }).length;
+                        const own = page.dayItems.length - ev;
+                        return page.selectedDate.toLocaleDateString(I18n.locale, I18n.tr("d MMMM yyyy")) + (own ? "  ·  " + own + (own === 1 ? I18n.tr(" reminder") : I18n.tr(" reminders")) : "") + (ev ? "  ·  " + I18n.trn("%1 event", "%1 events", ev) : "");
+                    }
                 }
 
             }
@@ -351,11 +374,13 @@ Item {
                             containerColor: Theme.withBlur(Theme.surfaceHighest)
                             clickable: false
                             headline: row.modelData.name
-                            supporting: Agenda.timeText(row.modelData) + (row.modelData.repeat ? "  ·  " + Agenda.repeatText(row.modelData) : "")
-                            icon: row.modelData.repeat ? "repeat" : "notifications"
+                            supporting: Agenda.timeText(row.modelData) + (row.modelData.repeat ? "  ·  " + Agenda.repeatText(row.modelData) : "") + (row.modelData.feed ? "  ·  " + row.modelData.cal : "")
+                            icon: row.modelData.feed ? "event" : (row.modelData.repeat ? "repeat" : "notifications")
                             iconColor: Theme.primary
                             trailing: [
                                 IconButton {
+                                    // a subscribed calendar's event is changed where it comes from
+                                    visible: !row.modelData.feed
                                     icon: "delete"
                                     size: "xs"
                                     onClicked: Agenda.remove(row.modelData.id)

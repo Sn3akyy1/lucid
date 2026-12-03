@@ -8,6 +8,10 @@ Item {
     property var notification: null
     property bool replyOpen: false
     property var actionList: []
+    property NotifTones tones: null
+    readonly property color fieldColor: actions.tones ? actions.tones.track : Theme.bgActive
+    readonly property color fieldInk: actions.tones ? actions.tones.ink : Theme.text
+    readonly property color fieldHint: actions.tones ? actions.tones.dimInk : Theme.subtextDim
     readonly property bool canReply: Notifs.canReply(actions.notification) === true
     readonly property bool hasAny: actions.actionList.length > 0 || actions.canReply
 
@@ -57,7 +61,7 @@ Item {
         id: chipRow
 
         width: parent.width
-        spacing: Theme.dp(6)
+        spacing: Theme.dp(8)
         opacity: actions.replyOpen ? 0 : 1
         visible: opacity > 0.01
 
@@ -71,6 +75,7 @@ Item {
         // reply leads, because it is the one that needs no reading
         NotifChip {
             visible: actions.canReply
+            tones: actions.tones
             label: actions.notification && actions.notification.inlineReplyPlaceholder ? actions.notification.inlineReplyPlaceholder : I18n.tr("Reply")
             iconPath: Notifs.icons.reply
             onClicked: actions.replyOpen = true
@@ -82,6 +87,7 @@ Item {
             NotifChip {
                 required property var modelData
 
+                tones: actions.tones
                 label: modelData.text
                 onClicked: modelData.invoke()
             }
@@ -102,47 +108,82 @@ Item {
             id: replyBox
 
             width: parent.width - sendButton.width - parent.spacing
-            height: Theme.dp(32)
+            height: Theme.dp(36)
             radius: height / 2
-            color: Theme.surfaceHighest
-            border.width: 1
-            border.color: replyInput.activeFocus ? Theme.accent : Theme.bgHigh
-
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: Theme.ms(150)
-                }
-
-            }
+            color: actions.fieldColor
+            // the focus ring is the only line on a card
+            border.width: replyInput.activeFocus ? Theme.dp(2) : 0
+            border.color: actions.tones ? actions.tones.progress : Theme.accent
 
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: Theme.dp(12)
+                anchors.leftMargin: Theme.dp(14)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: replyInput.text.length === 0
                 text: I18n.tr("Message…")
-                color: Theme.subtextDim
+                color: actions.fieldHint
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fs(11)
-                font.variableAxes: Theme.axes(Theme.fs(11), 420, 0)
+                font.pixelSize: Theme.fs(12)
+                font.variableAxes: Theme.axes(Theme.fs(12), 420, 0)
             }
 
             TextInput {
                 id: replyInput
 
                 anchors.fill: parent
-                anchors.leftMargin: Theme.dp(12)
-                anchors.rightMargin: Theme.dp(12)
+                anchors.leftMargin: Theme.dp(14)
+                anchors.rightMargin: Theme.dp(14)
                 verticalAlignment: Text.AlignVCenter
-                color: Theme.text
+                color: actions.fieldInk
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fs(11)
-                font.variableAxes: Theme.axes(Theme.fs(11), 420, 0)
+                font.pixelSize: Theme.fs(12)
+                font.variableAxes: Theme.axes(Theme.fs(12), 420, 0)
                 selectByMouse: true
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.fgAccent
                 onAccepted: actions.send()
                 Keys.onEscapePressed: actions.closeReply()
+                // erasing is done here rather than left to the field: on the bar's
+                // layer the field's own backspace never took effect
+                Keys.onPressed: (e) => {
+                    if (e.key !== Qt.Key_Backspace && e.key !== Qt.Key_Delete)
+                        return ;
+
+                    console.log("TESTONLY notif reply key", e.key, "mods", e.modifiers, "len", replyInput.text.length, "cursor", replyInput.cursorPosition); // i18n-skip
+                    const t = replyInput.text;
+                    let from = replyInput.selectionStart;
+                    let to = replyInput.selectionEnd;
+                    if (from === to) {
+                        const word = (e.modifiers & Qt.ControlModifier) !== 0;
+                        if (e.key === Qt.Key_Backspace) {
+                            to = replyInput.cursorPosition;
+                            from = to;
+                            if (word) {
+                                while (from > 0 && /\s/.test(t.charAt(from - 1)))
+                                    from--;
+                                while (from > 0 && !/\s/.test(t.charAt(from - 1)))
+                                    from--;
+                            } else {
+                                from = Math.max(0, to - 1);
+                            }
+                        } else {
+                            from = replyInput.cursorPosition;
+                            to = from;
+                            if (word) {
+                                while (to < t.length && /\s/.test(t.charAt(to)))
+                                    to++;
+                                while (to < t.length && !/\s/.test(t.charAt(to)))
+                                    to++;
+                            } else {
+                                to = Math.min(t.length, from + 1);
+                            }
+                        }
+                    }
+                    if (to > from)
+                        replyInput.remove(from, to);
+
+                    e.accepted = true;
+                }
             }
 
         }
@@ -151,16 +192,16 @@ Item {
         Rectangle {
             id: sendButton
 
-            width: Theme.dp(32)
-            height: Theme.dp(32)
+            width: Theme.dp(36)
+            height: Theme.dp(36)
             radius: sendArea.pressed ? Theme.shapeMd : width / 2
-            color: replyInput.text.length > 0 ? Theme.accent : Theme.bgHigh
+            color: replyInput.text.length > 0 ? (actions.tones ? actions.tones.commit : Theme.accent) : actions.fieldColor
 
             NotifIcon {
                 anchors.centerIn: parent
-                size: Theme.dp(17)
+                size: Theme.dp(18)
                 path: Notifs.icons.send
-                color: replyInput.text.length > 0 ? Theme.fgAccent : Theme.subtextDim
+                color: replyInput.text.length > 0 ? (actions.tones ? actions.tones.commitInk : Theme.fgAccent) : actions.fieldHint
             }
 
             MouseArea {
@@ -173,6 +214,8 @@ Item {
             }
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.ms(150)
                 }

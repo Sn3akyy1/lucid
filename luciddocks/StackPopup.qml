@@ -117,8 +117,8 @@ Item {
                     readonly property bool hovered: hoverHandler.hovered
                     readonly property var toplevel: {
                         var want = popup.normalizeAddress(entry.modelData.address);
-                        for (var i = 0; i < Hyprland.toplevels.values.length; i++) {
-                            var t = Hyprland.toplevels.values[i];
+                        for (var i = 0; i < Monitors.windows.length; i++) {
+                            var t = Monitors.windows[i];
                             if (popup.normalizeAddress(t.address) === want)
                                 return t;
 
@@ -274,6 +274,8 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durQuick
                                 }
@@ -372,6 +374,8 @@ Item {
                     font.weight: Font.Medium
 
                     Behavior on color {
+                        enabled: !Theme.paletteSwap
+
                         ColorAnimation {
                             duration: Theme.durQuick
                         }

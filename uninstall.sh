@@ -44,6 +44,7 @@ qs kill -p "$SHELL_DIR" 2>/dev/null || true
 qs kill -p "$SHELL_DIR/lumen.qml" 2>/dev/null || true
 qs kill -p "$SHELL_DIR/lens.qml" 2>/dev/null || true
 qs kill -p "$SHELL_DIR/clock.qml" 2>/dev/null || true
+qs kill -p "$SHELL_DIR/print.qml" 2>/dev/null || true
 
 if [[ -d "$SHELL_DIR" ]]; then
     if ask "Move $SHELL_DIR to $SHELL_DIR.removed-$STAMP?"; then
@@ -56,6 +57,9 @@ if [[ -d "$SHELL_DIR" ]]; then
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lumen.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lens.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.clock.desktop"
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.print.desktop"
+        # print's notices at login start it from the folder that just moved
+        rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lucid.print-watch.desktop"
         # the settings window's entry, which hands the name back to quickshell's own
         ENTRY="${XDG_DATA_HOME:-$HOME/.local/share}/applications/org.quickshell.desktop"
         if grep -qs '^Name=Lucid Settings$' "$ENTRY"; then
@@ -172,8 +176,11 @@ printf '  ~/.config/fastfetch/config.jsonc  the fastfetch config, if Lucid put i
 printf '  ~/.config/kitty/kitty.conf      the matugen-colors.conf and\n'
 printf '                                  lucid-glass.conf includes\n'
 printf '  ~/.config/gtk-{3,4}.0/settings.ini  the GTK theme and icons\n'
-printf '  ~/Pictures/wallpapers           the wallpapers, yours and the\n'
-printf '                                  bundled ones alike\n'
+printf '  ~/.config/spicetify/Themes/Lucid  Spotify'"'"'s theme, on until you run\n'
+printf '                                  spicetify config current_theme\n'
+printf '                                  SpicetifyDefault && spicetify apply\n'
+printf '  ~/.config/spotify-flags.conf    the lines marked "added by Lucid"\n'
+printf '  ~/Pictures/wallpapers           your wallpapers\n'
 printf '  ~/.local/share/icons/*-noshadow  cursor themes rebuilt without\n'
 printf '                                  their shadow, if you asked for that\n'
 printf '  ~/.local/share/icons/lucid-cursors  Lucid'"'"'s pointer, still the cursor\n'

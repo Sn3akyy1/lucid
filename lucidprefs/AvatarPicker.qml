@@ -187,6 +187,8 @@ Item {
                         font.variableAxes: Theme.axes(Theme.fontLabelSm, 420, 0)
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durQuick
                             }

@@ -331,15 +331,9 @@ BarPill {
                             rounded: 100
                             color: root.timeInk
                             text: ":"
+                            // a step, not a fade: any animation here redraws the whole bar
+                            // window every frame, half of every second (#141)
                             opacity: root.now.getSeconds() % 2 === 0 || Prefs.clockShowSeconds ? 1 : 0.35
-
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: Theme.barMs(400)
-                                }
-
-                            }
-
                         }
 
                         LText {

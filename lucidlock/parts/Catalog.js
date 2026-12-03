@@ -160,6 +160,123 @@ var presets = [
             "notifications": { "style": "count" },
             "power": { "style": "round" }
         }
+    },
+    {
+        "id": "island",
+        "kind": I18n.tr("Card"),
+        "name": I18n.tr("Island"),
+        "blurb": I18n.tr("One card in the middle holds the time and the sign-in; the corners keep the rest"),
+        "slots": [
+            { "id": "topLeft", "name": I18n.tr("Top left"), "align": "left" },
+            { "id": "topRight", "name": I18n.tr("Top right"), "align": "right" },
+            { "id": "hero", "name": I18n.tr("Card, top"), "align": "center" },
+            { "id": "card", "name": I18n.tr("Card, under the sign-in"), "align": "center" },
+            { "id": "foot", "name": I18n.tr("Bottom"), "align": "center", "row": true }
+        ],
+        "defaults": {
+            "topLeft": ["weather"],
+            "topRight": ["status"],
+            "hero": ["clock", "date"],
+            "card": ["notifications"],
+            "foot": ["media", "power"]
+        },
+        "opts": {
+            "clock": { "style": "tiles", "size": "M" },
+            "date": { "size": "M" },
+            "weather": { "style": "compact" },
+            "notifications": { "style": "count" },
+            "media": { "style": "compact" },
+            "power": { "style": "round" }
+        }
+    },
+    {
+        "id": "horizon",
+        "kind": I18n.tr("Band"),
+        "name": I18n.tr("Horizon"),
+        "blurb": I18n.tr("The time, the day and the sign-in on one band across the screen"),
+        "slots": [
+            { "id": "top", "name": I18n.tr("Top"), "align": "center", "row": true },
+            { "id": "hero", "name": I18n.tr("Band, left"), "align": "left" },
+            { "id": "band", "name": I18n.tr("Band, middle"), "align": "center", "row": true },
+            { "id": "foot", "name": I18n.tr("Bottom"), "align": "center", "row": true }
+        ],
+        "defaults": {
+            "top": ["status"],
+            "hero": ["clock", "date"],
+            "band": ["calendar", "weather"],
+            "foot": ["media", "notifications", "power"]
+        },
+        "opts": {
+            "clock": { "style": "inline", "size": "M" },
+            "date": { "size": "M" },
+            "calendar": { "style": "week" },
+            "weather": { "style": "compact" },
+            "status": { "style": "icons" },
+            "media": { "style": "compact" },
+            "notifications": { "style": "icons" },
+            "power": { "style": "round" }
+        },
+        "options": [
+            { "key": "place", "name": I18n.tr("Band position"), "type": "choice", "def": "middle", "choices": [["middle", I18n.tr("Centre")], ["low", I18n.tr("Lower third")]] }
+        ]
+    },
+    {
+        "id": "gallery",
+        "kind": I18n.tr("Photo"),
+        "name": I18n.tr("Gallery"),
+        "blurb": I18n.tr("The wallpaper first: the time low in one corner, the sign-in in the other"),
+        "slots": [
+            { "id": "corner", "name": I18n.tr("Top corner"), "align": "right" },
+            { "id": "side", "name": I18n.tr("Over the sign-in"), "align": "right" },
+            { "id": "hero", "name": I18n.tr("Time corner"), "align": "left" },
+            { "id": "foot", "name": I18n.tr("Beside the sign-in"), "align": "right", "row": true }
+        ],
+        "defaults": {
+            "corner": ["weather"],
+            "side": ["media", "notifications"],
+            "hero": ["clock", "date"],
+            "foot": ["status", "power"]
+        },
+        "opts": {
+            "clock": { "style": "inline", "size": "L" },
+            "date": { "size": "L" },
+            "weather": { "style": "compact" },
+            "media": { "style": "compact" },
+            "notifications": { "style": "icons" },
+            "status": { "style": "icons" },
+            "power": { "style": "round" }
+        },
+        "options": [
+            { "key": "side", "name": I18n.tr("Time on the"), "type": "choice", "def": "left", "choices": [["left", I18n.tr("Left")], ["right", I18n.tr("Right")]] }
+        ]
+    },
+    {
+        "id": "columns",
+        "kind": I18n.tr("Overview"),
+        "name": I18n.tr("Columns"),
+        "blurb": I18n.tr("The whole day at once: a column down each side and the time in the middle"),
+        "slots": [
+            { "id": "top", "name": I18n.tr("Top"), "align": "center", "row": true },
+            { "id": "left", "name": I18n.tr("Left column"), "align": "left" },
+            { "id": "hero", "name": I18n.tr("Centre"), "align": "center" },
+            { "id": "right", "name": I18n.tr("Right column"), "align": "right" },
+            { "id": "foot", "name": I18n.tr("Bottom left"), "align": "left", "row": true }
+        ],
+        "defaults": {
+            "top": ["status"],
+            "left": ["calendar", "progress"],
+            "hero": ["clock", "date"],
+            "right": ["weather", "agenda", "media", "notifications"],
+            "foot": ["power"]
+        },
+        "opts": {
+            "clock": { "style": "ring", "size": "M" },
+            "date": { "size": "L" },
+            "calendar": { "style": "month" },
+            "weather": { "style": "line" },
+            "status": { "style": "icons" },
+            "power": { "style": "round" }
+        }
     }
 ];
 
@@ -173,7 +290,7 @@ var widgets = [
         "icon": "schedule",
         "where": "both",
         "blurb": I18n.tr("The time, as big as you like"),
-        "styles": [["stacked", I18n.tr("Stacked")], ["inline", I18n.tr("Inline")], ["dial", I18n.tr("Dial")], ["shapes", I18n.tr("Shapes")]],
+        "styles": [["stacked", I18n.tr("Stacked")], ["inline", I18n.tr("Inline")], ["dial", I18n.tr("Dial")], ["shapes", I18n.tr("Shapes")], ["tiles", I18n.tr("Tiles")], ["ring", I18n.tr("Halo")]],
         "sized": true,
         "def": { "style": "stacked", "size": "L" },
         "options": [
@@ -190,6 +307,29 @@ var widgets = [
         "styles": [["long", I18n.tr("Long")], ["short", I18n.tr("Short")], ["stacked", I18n.tr("Stacked")]],
         "sized": true,
         "def": { "style": "long", "size": "M" }
+    },
+    {
+        "id": "calendar",
+        "name": I18n.tr("Calendar"),
+        "icon": "calendar_month",
+        "where": "both",
+        "blurb": I18n.tr("This month, or this week, with today marked"),
+        "styles": [["month", I18n.tr("Month")], ["week", I18n.tr("Week")]],
+        "sized": true,
+        "def": { "style": "month", "size": "M" }
+    },
+    {
+        "id": "progress",
+        "name": I18n.tr("Progress"),
+        "icon": "hourglass_top",
+        "where": "both",
+        "blurb": I18n.tr("How much of the day, the week, the month or the year has gone"),
+        "styles": [["bar", I18n.tr("Wave")], ["ring", I18n.tr("Halo")]],
+        "sized": true,
+        "def": { "style": "bar", "size": "M" },
+        "options": [
+            { "key": "span", "name": I18n.tr("Period"), "type": "choice", "def": "day", "choices": [["day", I18n.tr("Day")], ["week", I18n.tr("Week")], ["month", I18n.tr("Month")], ["year", I18n.tr("Year")]] }
+        ]
     },
     {
         "id": "greeting",
@@ -230,6 +370,16 @@ var widgets = [
             { "key": "dnd", "name": I18n.tr("Do not disturb"), "type": "bool", "def": true, "where": "lock" },
             { "key": "keyboard", "name": I18n.tr("Keyboard layout"), "type": "bool", "def": true }
         ]
+    },
+    {
+        "id": "battery",
+        "name": I18n.tr("Battery"),
+        "icon": "battery_full",
+        "where": "both",
+        "blurb": I18n.tr("How much charge is left, and whether it is charging. Hidden on a machine with no battery"),
+        "styles": [["ring", I18n.tr("Halo")], ["bar", I18n.tr("Meter")]],
+        "sized": true,
+        "def": { "style": "ring", "size": "M" }
     },
     {
         "id": "power",
@@ -292,6 +442,16 @@ var widgets = [
         "where": "lock",
         "blurb": I18n.tr("Your next reminder and the next alarm"),
         "styles": [["line", I18n.tr("Line")], ["card", I18n.tr("Card")]],
+        "sized": false,
+        "def": { "style": "line" }
+    },
+    {
+        "id": "timer",
+        "name": I18n.tr("Timers"),
+        "icon": "timer",
+        "where": "lock",
+        "blurb": I18n.tr("A running timer, focus session or stopwatch"),
+        "styles": [["line", I18n.tr("Line")], ["ring", I18n.tr("Halo")]],
         "sized": false,
         "def": { "style": "line" }
     }

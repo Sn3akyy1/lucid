@@ -2,6 +2,8 @@ pragma Singleton
 
 import QtQuick
 import "../parts/Catalog.js" as Catalog
+import "I18nCore.js" as Core
+import "Strings.js" as Strings
 
 // the greeter's brain, the same shape as the shell's Lockscreen.qml. sddm
 // hands us the auth instead of pam, and there is no session to read media or
@@ -77,7 +79,7 @@ QtObject {
     property var sessions: []
     property int sessionIndex: 0
     readonly property var session: (root.sessionIndex >= 0 && root.sessionIndex < root.sessions.length) ? root.sessions[root.sessionIndex] : null
-    readonly property string sessionName: root.session ? root.session.name : "Session"
+    readonly property string sessionName: root.session ? root.session.name : root.tr("Session")
 
     function pickSession(i) {
         if (i >= 0 && i < root.sessions.length)
@@ -251,25 +253,25 @@ QtObject {
     }
     readonly property string statusText: {
         if (root.granted)
-            return "Welcome back";
+            return root.tr("Welcome back");
 
         if (root.phase === "checking")
-            return "Checking…";
+            return root.tr("Checking…");
 
         if (root.phase === "failed") {
             if (root.message !== "")
                 return root.message;
 
             if (root.manual)
-                return "Unknown account or wrong password";
+                return root.tr("Unknown account or wrong password");
 
-            return root.attempts > 1 ? "Incorrect password — " + root.attempts + " attempts" : "Incorrect password";
+            return root.attempts > 1 ? root.trn("Incorrect password — %1 attempt", "Incorrect password — %1 attempts", root.attempts) : root.tr("Incorrect password");
         }
         if (root.fingerMiss)
-            return "Fingerprint not recognised";
+            return root.tr("Fingerprint not recognised");
 
         if (root.fingerReady)
-            return "Touch the fingerprint sensor or type your password";
+            return root.tr("Touch the fingerprint sensor or type your password");
 
         return "";
     }
@@ -289,23 +291,23 @@ QtObject {
     }
     readonly property string hourText: root.timeText.split(":")[0]
     readonly property string minuteText: root.timeText.split(":")[1]
-    readonly property string meridiem: root.clock24h ? "" : (root.now.getHours() < 12 ? "AM" : "PM")
-    readonly property string dateText: root.now.toLocaleDateString(Qt.locale(), "dddd, d MMMM")
+    readonly property string meridiem: root.clock24h ? "" : (root.now.getHours() < 12 ? root.tr("AM") : root.tr("PM"))
+    readonly property string dateText: root.now.toLocaleDateString(root.locale, root.tr("dddd, d MMMM"))
     readonly property string greeting: {
         var h = root.now.getHours();
         if (h < 5)
-            return "Still up?";
+            return root.tr("Still up?");
 
         if (h < 12)
-            return "Good morning";
+            return root.tr("Good morning");
 
         if (h < 18)
-            return "Good afternoon";
+            return root.tr("Good afternoon");
 
         if (h < 22)
-            return "Good evening";
+            return root.tr("Good evening");
 
-        return "Good night";
+        return root.tr("Good night");
     }
 
     // ── what the shared parts read (parts/, the lock's own files) ─────────
@@ -354,7 +356,7 @@ QtObject {
                     "ok": false
                 });
 
-            var at = age > 45 * 60 ? new Date(Number(w.at) * 1000).toLocaleTimeString(Qt.locale(), root.clock24h ? "HH:mm" : "h:mm AP") : "";
+            var at = age > 45 * 60 ? new Date(Number(w.at) * 1000).toLocaleTimeString(root.locale, root.clock24h ? "HH:mm" : "h:mm AP") : "";
             return {
                 "ok": true,
                 "kind": String(w.kind || "cloud"),
@@ -371,19 +373,33 @@ QtObject {
             });
         }
     }
-    readonly property string lockedWord: sddm.hostName !== "" ? sddm.hostName : "Locked"
-    // the shell's catalogues do not reach the login screen: the parts ask
-    // here for their words and get the English, and the machine's locale
-    readonly property var locale: Qt.locale()
+    readonly property string lockedWord: sddm.hostName !== "" ? sddm.hostName : root.tr("Locked")
+
+    // ── words ──────────────────────────────────────────────────────────────
+    // the shell's catalogues, cut down by install-theme.sh to what this screen
+    // says (Strings.js). the picked account's shell sends the language it
+    // speaks (sync-sddm.sh --lock); an account that has not, the machine's
+    readonly property string envCode: Core.envLocale("", "", Qt.locale().name)
+    readonly property string language: Core.resolve(Theme.lockValue("language") || "auto", root.envCode, Object.keys(Strings.catalogues))
+    readonly property var strings: root.language !== "en" && Strings.catalogues[root.language] ? Strings.catalogues[root.language].strings : ({})
+    // dates and numbers, the way the shell's I18n.locale picks them
+    readonly property var locale: Qt.locale(root.envCode !== "" && root.envCode.split("_")[0] === root.language.split("_")[0] ? root.envCode : (root.language === "en" ? "en_US" : ((Strings.catalogues[root.language] || {}).locale || root.language)))
 
     function tr(text, ...args) {
-        return String(text).replace(/%([1-9])/g, (m, n) => {
-            return Number(n) <= args.length ? String(args[Number(n) - 1]) : m;
-        });
+        return Core.tr(root.strings, text, args);
+    }
+
+    function trn(singular, plural, n, ...args) {
+        return Core.trn(root.strings, singular, plural, n, args);
     }
 
     // the machine as sysfs shows it, handed over by Main.qml
     property var sys: null
+    // the battery widget's view of it, the names the shell's Lockscreen uses
+    readonly property bool hasBattery: !!root.sys && root.sys.hasBattery
+    readonly property int batteryPercent: root.sys ? root.sys.batteryPercent : 0
+    readonly property bool charging: !!root.sys && root.sys.charging
+    readonly property bool batteryLow: !!root.sys && root.sys.batteryLow
     readonly property var statusItems: {
         var s = root.sys;
         var out = [];
@@ -402,7 +418,7 @@ QtObject {
             out.push({
                 "key": "network",
                 "glyph": s.ethernet ? "ethernet" : (s.wifiUp ? "wifi" : "wifiOff"),
-                "label": s.ethernet ? "Ethernet" : (s.wifiUp ? "Wi-Fi" : "Offline"),
+                "label": s.ethernet ? root.tr("Ethernet") : (s.wifiUp ? root.tr("Wi-Fi") : root.tr("Offline")),
                 "tone": (s.ethernet || s.wifiUp) ? "accent" : "dim"
             });
 
@@ -411,7 +427,7 @@ QtObject {
             out.push({
                 "key": "bluetooth",
                 "glyph": s.btState === 1 ? "bluetooth" : "bluetoothOff",
-                "label": s.btState === 1 ? "Bluetooth on" : "Bluetooth off",
+                "label": s.btState === 1 ? root.tr("Bluetooth on") : root.tr("Bluetooth off"),
                 "tone": "dim"
             });
 
@@ -450,7 +466,7 @@ QtObject {
         if (sddm.canSuspend)
             out.push({
                 "id": "suspend",
-                "label": "Suspend",
+                "label": root.tr("Suspend"),
                 "glyph": "suspend",
                 "confirm": false
             });
@@ -458,20 +474,20 @@ QtObject {
         if (sddm.canHibernate)
             out.push({
                 "id": "hibernate",
-                "label": "Hibernate",
+                "label": root.tr("Hibernate"),
                 "glyph": "hibernate",
                 "confirm": false
             });
 
         out.push({
             "id": "reboot",
-            "label": "Restart",
+            "label": root.tr("Restart"),
             "glyph": "restart",
             "confirm": true
         });
         out.push({
             "id": "shutdown",
-            "label": "Shut down",
+            "label": root.tr("Shut down"),
             "glyph": "power",
             "confirm": true
         });

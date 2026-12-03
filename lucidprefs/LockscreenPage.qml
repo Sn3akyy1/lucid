@@ -2,8 +2,9 @@ import QtQuick
 import qs
 
 // the lock screen and the login screen, which wear one layout: a live preview
-// up top that opens into the editor, the presets under it, then the backdrop,
-// how the lock behaves, and what the login screen is sent
+// up top that opens into the editor, the style and the widgets (both changed
+// in the editor only), then the backdrop, how the lock behaves, and what the
+// login screen is sent
 Column {
     id: page
 
@@ -89,36 +90,17 @@ Column {
     SettingCard {
         title: I18n.tr("LAYOUT")
 
+        // the style in use, said in words: picking another happens in the
+        // editor, on a draft, where Apply keeps it
         SettingRow {
-            title: I18n.tr("Preset")
-            description: I18n.tr("%1. Each preset keeps its own widgets, so trying another loses nothing.", LockStyle.presetInfo(LockStyle.preset).blurb)
-            stacked: true
+            title: I18n.tr("Style")
+            description: I18n.tr("%1: %2. Styles are changed in the editor, where each keeps its own widgets.", LockStyle.presetInfo(LockStyle.preset).name, LockStyle.presetInfo(LockStyle.preset).blurb)
 
-            Grid {
-                id: presetGrid
-
-                readonly property real tileW: (width - columnSpacing * (columns - 1)) / columns
-
-                width: parent.width
-                columns: width > Theme.dp(620) ? 5 : 3
-                columnSpacing: Theme.dp(12)
-                rowSpacing: Theme.dp(14)
-
-                Repeater {
-                    model: LockStyle.presets
-
-                    LockPresetThumb {
-                        required property var modelData
-
-                        width: presetGrid.tileW
-                        preset: modelData.id
-                        name: modelData.name
-                        current: LockStyle.preset === modelData.id
-                        onChosen: LockStyle.setPreset(modelData.id)
-                    }
-
-                }
-
+            M3Button {
+                variant: "tonal"
+                iconPath: "style"
+                text: I18n.tr("Change style")
+                onClicked: LockStyle.openEditor("styles")
             }
 
         }

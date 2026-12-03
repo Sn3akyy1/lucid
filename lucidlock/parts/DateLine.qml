@@ -6,7 +6,8 @@ WidgetBase {
 
     readonly property string style: dl.opts.style || "long"
     readonly property var now: dl.lock ? dl.lock.now : new Date()
-    // the shell's language on the lock, the machine's at login
+    // the shell's language on the lock, the picked account's at login. the
+    // patterns go through tr too: "d MMMM" is "d 'de' MMMM" in Spanish
     readonly property var loc: dl.lock ? dl.lock.locale : null
     readonly property color ink: dl.tonal ? dl.theme.fgAccentContainer : dl.theme.text
 
@@ -20,7 +21,7 @@ WidgetBase {
         x: dl.xFor(width, dl.width)
         visible: dl.style !== "stacked"
         elide: Text.ElideRight
-        text: dl.loc ? dl.now.toLocaleDateString(dl.loc, dl.style === "short" ? "ddd d MMM" : "dddd, d MMMM") : "" // i18n-skip
+        text: dl.loc ? dl.now.toLocaleDateString(dl.loc, dl.style === "short" ? dl.lock.tr("ddd d MMM") : dl.lock.tr("dddd, d MMMM")) : ""
         color: dl.ink
         font.family: dl.theme.fontFamily
         font.pixelSize: Math.round(dl.theme.fontTitleLg * dl.k)
@@ -38,7 +39,7 @@ WidgetBase {
         Text {
             width: stack.width
             horizontalAlignment: dl.hAlign
-            text: dl.loc ? dl.now.toLocaleDateString(dl.loc, "dddd") : "" // i18n-skip
+            text: dl.loc ? dl.now.toLocaleDateString(dl.loc, dl.lock.tr("dddd")) : ""
             color: dl.tonal ? dl.theme.fgAccentContainer : dl.theme.accent
             font.family: dl.theme.fontFamily
             font.pixelSize: Math.round(dl.theme.fontTitleMd * dl.k)
@@ -48,7 +49,7 @@ WidgetBase {
 
         Text {
             horizontalAlignment: dl.hAlign
-            text: dl.loc ? dl.now.toLocaleDateString(dl.loc, "d MMMM") : "" // i18n-skip
+            text: dl.loc ? dl.now.toLocaleDateString(dl.loc, dl.lock.tr("d MMMM")) : ""
             color: dl.ink
             font.family: dl.theme.fontFamily
             font.pixelSize: Math.round(dl.theme.fontHeadlineMd * dl.k)

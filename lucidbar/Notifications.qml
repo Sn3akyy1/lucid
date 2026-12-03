@@ -24,7 +24,31 @@ BarPill {
     readonly property real screenH: root.hostWindow ? root.hostWindow.screen.height : 900
     readonly property int maxPanelHeight: Math.min(Theme.dp(560), Math.max(Theme.dp(220), root.screenH - Theme.dp(80)))
     // measured, not guessed, so the list always gets the rest
-    readonly property int chromeHeight: headerRow.height + countRow.height + footerRow.height + mainColumn.spacing * 3 + Theme.dp(28)
+    readonly property int chromeHeight: headerRow.height + (footerRow.visible ? footerRow.height + mainColumn.spacing : 0) + mainColumn.spacing + Theme.dp(30)
+    // the line under the title: what is going on right now
+    readonly property string statusLine: {
+        if (Notifs.dnd)
+            return I18n.tr("Do Not Disturb · %1 waiting", root.notifCount);
+
+        if (Notifs.quietNow)
+            return I18n.tr("Quiet hours · %1 waiting", root.notifCount);
+
+        if (root.notifCount === 0)
+            return I18n.tr("Nothing waiting");
+
+        const count = root.notifCount === 1 ? I18n.tr("1 notification") : I18n.tr("%1 notifications", root.notifCount);
+        return root.appCount > 1 ? count + " · " + I18n.tr("%1 apps", root.appCount) : count;
+    }
+    readonly property var stackRows: Notifs.rows.filter((r) => {
+        return r && r.kind === "group";
+    })
+    readonly property int appCount: root.stackRows.length
+    readonly property bool anyStacks: Prefs.notifGrouping && root.stackRows.some((r) => {
+        return r.count > 1;
+    })
+    readonly property bool anyCollapsed: root.stackRows.some((r) => {
+        return r.count > 1 && !r.expanded;
+    })
 
     readonly property var popups: Notifs.popups
     readonly property var topPopup: root.popups.length > 0 ? root.popups[0] : null
@@ -33,15 +57,15 @@ BarPill {
 
     shown: Prefs.barHas("notifications")
     compactWidth: compactRow.implicitWidth + root.horizontalPadding * 2
-    panelWidth: Math.min(Theme.dp(380), root.screenW - Theme.dp(34))
-    panelHeight: Math.min(root.maxPanelHeight, mainColumn.implicitHeight + Theme.dp(28))
+    panelWidth: Math.min(Theme.dp(396), root.screenW - Theme.dp(34))
+    panelHeight: Math.min(root.maxPanelHeight, mainColumn.implicitHeight + Theme.dp(30))
     expandedRadius: Theme.shapeXl
     // off on the other bars when there is one on every display
     property bool showsPopups: true
 
     // the module becomes the newest popup; the older ones stack under it
     altOpen: root.showsPopups && root.shown && root.topPopup !== null && !root.expanded
-    altWidth: Math.min(Theme.dp(344), root.screenW - Theme.dp(34))
+    altWidth: Math.min(Theme.dp(360), root.screenW - Theme.dp(34))
     altHeight: Math.min(root.maxPanelHeight, topCard.implicitHeight)
     overlayOpen: root.altOpen && (root.restPopups.length > 0 || root.popupOverflow > 0)
     overlayItem: stackSheet
@@ -417,6 +441,8 @@ BarPill {
                 }
 
                 Behavior on color {
+                    enabled: !Theme.paletteSwap
+
                     ColorAnimation {
                         duration: Theme.barMs(220)
                     }
@@ -520,21 +546,63 @@ BarPill {
 
                     }
 
-                    delegate: NotifPopupCard {
+                    // the view's add and displaced transitions are gone: a card
+                    // that grows while one runs is never laid out again, and the
+                    // next card lands on top of it. each card fades itself in and
+                    // glides to wherever the view puts it instead
+                    delegate: Item {
+                        id: slot
+
                         required property var modelData
+                        property real lastY: NaN
+                        property real glide: 0
+                        property real enter: 0
 
                         width: stackList.width
-                        notification: modelData
-                        surfaceColor: Theme.withBlur(Theme.bg)
-                    }
+                        height: stackCard.implicitHeight
+                        onYChanged: {
+                            if (!isNaN(slot.lastY) && slot.enter > 0) {
+                                slot.glide += slot.lastY - slot.y;
+                                glideAnim.restart();
+                            }
+                            slot.lastY = slot.y;
+                        }
+                        Component.onCompleted: {
+                            slot.lastY = slot.y;
+                            enterAnim.start();
+                        }
 
-                    add: Transition {
+                        NotifPopupCard {
+                            id: stackCard
+
+                            width: parent.width
+                            y: slot.glide + (1 - slot.enter) * (Prefs.barBottom ? Theme.dp(10) : -Theme.dp(10))
+                            opacity: slot.enter
+                            notification: slot.modelData
+                            surfaceColor: Theme.withBlur(Theme.bg)
+                        }
+
                         NumberAnimation {
-                            property: "opacity"
+                            id: enterAnim
+
+                            target: slot
+                            property: "enter"
                             from: 0
                             to: 1
-                            duration: Theme.barMs(260)
-                            easing.type: Easing.OutCubic
+                            duration: Theme.barMs(300)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.easeEmphasizedDecel
+                        }
+
+                        NumberAnimation {
+                            id: glideAnim
+
+                            target: slot
+                            property: "glide"
+                            to: 0
+                            duration: Theme.barMs(300)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.easeEmphasizedDecel
                         }
 
                     }
@@ -552,22 +620,6 @@ BarPill {
                             to: 0.92
                             duration: Theme.barMs(170)
                             easing.type: Easing.InCubic
-                        }
-
-                    }
-
-                    displaced: Transition {
-                        NumberAnimation {
-                            properties: "x,y"
-                            duration: Theme.barMs(300)
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.easeEmphasizedDecel
-                        }
-
-                        NumberAnimation {
-                            property: "opacity"
-                            to: 1
-                            duration: Theme.barMs(200)
                         }
 
                     }
@@ -631,6 +683,8 @@ BarPill {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.barMs(120)
                             }
@@ -666,39 +720,84 @@ BarPill {
             id: mainColumn
 
             anchors.fill: parent
-            anchors.margins: Theme.dp(14)
-            spacing: Theme.dp(8)
+            anchors.leftMargin: Theme.dp(14)
+            anchors.rightMargin: Theme.dp(14)
+            anchors.topMargin: Theme.dp(16)
+            anchors.bottomMargin: Theme.dp(14)
+            spacing: Theme.dp(12)
 
+            // a proper title, what is going on right now beneath it, and the
+            // two switches you reach for most
             Item {
                 id: headerRow
 
                 width: parent.width
-                height: Theme.dp(30)
+                height: Theme.dp(46)
 
-                Text {
+                Column {
                     anchors.left: parent.left
+                    anchors.leftMargin: Theme.dp(4)
+                    anchors.right: headButtons.left
+                    anchors.rightMargin: Theme.dp(8)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.tr("Notifications")
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fs(15)
-                    font.variableAxes: Theme.axes(Theme.fs(15), 600, 0)
+                    spacing: Theme.dp(1)
+
+                    Text {
+                        width: parent.width
+                        text: I18n.tr("Notifications")
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fs(20)
+                        font.variableAxes: Theme.axes(Theme.fs(20), 560, 0)
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: root.statusLine
+                        color: (Notifs.dnd || Notifs.quietNow) ? Theme.accent : Theme.subtext
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fs(11)
+                        font.variableAxes: Theme.axes(Theme.fs(11), (Notifs.dnd || Notifs.quietNow) ? 560 : 440, 0)
+                        elide: Text.ElideRight
+
+                        Behavior on color {
+                            enabled: !Theme.paletteSwap
+
+                            ColorAnimation {
+                                duration: Theme.barMs(220)
+                            }
+
+                        }
+
+                    }
+
                 }
 
                 Row {
+                    id: headButtons
+
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.dp(2)
+                    spacing: Theme.dp(6)
 
                     NotifGhostButton {
+                        size: Theme.dp(38)
+                        iconSize: Theme.dp(19)
                         iconPath: Notifs.icons.bedtime
+                        container: Theme.bgHover
+                        tint: Theme.text
                         active: Notifs.dnd
                         onClicked: Notifs.toggleDnd()
                     }
 
                     NotifGhostButton {
+                        size: Theme.dp(38)
+                        iconSize: Theme.dp(19)
                         iconPath: Notifs.icons.settings
+                        container: Theme.bgHover
+                        tint: Theme.text
                         onClicked: {
                             root.expanded = false;
                             Notifs.settingsRequested();
@@ -709,83 +808,98 @@ BarPill {
 
             }
 
-            // what is actually going on right now, in one line
-            Item {
-                id: countRow
-
-                width: parent.width
-                height: Theme.dp(22)
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: {
-                        if (Notifs.dnd)
-                            return I18n.tr("Do Not Disturb · %1 waiting", root.notifCount);
-
-                        if (Notifs.quietNow)
-                            return I18n.tr("Quiet hours · %1 waiting", root.notifCount);
-
-                        if (root.notifCount === 0)
-                            return I18n.tr("Nothing waiting");
-
-                        return root.notifCount === 1 ? I18n.tr("1 notification") : I18n.tr("%1 notifications", root.notifCount);
-                    }
-                    color: (Notifs.dnd || Notifs.quietNow) ? Theme.accent : Theme.subtext
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fs(11)
-                    font.variableAxes: Theme.axes(Theme.fs(11), 420, 0)
-                }
-
-                NotifTextButton {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: Notifs.rows.length > 0 && Prefs.notifGrouping
-                    label: I18n.tr("Expand all")
-                    labelColor: Theme.subtext
-                    onClicked: Notifs.expandAll()
-                }
-
-            }
-
             // nothing to show: say so properly rather than with a bare line
             Item {
+                id: emptyState
+
                 width: parent.width
-                height: root.notifCount === 0 ? Theme.dp(132) : 0
+                height: root.notifCount === 0 ? Theme.dp(196) : 0
                 opacity: root.notifCount === 0 ? 1 : 0
                 visible: opacity > 0.01
                 clip: true
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: Theme.dp(10)
+                    spacing: Theme.dp(14)
 
-                    NotifIcon {
+                    // a bell on a plain circle, the header buttons' colour
+                    Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        size: Theme.dp(34)
-                        path: Notifs.icons.done_all
-                        color: Theme.subtextDim
+                        width: Theme.dp(72)
+                        height: Theme.dp(72)
+                        radius: width / 2
+                        color: Theme.bgHover
+
+                        NotifIcon {
+                            id: emptyGlyph
+
+                            anchors.centerIn: parent
+                            size: Theme.dp(32)
+                            path: Notifs.dnd ? Notifs.icons.bedtime : Notifs.icons.notifications
+                            color: Theme.accent
+                            // a bell swings from its top
+                            transformOrigin: Item.Top
+                        }
+
                     }
 
-                    Text {
+                    Column {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: I18n.tr("You're all caught up")
-                        color: Theme.subtext
-                        font.family: Theme.fontFamily
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Theme.fs(12)
-                        font.variableAxes: Theme.axes(Theme.fs(12), 600, 0)
+                        spacing: Theme.dp(4)
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: I18n.tr("You're all caught up")
+                            color: Theme.text
+                            font.family: Theme.fontFamily
+                            font.weight: Font.DemiBold
+                            font.pixelSize: Theme.fs(14)
+                            font.variableAxes: Theme.axes(Theme.fs(14), 600, 0)
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: Notifs.dnd ? I18n.tr("Notifications are being held back") : I18n.tr("New notifications will show up here")
+                            color: Theme.subtext
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fs(11)
+                            font.variableAxes: Theme.axes(Theme.fs(11), 420, 0)
+                        }
+
                     }
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Notifs.dnd ? I18n.tr("Notifications are being held back") : I18n.tr("New notifications will show up here")
-                        color: Theme.subtextDim
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fs(10)
-                        font.variableAxes: Theme.axes(Theme.fs(10), 420, 0)
+                }
+
+                // the bell rings once each time the empty shade opens
+                SequentialAnimation {
+                    id: emptySettle
+
+                    PropertyAction {
+                        target: emptyGlyph
+                        property: "rotation"
+                        value: -24
                     }
 
+                    NumberAnimation {
+                        target: emptyGlyph
+                        property: "rotation"
+                        to: 0
+                        duration: Theme.barMs(900)
+                        easing.type: Easing.OutElastic
+                        easing.amplitude: 1
+                        easing.period: 0.32
+                    }
+
+                }
+
+                Connections {
+                    function onExpandedChanged() {
+                        if (root.expanded && root.notifCount === 0)
+                            emptySettle.restart();
+
+                    }
+
+                    target: root
                 }
 
                 Behavior on opacity {
@@ -837,7 +951,7 @@ BarPill {
                     id: rowColumn
 
                     width: shadeList.width - shadeList.gutter
-                    spacing: Theme.dp(6)
+                    spacing: Theme.dp(8)
 
                     move: Transition {
                         NumberAnimation {
@@ -845,6 +959,13 @@ BarPill {
                             duration: Theme.barMs(300)
                             easing.type: Easing.Bezier
                             easing.bezierCurve: Theme.easeEmphasizedDecel
+                        }
+
+                        // a move that lands mid-add strands the add's fade
+                        NumberAnimation {
+                            property: "opacity"
+                            to: 1
+                            duration: Theme.barMs(200)
                         }
 
                     }
@@ -867,26 +988,28 @@ BarPill {
                             id: shadeRow
 
                             required property var modelData
+                            required property int index
 
                             readonly property bool isHeader: shadeRow.modelData && shadeRow.modelData.kind === "header"
 
                             width: rowColumn.width
-                            implicitHeight: shadeRow.isHeader ? Theme.dp(24) : groupItem.implicitHeight
+                            implicitHeight: shadeRow.isHeader ? (shadeRow.index === 0 ? Theme.dp(20) : Theme.dp(30)) : groupItem.implicitHeight
                             height: shadeRow.implicitHeight
 
+                            // m3 list subheader: the section's name in the accent
                             Text {
                                 anchors.left: parent.left
-                                anchors.leftMargin: Theme.dp(4)
+                                anchors.leftMargin: Theme.dp(6)
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: Theme.dp(4)
+                                anchors.bottomMargin: Theme.dp(2)
                                 visible: shadeRow.isHeader
                                 text: shadeRow.isHeader ? shadeRow.modelData.label : ""
-                                color: Theme.subtextDim
+                                color: Theme.accent
                                 font.family: Theme.fontFamily
                                 font.weight: Font.DemiBold
-                                font.pixelSize: Theme.fs(10)
-                                font.variableAxes: Theme.axes(Theme.fs(10), 600, 0)
-                                font.letterSpacing: 0.6
+                                font.pixelSize: Theme.fs(12)
+                                font.variableAxes: Theme.axes(Theme.fs(12), 620, 0)
+                                font.letterSpacing: 0.2
                             }
 
                             NotifGroup {
@@ -895,6 +1018,7 @@ BarPill {
                                 width: parent.width
                                 visible: !shadeRow.isHeader
                                 row: shadeRow.isHeader ? null : shadeRow.modelData
+                                freshTint: true
                             }
 
                         }
@@ -916,7 +1040,7 @@ BarPill {
                     policy: shadeList.scrollable ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
 
                     contentItem: Rectangle {
-                        implicitWidth: Theme.dp(3)
+                        implicitWidth: Theme.dp(4)
                         radius: width / 2
                         color: Theme.accent
                         opacity: shadeList.scrollable ? 1 : 0
@@ -937,25 +1061,32 @@ BarPill {
 
             }
 
-            // m3 puts the shade's verbs on pills along the bottom
+            // the shade's verbs, as pills along the bottom
             Item {
                 id: footerRow
 
                 width: parent.width
-                height: Theme.dp(34)
+                height: Theme.dp(38)
+                visible: root.notifCount > 0
 
-                Rectangle {
-                    anchors.top: parent.top
-                    width: parent.width
-                    height: 1
-                    color: Theme.outline
-                    opacity: 0.5
+                NotifPillButton {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.anyStacks
+                    label: root.anyCollapsed ? I18n.tr("Expand all") : I18n.tr("Collapse all")
+                    iconPath: root.anyCollapsed ? Notifs.icons.expand_more : Notifs.icons.expand_less
+                    container: Theme.bgHover
+                    ink: Theme.text
+                    onClicked: Notifs.expandAll()
                 }
 
-                NotifTextButton {
+                NotifPillButton {
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    anchors.verticalCenter: parent.verticalCenter
                     label: I18n.tr("Clear all")
+                    iconPath: Notifs.icons.clear_all
+                    container: Theme.accentContainer
+                    ink: Theme.fgAccentContainer
                     enabled: root.notifCount > 0
                     onClicked: Notifs.clearAll()
                 }

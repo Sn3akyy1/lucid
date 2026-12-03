@@ -267,37 +267,15 @@ Item {
             }
 
             // the one big control, filled, the way a clock app's start button is
-            Rectangle {
+            PlayButton {
                 width: Theme.dp(72)
                 height: Theme.dp(56)
-                radius: playArea.pressed ? Theme.dp(16) : Theme.dp(28)
+                playing: !!(page.focused && page.focused.running)
+                heldRadius: Theme.dp(16)
                 color: Theme.primary
-
-                Icon {
-                    anchors.centerIn: parent
-                    name: page.focused && page.focused.running ? "pause" : "play_arrow"
-                    size: Theme.dp(30)
-                    fill: 1
-                    color: Theme.fgPrimary
-                }
-
-                StateLayer {
-                    id: playArea
-
-                    radius: parent.radius
-                    tint: Theme.fgPrimary
-                    onClicked: page.focused ? Chrono.toggle(page.focused.id) : page.start()
-                }
-
-                Behavior on radius {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveDefaultSpatial
-                    }
-
-                }
-
+                glyphColor: Theme.fgPrimary
+                glyphSize: Theme.dp(30)
+                onClicked: page.focused ? Chrono.toggle(page.focused.id) : page.start()
             }
 
             IconButton {
@@ -629,6 +607,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durSlowEffects
             }

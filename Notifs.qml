@@ -28,6 +28,7 @@ Singleton {
         "bedtime": "bedtime",
         "do_not_disturb_on": "do_not_disturb_on",
         "delete_sweep": "delete_sweep",
+        "clear_all": "clear_all",
         "schedule": "schedule",
         "settings": "settings",
         "more_vert": "more_vert",

@@ -321,7 +321,7 @@ Singleton {
         }
         const restore = restoring.length > 0 ? "LucidSettings.restore({ " + restoring.map(root.luaStr).join(", ") + " }) " : "";
         if (reload)
-            applyProc.command = ["bash", "-c", "hyprctl reload >/dev/null; python3 \"$0\" settle >/dev/null", Pointer.helper];
+            applyProc.command = ["bash", "-c", "python3 \"$0\" reload >/dev/null", Pointer.helper];
         else
             applyProc.command = ["bash", "-c", "hyprctl eval \"$1\" >/dev/null" + (nudge ? "; python3 \"$0\" nudge >/dev/null" : ""), Pointer.helper, "if LucidSettings then " + restore + "LucidSettings.apply(true) end"];
         applyProc.running = true;

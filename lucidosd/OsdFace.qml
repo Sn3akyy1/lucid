@@ -159,6 +159,8 @@ Item {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -196,6 +198,8 @@ Item {
             rotation: face.osd.badgeActive ? 20 : 0
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durShort
                 }

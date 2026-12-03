@@ -190,6 +190,7 @@ class OwnApps(unittest.TestCase):
 
     writers = {
         "lucid.clock": "lucidclock/clock",
+        "lucid.print": "lucidprint/print",
         "lucid.lumen": "lucidlumen/lumen",
         "lucid.lens": "lucidlens/lens",
         "org.quickshell": "install.sh",
@@ -234,6 +235,47 @@ class LanguagePicker(unittest.TestCase):
         for code in shipped:
             meta = json.loads(read(f"i18n/{code}.json"))["_meta"]
             self.assertTrue(meta.get("name"), f"{code}.json has no _meta name to show in the menu")
+
+
+class LoginScreen(unittest.TestCase):
+    """issue #132: the login screen stayed in English whatever the shell spoke"""
+
+    def strings(self):
+        import subprocess
+        import sys
+        js = subprocess.run([sys.executable, os.path.join(ROOT, "support", "sddm", "greeter-strings.py"), ROOT], capture_output=True, text=True, check=True).stdout
+        self.assertTrue(js.startswith(".pragma library\n"))
+        body = js.split("var catalogues = ", 1)[1].rstrip().rstrip(";")
+        return json.loads(body)
+
+    def test_greeter_words_reach_its_table(self):
+        es = self.strings()["es"]
+        self.assertEqual(es["strings"]["Type to sign in"], catalogue()["Type to sign in"])
+        for word in ("Shut down", "Restart", "Password", "Other account", "Good morning"):
+            self.assertIn(word, es["strings"])
+        # only what the login screen says, not the whole shell
+        self.assertNotIn("Lucid Settings", es["strings"])
+
+    def test_install_writes_the_table_and_the_rules(self):
+        src = read("support/sddm/install-theme.sh")
+        self.assertIn("greeter-strings.py", src)
+        self.assertIn("I18nCore.js", src)
+        lock = read("support/sddm/lucid/components/Lock.qml")
+        self.assertIn('import "Strings.js" as Strings', lock)
+        self.assertIn('Theme.lockValue("language")', lock)
+
+    def test_the_shell_sends_its_language(self):
+        self.assertIn("root.loginLanguage]", read("LockStyle.qml"))
+        self.assertIn('echo "language=$LOCK_LANG"', read("support/lucid/sync-sddm.sh"))
+
+    def test_lock_and_aod_meridiem(self):
+        for f in ("Lockscreen.qml", "Aod.qml", "support/sddm/lucid/components/Lock.qml"):
+            self.assertNotIn('? "AM" : "PM"', read(f), f)
+
+    def test_lock_and_aod_dates_use_the_translated_pattern(self):
+        # "d MMMM" reads "d 'de' MMMM" in Spanish
+        for f in ("lucidlock/parts/DateLine.qml", "lucidaod/AodFace.qml", "Lockscreen.qml", "support/sddm/lucid/components/Lock.qml"):
+            self.assertIsNone(re.search(r'toLocaleDateString\([^,]+, "', read(f)), f)
 
 
 if __name__ == "__main__":

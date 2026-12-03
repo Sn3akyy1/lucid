@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # build-app-icon.py: lumen's launcher icon, the gravity folder with a compass
 # on it, lens's, a photo print with a magnifier, in the brand palette (#00f0ff's
-# tonal-spot ramps), and lucid settings', the logo's orbit around a gear, on the
-# logo's plate in the brand colour itself. the launcher and dock read a plain svg,
-# so these do not follow matugen.
-# writes <repo>/lucidlumen/lumen.svg, <repo>/lucidlens/lens.svg and
-# <repo>/lucidprefs/settings.svg, or one to --out <file> (--lens for lens's)
+# tonal-spot ramps), lucid settings', the logo's orbit around a gear, on the
+# logo's plate in the brand colour itself, and print's printer on that plate.
+# these are for whatever reads a plain svg (legacy icons, notifications, other
+# launchers), so they do not follow matugen; lucid's own surfaces draw the
+# gravity slots in the wallpaper's colours.
+# writes <repo>/lucidlumen/lumen.svg, <repo>/lucidlens/lens.svg,
+# <repo>/lucidprefs/settings.svg and <repo>/lucidprint/print.svg, or one to
+# --out <file> (--lens for lens's, --print for print's)
 import importlib.util
 import os
 import sys
@@ -36,9 +39,10 @@ def main():
 
     icons = [("lumen", os.path.join(ROOT, "lucidlumen", "lumen.svg"), tonal.folder(emblem="explore")),
              ("lens", os.path.join(ROOT, "lucidlens", "lens.svg"), tonal.photo_print(emblem="search")),
-             ("settings", os.path.join(ROOT, "lucidprefs", "settings.svg"), [("plate", tonal.m3_shape("square", 44, 2, 2), "plate")] + tonal.lucid_gear("cyan", "sparkle", "cyan"))]
+             ("settings", os.path.join(ROOT, "lucidprefs", "settings.svg"), [("plate", tonal.m3_shape("square", 44, 2, 2), "plate")] + tonal.lucid_gear("cyan", "sparkle", "cyan")),
+             ("print", os.path.join(ROOT, "lucidprint", "print.svg"), [("plate", tonal.m3_shape("square", 44, 2, 2), "plate")] + tonal.printer())]
     if "--out" in sys.argv:
-        pick = icons[1] if "--lens" in sys.argv else icons[0]
+        pick = icons[3] if "--print" in sys.argv else icons[1] if "--lens" in sys.argv else icons[0]
         icons = [(pick[0], sys.argv[sys.argv.index("--out") + 1], pick[2])]
     for prefix, out, parts in icons:
         defs, body = tonal.render(parts, hexof, prefix)

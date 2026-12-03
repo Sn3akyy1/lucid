@@ -41,13 +41,14 @@ if hl.plugin.dynamic_cursors then
     },
 
     -- the large copy the finder draws from, so a grown pointer stays sharp.
-    -- it loads on a thread of its own whenever the cursor theme changes, and
-    -- hyprcursor cannot read two themes at once: a setcursor landing meanwhile
-    -- crashes Hyprland. every setcursor of Lucid's waits its turn on a lock for
-    -- that (lucidprefs/cursortheme.py); anything else calling hyprctl setcursor
-    -- right after a theme change should leave a moment. the copy is only loaded
-    -- again for a new name or size, so after a recolour cursortheme.py switches
-    -- it off and on
+    -- it loads on a thread of its own whenever the cursor theme changes (and on
+    -- a reload, when it has none), and hyprcursor cannot read two themes at
+    -- once: a setcursor landing meanwhile crashes Hyprland. every setcursor and
+    -- every reload of Lucid's waits its turn on a lock for that
+    -- (lucidprefs/cursortheme.py); anything else calling hyprctl setcursor
+    -- right after a theme change or a reload should leave a moment. the copy is
+    -- only loaded again for a new name or size, so after a recolour
+    -- cursortheme.py switches it off and on
     hyprcursor = {
       enabled    = true,
       nearest    = 1,     -- 0 never pixelated, 1 when no hi-res, 2 always
@@ -119,6 +120,7 @@ if hl.plugin.dynamic_cursors then
   local finder = { on = false, sub = nil, binds = {}, held = {}, buttons = 0, buttonAt = 0, armed = nil }
 
   local function key(code, time, state)
+    if not finder.on then return end
     if state == 1 then
       if CTRL[code] and not finder.armed then
         -- a key or button whose release went missing (a reload while it was
@@ -148,12 +150,14 @@ if hl.plugin.dynamic_cursors then
   end
 
   local function button_down()
+    if not finder.on then return end
     finder.armed = nil
     finder.buttons = finder.buttons + 1
     finder.buttonAt = os.time()
   end
 
   local function button_up()
+    if not finder.on then return end
     finder.buttons = math.max(0, finder.buttons - 1)
   end
 
@@ -161,14 +165,17 @@ if hl.plugin.dynamic_cursors then
     finder.armed = nil
   end
 
+  -- switched off, the finder stops acting but keeps what it hooked up. removing
+  -- a bind made from lua (b:remove()) segfaults hyprland 0.56.2 in
+  -- CLuaKeybind::push, and with the switch saved off that ran on every start:
+  -- three crashes and safe mode on 2026-11-30. its binds pass everything
+  -- through (non_consuming), so idle ones cost nothing
   function LucidCursor.finder(on)
     on = on ~= false
     if on == finder.on then return end
     finder.on = on
-    if finder.sub then pcall(finder.sub.remove, finder.sub) end
-    for _, b in ipairs(finder.binds) do pcall(b.remove, b) end
-    finder.sub, finder.binds, finder.held, finder.buttons, finder.armed = nil, {}, {}, 0, nil
-    if not on then return end
+    finder.held, finder.buttons, finder.armed = {}, 0, nil
+    if not on or finder.sub then return end
     -- an error here would come back on every key, so it is kept to itself
     finder.sub = hl.on("input.keyboard.key", function(code, time, state)
       pcall(key, code, time, state)

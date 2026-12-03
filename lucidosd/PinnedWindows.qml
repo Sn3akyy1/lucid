@@ -34,7 +34,7 @@ Scope {
     property var addresses: []
     // the helper runs only while something is pinned, as quickshell's own
     // toplevels last said
-    readonly property bool anyPinned: Hyprland.toplevels.values.some((t) => {
+    readonly property bool anyPinned: Monitors.windows.some((t) => {
         return t.lastIpcObject && t.lastIpcObject.pinned;
     })
     readonly property string helper: Qt.resolvedUrl("pinned-windows.py").toString().replace("file://", "")

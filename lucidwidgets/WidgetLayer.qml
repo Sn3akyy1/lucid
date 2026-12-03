@@ -26,6 +26,21 @@ Variants {
             }
 
             readonly property bool suppressed: Prefs.widgetHideFullscreen && layer.fullscreenUp
+            // the keys are the board's only after a click on it, and go back the moment
+            // a window is focused, as the desktop's do. on-demand at rest, it took them
+            // from your window whenever it mapped again (a fullscreen window leaving,
+            // with widgets hidden over it) or hyprland refocused under the pointer (#145)
+            property bool armed: false
+            // a moment's exclusive grab as a click arms it: hyprland only focuses an
+            // on-demand layer as it maps or when clicked, and at the click it was not one
+            property bool regrab: false
+
+            function arm() {
+                layer.armed = true;
+                layer.regrab = true;
+                regrabTimer.restart();
+            }
+
             // what can cover a pointer drawn here (HeldPointer): windows, unless lifted
             readonly property int pointerSurface: deck.panelLive ? WlrLayer.Overlay : WlrLayer.Bottom
             readonly property bool fullscreenUp: {
@@ -45,7 +60,7 @@ Variants {
             exclusionMode: ExclusionMode.Ignore
             // the widget panel lifts the whole board over the windows until it has slid away
             WlrLayershell.layer: deck.panelLive ? WlrLayer.Overlay : (Prefs.widgetOnTop ? WlrLayer.Top : WlrLayer.Bottom)
-            WlrLayershell.keyboardFocus: deck.panelUp ? WlrKeyboardFocus.Exclusive : (deck.wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+            WlrLayershell.keyboardFocus: deck.panelUp || layer.regrab ? WlrKeyboardFocus.Exclusive : (layer.armed || deck.editing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
 
             anchors {
                 top: true
@@ -71,6 +86,23 @@ Variants {
                 id: stowEnd
 
                 onTriggered: deck.stowing = false
+            }
+
+            Timer {
+                id: regrabTimer
+
+                interval: 60
+                onTriggered: layer.regrab = false
+            }
+
+            Connections {
+                function onActiveToplevelChanged() {
+                    if (ToplevelManager.activeToplevel)
+                        layer.armed = false;
+
+                }
+
+                target: ToplevelManager
             }
 
             Timer {
@@ -126,9 +158,7 @@ Variants {
                 }
                 readonly property int frameCount: rep.count
                 readonly property bool editing: Widgets.editUid !== "" && deck.editFrame !== null
-                // only ask for keys at all once something you can type into is placed;
-                // on-demand hands focus back the moment a window is clicked, which
-                // exclusive would not
+                // a click only arms the keys once something you can type into is placed
                 readonly property bool wantsKeyboard: {
                     for (var i = 0; i < Widgets.model.count; i++) {
                         var e = Widgets.model.get(i);
@@ -336,6 +366,22 @@ Variants {
                         height: panel.sheetBox.height
                         radius: panel.sheetBox.cornerRadius
                         color: "black"
+                    }
+
+                }
+
+                // sees every click on the cards, on top of them, and lets it through:
+                // armed once it is over, so the grab can never cut off a drag
+                Item {
+                    anchors.fill: parent
+                    z: 950
+
+                    PointHandler {
+                        onActiveChanged: {
+                            if (!active && deck.wantsKeyboard && !deck.panelUp)
+                                layer.arm();
+
+                        }
                     }
 
                 }

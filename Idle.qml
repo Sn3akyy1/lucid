@@ -86,28 +86,28 @@ Singleton {
         if (Prefs.idleDim && root.hasBacklight)
             out.push({
                 "key": "dim",
-                "name": "Dim",
+                "name": I18n.tr("Dim"),
                 "after": Prefs.idleDimAfter
             });
 
         if (Prefs.idleLock)
             out.push({
                 "key": "lock",
-                "name": "Lock",
+                "name": I18n.tr("Lock"),
                 "after": Prefs.idleLockAfter
             });
 
         if (Prefs.idleScreenOff)
             out.push({
                 "key": "screen",
-                "name": "Screen off",
+                "name": Aod.enabled ? I18n.tr("Always-on display") : I18n.tr("Screen off"),
                 "after": Prefs.idleScreenOffAfter
             });
 
         if (Prefs.idleSuspend)
             out.push({
                 "key": "suspend",
-                "name": "Suspend",
+                "name": I18n.tr("Suspend"),
                 "after": Prefs.idleSuspendAfter
             });
 
@@ -140,6 +140,9 @@ Singleton {
     readonly property string lockCmd: "qs ipc call lock lock"
     readonly property string dpmsOn: "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'"
     readonly property string dpmsOff: "hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})'"
+    // the always-on display takes the screen-off step when it is on; a shell
+    // that does not answer "true" (gone, or turned it off) gets the dark screen
+    readonly property string screenCmd: Aod.enabled ? "qs ipc call aod idle 2>/dev/null | grep -qx true || " + root.dpmsOff : root.dpmsOff
 
     function listener(timeout, onTimeout, onResume) {
         var out = "listener {\n    timeout = " + timeout + "\n    on-timeout = " + onTimeout + "\n";
@@ -157,8 +160,9 @@ Singleton {
         if (Prefs.idleLockBeforeSleep)
             out += "    before_sleep_cmd = " + root.lockCmd + "\n";
 
+        // a doze from before the sleep would otherwise greet the opened lid
         if (Prefs.idleWakeAfterSleep)
-            out += "    after_sleep_cmd = " + root.dpmsOn + "\n";
+            out += "    after_sleep_cmd = " + root.dpmsOn + (Aod.enabled ? "; qs ipc call aod wake" : "") + "\n";
 
         out += "    ignore_dbus_inhibit = " + (Prefs.idleRespectInhibitors ? "false" : "true") + "\n";
         out += "    ignore_systemd_inhibit = " + (Prefs.idleRespectInhibitors ? "false" : "true") + "\n";
@@ -174,7 +178,7 @@ Singleton {
             out += "\n" + root.listener(Prefs.idleLockAfter, root.guarded(root.lockCmd, false), "");
 
         if (Prefs.idleScreenOff)
-            out += "\n" + root.listener(Prefs.idleScreenOffAfter, root.guarded(root.dpmsOff, false), root.dpmsOn);
+            out += "\n" + root.listener(Prefs.idleScreenOffAfter, root.guarded(root.screenCmd, false), root.dpmsOn);
 
         if (Prefs.idleSuspend)
             out += "\n" + root.listener(Prefs.idleSuspendAfter, root.guarded("systemctl suspend", true), "");

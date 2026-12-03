@@ -365,8 +365,12 @@ Singleton {
         root.tick++;
     }
 
+    // the meridiem in the shell's language, the way Agenda.timeText says it
     function timeText(a) {
-        return a ? CM.time(a.hour, a.minute, Prefs.clock24h) : "";
+        if (!a)
+            return "";
+
+        return Prefs.clock24h ? CM.time(a.hour, a.minute, true) : CM.hourText(a.hour, false) + ":" + CM.pad(a.minute) + " " + (a.hour < 12 ? I18n.tr("AM") : I18n.tr("PM"));
     }
 
     function say(title, body, urgent) {

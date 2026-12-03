@@ -66,6 +66,19 @@ Variants {
             target: Edit
         }
 
+        // and a video put on from the wallpaper sheet starts a player whose surface
+        // maps over the shade: lift it again once that is up
+        Connections {
+            function onRawEvent(event) {
+                if (event.name === "openlayer" && event.data === "lucid-live")
+                    liftTimer.restart();
+
+            }
+
+            target: Hyprland
+            enabled: Edit.active
+        }
+
         Timer {
             id: liftTimer
 

@@ -435,18 +435,28 @@ def gsettings_get(key):
     return v or None
 
 
+def font_family(name):
+    """A family on its own: Pango ends a family list with a comma ('Noto Sans,
+    9'), and an earlier envtool saved it that way; a comma in a QFont string
+    would shift every field after it"""
+    return (name or "").strip().rstrip(", ").strip()
+
+
 def font_split(desc):
-    """'Google Sans Display 11' -> ('Google Sans Display', 11)"""
+    """'Google Sans Display 11' -> ('Google Sans Display', 11), and Pango's
+    'Noto Sans, 9' -> ('Noto Sans', 9)"""
     if not desc:
         return ("", 0)
     m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?)$", desc.strip())
     if not m:
-        return (desc.strip(), 0)
-    return (m.group(1).strip(), int(float(m.group(2))))
+        return (font_family(desc), 0)
+    return (font_family(m.group(1)), int(float(m.group(2))))
 
 
 def qfont(family, size):
-    """The QFont string qt5ct/qt6ct store fonts as."""
+    """The QFont string qt5ct/qt6ct store fonts as. Qt takes one family, so a
+    Pango list ('Noto Sans, Cantarell') gives its first"""
+    family = font_family(font_family(family).split(",")[0])
     return f'"{family},{size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"'
 
 
@@ -455,6 +465,10 @@ def qfont_parse(v):
         return ("", 0)
     v = v.strip().strip('"')
     parts = v.split(",")
+    # an earlier envtool wrote Pango's 'Noto Sans, 9' as "Noto Sans,,9,...":
+    # the empty field is that comma, and the size is the one after it
+    if len(parts) > 2 and parts[1] == "":
+        parts = [parts[0]] + parts[2:]
     if len(parts) < 2:
         return (v, 0)
     try:
@@ -552,11 +566,12 @@ def apply(cfg):
     scheme = cfg.get("colorScheme") or "auto"
     dark = scheme == "dark"
 
-    app_fam = cfg.get("appFont") or None
+    # a family saved with Pango's comma by an earlier envtool comes back clean
+    app_fam = font_family(cfg.get("appFont")) or None
     app_size = cfg.get("appFontSize") or 11
-    doc_fam = cfg.get("documentFont") or None
+    doc_fam = font_family(cfg.get("documentFont")) or None
     doc_size = cfg.get("documentFontSize") or 11
-    mono_fam = cfg.get("monoFont") or None
+    mono_fam = font_family(cfg.get("monoFont")) or None
     mono_size = cfg.get("monoFontSize") or 10
     app_font = f"{app_fam} {app_size}" if app_fam else None
 

@@ -1,9 +1,11 @@
 import QtQuick
 import "Catalog.js" as Catalog
 
-// the time, four ways. stacked is lucid's own lock clock, the hour over the
+// the time, six ways. stacked is lucid's own lock clock, the hour over the
 // minute; inline reads in one line; dial is an analog face on a cookie; shapes
-// sets each digit on a shape of its own, the way material's expressive clocks do
+// sets each digit on a shape of its own, the way material's expressive clocks
+// do; tiles puts the hour and the minute on a tile each, the digits rolling as
+// they change; ring sets the time inside a ring that fills as the hour goes
 WidgetBase {
     id: clock
 
@@ -46,6 +48,10 @@ WidgetBase {
                 return dialFace;
             case "shapes":
                 return shapesFace;
+            case "tiles":
+                return tilesFace;
+            case "ring":
+                return ringFace;
             }
             return stackedFace;
         }
@@ -472,6 +478,134 @@ WidgetBase {
                     font.family: clock.theme.fontFamily
                     font.pixelSize: Math.round(clock.unit * 0.17)
                     font.variableAxes: clock.theme.axes(Math.round(clock.unit * 0.17), 560, 0)
+                    font.weight: Font.Medium
+                }
+
+            }
+
+        }
+
+    }
+
+    // ── tiles: the hour and the minute on a tile each ──────────────────────
+    Component {
+        id: tilesFace
+
+        Row {
+            id: tl
+
+            readonly property real px: Math.round(clock.unit * 0.8)
+
+            spacing: Math.round(clock.unit * 0.09)
+
+            ClockTile {
+                theme: clock.theme
+                px: tl.px
+                text: clock.lock ? clock.lock.hourText : ""
+                fill: clock.mono ? clock.theme.cardHigh : clock.theme.accentContainer
+                ink: clock.mono ? clock.theme.text : clock.theme.fgAccentContainer
+            }
+
+            ClockTile {
+                id: minuteTile
+
+                theme: clock.theme
+                px: tl.px
+                text: clock.lock ? clock.lock.minuteText : ""
+                fill: clock.mono ? clock.theme.card : clock.theme.altContainer
+                ink: clock.mono ? clock.theme.text : clock.theme.fgAltContainer
+                trail: tileAmpm.visible ? Math.round(tileAmpm.implicitWidth * 0.8) : 0
+
+                // the meridiem in the minute tile's corner, in room of its own
+                Text {
+                    id: tileAmpm
+
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: Math.round(parent.radius * 0.42)
+                    anchors.bottomMargin: Math.round(parent.radius * 0.42)
+                    text: clock.lock ? clock.lock.meridiem : ""
+                    visible: text !== ""
+                    color: clock.theme.alpha(minuteTile.ink, 0.72)
+                    font.family: clock.theme.fontFamily
+                    font.pixelSize: Math.round(clock.unit * 0.13)
+                    font.variableAxes: clock.theme.axes(Math.round(clock.unit * 0.13), 600, 0)
+                    font.weight: Font.DemiBold
+                }
+
+            }
+
+        }
+
+    }
+
+    // ── ring: the time inside a ring that fills as the hour goes ────────────
+    Component {
+        id: ringFace
+
+        Item {
+            id: rf
+
+            readonly property real d: Math.round(clock.unit * 1.9)
+            readonly property int px: Math.round(clock.unit * 0.5)
+
+            width: rf.d
+            height: rf.d
+
+            // the minute, not the second: the ring moves once a minute
+            Ring {
+                anchors.fill: parent
+                theme: clock.theme
+                value: clock.mins / 60
+                thickness: Math.max(4, Math.round(clock.unit * 0.065))
+                color: clock.minuteInk
+                trackColor: clock.mono ? clock.theme.alpha(clock.theme.text, 0.16) : clock.theme.alpha(clock.theme.accentContainer, 0.85)
+            }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: Math.round(clock.unit * 0.02)
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+
+                    Text {
+                        text: clock.lock ? clock.lock.hourText : ""
+                        color: clock.hourInk
+                        font.family: clock.theme.fontFamily
+                        font.pixelSize: rf.px
+                        font.variableAxes: clock.theme.axes(rf.px, 560, 100)
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        text: ":"
+                        color: clock.mono ? clock.theme.subtext : clock.theme.accentMuted
+                        font.family: clock.theme.fontFamily
+                        font.pixelSize: rf.px
+                        font.variableAxes: clock.theme.axes(rf.px, 560, 100)
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        text: clock.lock ? clock.lock.minuteText : ""
+                        color: clock.minuteInk
+                        font.family: clock.theme.fontFamily
+                        font.pixelSize: rf.px
+                        font.variableAxes: clock.theme.axes(rf.px, 560, 100)
+                        font.weight: Font.DemiBold
+                    }
+
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: clock.lock ? clock.lock.meridiem : ""
+                    visible: text !== ""
+                    color: clock.theme.alpha(clock.mono ? clock.theme.subtext : clock.theme.accentMuted, 0.8)
+                    font.family: clock.theme.fontFamily
+                    font.pixelSize: Math.round(clock.unit * 0.14)
+                    font.variableAxes: clock.theme.axes(Math.round(clock.unit * 0.14), 560, 0)
                     font.weight: Font.Medium
                 }
 

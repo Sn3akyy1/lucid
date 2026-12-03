@@ -295,6 +295,8 @@ Rectangle {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -426,7 +428,9 @@ Rectangle {
                 height: Theme.dp(30)
                 text: pwInput.text
                 reveal: revealBtn.revealed
-                busy: card.busy
+                // with no request card.busy is true too, and a hidden window's items
+                // still read as visible: the wave would run all session
+                busy: card.busy && Polkit.open
                 selectionStart: pwInput.selectionStart
                 selectionEnd: pwInput.selectionEnd
                 color: Polkit.errorText !== "" ? Theme.error : Theme.text
@@ -500,6 +504,8 @@ Rectangle {
             }
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.ms(150)
                 }

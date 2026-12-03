@@ -34,6 +34,8 @@ Item {
         color: btn.filled ? Theme.accent : (btn.active ? Theme.alpha(btn.activeColor, 0.18) : (btn.surface ? btn.surfaceColor : "transparent"))
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }
@@ -64,6 +66,8 @@ Item {
         color: btn.filled ? Theme.fgAccent : (btn.active ? btn.activeColor : btn.iconColor)
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }

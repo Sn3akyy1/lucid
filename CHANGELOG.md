@@ -2,6 +2,349 @@
 
 All notable changes to Lucid are recorded here, newest first.
 
+## v1.21.2 — 2026-12-02
+
+**A screen that dozes, an app for your printers, and ten lock screens.** When
+the idle settings turn the screen off, it now dims to an always-on display: the
+time, the date and what is going on, dim on true black, back the moment you
+touch anything. *Print*, a new app of Lucid's own, looks after your printers
+and your scanner. The notification centre is rebuilt in Material You, the lock
+screen has four more styles and new widgets, and a new wallpaper brings its
+colours with it. Calendars you keep elsewhere show beside your reminders,
+Spotify can wear Lucid's colours, and a quiet desktop is quiet again.
+
+Four of the pull requests in this one are from **Ciro Rivera**: Print,
+subscribed calendars and two fixes, and one from @arturosasan fixes Qt's
+fonts. Their entries end in the pull request's number. Thank you, and thank
+you @emuwar-alt, @diamond3500, @MKernt, @singhalsparsh, @mohammedbakri123 and
+@xherqs, whose reports and requests are answered here.
+
+### Always-on display
+
+- **The screen dozes instead of going dark.** When *Settings → Idle* turns the
+  screen off, it now dims to an always-on display: the time in the lock
+  screen's own clock, the date, and a line of what is going on (the weather,
+  the battery, the next alarm, the apps that wrote to you and what is
+  playing), dim on true black, over the desktop and the lock screen alike. Any
+  key, a click or a nudge of the mouse brings it back, and a password typed
+  into the dark goes on into the field. The *Always-on display* switch under
+  *Screen off after* turns the screen fully off again. (#135)
+- **Easy on the panel.** The backlight only ever goes down with it and comes
+  back with you, everything shifts a few pixels every minute so nothing burns
+  into an OLED, and the lock screen underneath stops drawing. If the shell
+  cannot be reached, the screen simply goes off as before.
+  `qs ipc call aod doze` shows it on demand, and `wake`, `toggle`, `on`, `off`
+  and `status` work from a script or a keybind.
+
+### Print
+
+<img src="assets/print-options.webp" width="386" align="top" alt="Print's options for a Canon MG2500 printer, in Spanish and a green palette: its name and whether it is used first, then the paper size, colour, quality, the kind of paper, the ink, pages on each sheet, what to do when a page does not fit, last page first and both sides"> <img src="assets/print-test-page.webp" width="412" align="top" alt="Lucid's own test page: the logo, Your printer works, swatches of the inks and the theme's colours, a sweep of every hue, greys in tenths, fine lines and text sizes, and the printer, driver, connection and paper it printed on">
+<img src="assets/print-lamp-guide.webp" width="324" align="top" alt="The lamp guide in Spanish: two orange flashes picked, a drawing of the printer with its lamp lit, and Canon's three steps for no paper in the rear tray, with its support code"> <img src="assets/print-scan.webp" width="474" align="top" alt="Scanning in Spanish: the page waiting to be scanned, and the scanner's colour, detail and size beside it, above the Scan button">
+
+- **An app for your printers, and for scanning.** *Print* shows each printer
+  with its state in words (*Ready*, *Printing*, *Out of paper*, *A cover is
+  open*) and its ink, and beside them the queue: what each one is printing,
+  page by page, with pause and cancel, and what printed lately, to print it
+  again once you let it keep a day's copies.
+- **Adding a printer.** *Add a printer* finds them by USB and on your network
+  and says what each still needs. One that speaks IPP, as nearly every printer
+  from the last ten years does, is added as it is; one that needs a driver gets
+  the one matching its model, and Print installs Gutenprint when there is
+  none. An address can be typed in too.
+- **Your options, and the printer's own.** The paper (Letter, Oficio, Legal,
+  A4 or a size of your own in millimetres), colour, quality, the kind of
+  paper, which ink, pages on each sheet, what to do when a page does not fit,
+  last page first and both sides are yours to set, with no password. The
+  printer's own switches (paused, taking new jobs, shared on your network, its
+  name, the one used first, its connection and its driver) ask for the
+  administrator's password in Lucid's own dialog.
+- **When a printer stops.** Over USB a printer never tells the computer it ran
+  out of paper or jammed, so a job that has not moved for a minute counts as
+  stopped: the printer's card asks, and a notification's *See why* opens a
+  guide to its lamps. For the Canon PIXMA MG2500 series it is Canon's own
+  table: count the orange flashes and get the cause, the steps, the support
+  code and Canon's page, with a drawing of the printer in your colours that
+  blinks its lamp as many times. Other printers get the general checks. *Tell
+  me when a printer stops* keeps it watching from login, with no window.
+- **Scanning.** *Scan* has a tab of its own: colour, detail and size, the page
+  filling in as it scans, corners you drag to crop it, and pages you add, move
+  or leave out. One page saves as a PDF, JPG or PNG and several as one PDF, in
+  *Documents/Scans*.
+- **A test page of Lucid's own**, light on ink and in your language: the inks
+  and your theme's colours, a sweep of every hue, greys in tenths, fine lines
+  and text sizes.
+- On a computer without CUPS, or without SANE for scanning, Print installs
+  them for you once you give your password. Its icon is one of Gravity's, in
+  your wallpaper's colours. By Ciro Rivera in #146.
+
+### Notifications
+
+<img src="assets/notification-centre.webp" width="419" align="top" alt="The notification centre under the bar: the title with 3 notifications from 2 apps, Do Not Disturb and Settings as round buttons, a new message from Vesktop on the accent colour, a collapsed Instagram stack from Zen under Earlier today with its second card as a single line, and Expand all and Clear all along the bottom"> <img src="assets/notification-popup.webp" width="379" align="top" alt="A notification popup under the bar: a message from Vesktop with the sender's picture in the circle and the app's icon on its corner, and a pill for 2 more beneath it">
+
+- **A new notification centre.** The shade is rebuilt in Material You. Each
+  app's notifications form one connected stack, its cards joined by thin
+  seams. Collapsed, a stack shows its newest card in full and the next two as
+  single lines, with a count that opens it; open, it gets a heading with the
+  app, its count and a button that clears that app alone. Anything from the
+  last few minutes sits on the accent colour, critical ones on the error
+  colour.
+- **Cards that read at a glance.** The app's icon sits in a tonal circle, and
+  a picture a chat sends (a face, a photo) fills the circle with the app's
+  icon on its corner. Titles and text are larger, the app's name is in the
+  accent with the time beside it, actions are filled pills, and the close
+  button shows when you point at a card. Popups, the corner cards and the lock
+  screen all use the same card.
+- **A proper header and footer.** A large title with a line under it (how many
+  from how many apps, or that Do Not Disturb or quiet hours are holding them),
+  Do Not Disturb and Settings as round buttons, and *Expand all*, *Collapse
+  all* and *Clear all* along the bottom. With nothing waiting, a bell rings
+  once as the shade opens.
+- **Notifications with the bar off.** They used to arrive without a popup. Now
+  they pop up in the bottom-right corner as cards like a screenshot's preview,
+  newest by the corner, sliding in from the edge: swipe one right to dismiss
+  it, or rest the pointer on them to keep them up. They stand above a
+  screenshot's card when both are there.
+- Cards below the first could stay half faded after a notification came in or
+  a stack opened, in the shade and on the lock screen, and with three or more
+  popups up, one could be drawn over another. Both are fixed.
+
+### Lock screen
+
+- **Ten styles to start from.** Four are new. *Island* floats a single card
+  in the middle with the time, the sign-in and a slot beneath. *Horizon* lays
+  the time, the day and the sign-in along one band across the screen, at the
+  middle or the lower third. *Gallery* leaves the wallpaper to itself, with
+  the time low in one corner and the sign-in in the other, either way round.
+  *Columns* shows the whole day at once, a column down each side and the time
+  between them. The login screen wears them too.
+- **Two more clock faces.** *Tiles* puts the hour and the minute on a tile
+  each, the digits rolling over as they change; *Halo* sets the time inside a
+  wavy ring that fills as the hour goes by.
+- **New widgets.** *Calendar* (this month, or this week as a strip, with today
+  marked), *Battery* (a halo or a meter, hidden on a machine without one),
+  *Progress* (how much of the day, the week, the month or the year has gone)
+  and, on the lock screen only, *Timers*: the running timer, focus session or
+  stopwatch, counting. The first three show on the login screen as well.
+- **Styles change in the editor.** *Settings → Lock screen* names the style
+  in use, and *Change style* opens the editor with every style along its top.
+  Only *Apply* keeps a new one, and each style keeps its own widgets.
+- **No black flash when locking.** The lock decoded the wallpaper as it
+  appeared, which held the screen black for most of a second with a large
+  picture while its entrance played out unseen. The wallpaper is now ready
+  before you lock, and the entrance starts on the first frame you see.
+- The ring round the song on the lock screen ran at double speed and jumped
+  back every second. It keeps time now.
+
+### Wallpaper and colours
+
+- **A new wallpaper brings its colours with it.** Its colours used to follow a
+  second or more after the picture, longer still just after another change.
+  Lucid now keeps the palette it works out for each picture, so one you have
+  used before fades in with its colours, and the wallpaper picker works out the
+  rest of its folder ahead of time, quietly; Lumen does the same for a picture
+  as it offers *Set as wallpaper*. Browsing quickly, an older picture's colours
+  can no longer land over a newer one's. Other apps follow a few seconds later,
+  as before.
+- **Nothing freezes while the colours change.** The shell laid a still of
+  itself over the old colours and faded that away, so for a second nothing
+  moved and the wallpaper strip ghosted as you browsed it. Now only the colours
+  fade: the strip keeps sliding, the clock keeps ticking, and everything stays
+  live while the palette changes under it.
+
+### Bar
+
+- **Switch the bar off from a keybind.** `qs ipc call bar toggle` flips the
+  Bar switch in Settings on every display, so any key can do it; `on`, `off`
+  and `isEnabled` work from a script. (#143)
+- **The bar slides away instead of vanishing.** Switched off, it slides out
+  past the screen's edge and your windows take its room once it has gone;
+  switched on, it slides back. Auto-hide and moving it to the other edge leave
+  the same way, gathering speed as they go instead of darting off and trailing
+  at the edge.
+- Auto-hide's slide no longer stutters along at less than half speed: the
+  workspace overview was resizing its window on every frame of it.
+
+### Look and feel
+
+- **Toasts you notice.** A toast for something the machine did on its own (a
+  keyboard layout, a USB drive, the camera, copied text) lands filled with the
+  accent colour, holds a moment, then draws back into the disc behind its
+  icon, its words changing colour as the edge passes them. A warning lands in
+  the error colour with a short shake, a toast that changes in place flashes
+  again, and all of them stay up a little longer. The Wi-Fi toast draws the
+  bar's Wi-Fi icon, with as many bars as the signal has.
+- **Play buttons that answer back.** Every play and pause button in the shell
+  (on the lock screen, the media widget and the bar's media, the timers and
+  stopwatch, the Clock app and KDE Connect) squares up while you hold it and
+  springs back as you let go, and play turns into pause, the old symbol
+  shrinking away as the new one pops in, instead of cutting from one to the
+  other.
+
+### Edit mode
+
+<img src="assets/edit-mode-wallpaper.webp" alt="Edit mode over a wallpaper of a girl with an umbrella on sunlit steps: the Wallpaper sheet on the right with the wallpapers two to a row and the one in use outlined, the edit toolbar above the dock with Wallpaper picked, and the calendar and the weather on the shaded desktop">
+
+- **A sheet for the wallpaper.** *Wallpaper* on edit mode's toolbar opens a
+  sheet of its own beside the desktop, like the bar's and the dock's: your
+  wallpapers two to a row with their settings, and *Try the picker* to see the
+  launcher's picker in the style you chose. *Revert* and *Undo* cover it, and
+  `qs ipc call edit wallpaper` opens it.
+- **Several wallpapers at once.** *Add wallpaper*, here and in *Settings →
+  Theme*, takes more than one picture or video: one is put on, several are
+  added to choose from.
+- A sheet's list fades out at its ends while there is more to scroll, instead
+  of stopping flat at the edge.
+
+### Launcher
+
+- **Choose how many rows it shows.** *Settings → Launcher → Rows* sets how many
+  results the panel shows before its list scrolls, from 4 to 14, starting at 9.
+  It holds for every list in the launcher (applications, themes, commands,
+  emoji, power actions and the clipboard history, which now shows as many
+  entries as the rest). Section headings do not count, and on a short screen
+  the panel stops at the screen's height.
+
+### Settings
+
+- **The Bar and Dock pages preview your own setup.** Both are drawn on your
+  wallpaper: the bar with your modules where you placed them and joined as you
+  joined them, its clock, song, tray and workspaces showing what they really
+  do, and the dock with your pinned apps and the open ones. Every size, margin,
+  corner and blend on the page shows in them as you change it, a notch runs on
+  into the screen's edge as it does on screen, and turning on auto-hide or
+  changing how panels open plays out for a moment. The widget layouts'
+  thumbnails draw your bar and dock the same way.
+- The Widgets page no longer has a map of the desktop. A widget is still pinned
+  from its right-click menu, or from its row in the widget panel.
+
+### Calendars
+
+- **Your other calendars, beside your reminders.** *Settings → Date & time →
+  Calendars* takes a calendar's private iCal link (Google, Outlook, iCloud,
+  Proton, Nextcloud and most others give one), and its events show in the bar's
+  calendar, the Today tab, the lock screen, the control centre and the widgets,
+  all-day ones first. They update every 30 minutes, stay put while you are
+  offline, and are read-only: they never ring, and you change them where they
+  come from. A button beside the day in the bar's calendar opens the card. By
+  Ciro Rivera in #140.
+
+### Spotify
+
+- **Spotify in Lucid's colours.** Lucid has a Spicetify theme of its own:
+  Spotify in Material You, laid out like Lumen, with Material icons, a seek bar
+  that waves while it plays, and Lucid's motion. It changes colour with every
+  wallpaper or theme while Spotify is open. With the Lucid look, the installer
+  brings Spicetify along wherever Spotify is and puts the theme on, unless you
+  already chose another Spicetify theme.
+- **Spotify on Wayland.** The Lucid look also runs Spotify as a native Wayland
+  app with smooth scrolling (two lines in `~/.config/spotify-flags.conf`, for
+  the `spotify` package), so its pointer follows Lucid's like every other
+  window's instead of keeping the colours it started with.
+- Spotify's own menus, the *...* menu among them, no longer get a frosted frame
+  from Hyprland.
+
+### New defaults
+
+- **A new install starts with a different bar, dock, windows and OSD.** The bar
+  sits closer to the top with more room at the sides, and its contents are a
+  touch larger. The clock is on one line with a short date, the tray shows each
+  app's own icon, notifications show as a dot, and the media panel turns the
+  cover like a record. The dock is a notch that tucks away while a window is in
+  the way, with its icons on tiles and no magnification. Volume, brightness and
+  lock-key changes rise out of the bottom edge as a notch too, the dock itself
+  turning into it. Windows sit closer together, without shadows, with a faint
+  border on the ones out of focus; a pinned window's border is in the accent,
+  and a window asking for attention gets no tab or ripple. Settings you have
+  already made stay as they are, and *Reset* on the Bar, Dock and Windows pages
+  and on *OSD style* now goes back to these.
+
+### Fixes
+
+- **The login screen speaks your language.** It said *Type to sign in*,
+  *Restart* and *Shut down* in English whatever language Lucid was set to. It
+  now takes the language of the account picked on it and changes as you pick
+  another; an account that has not signed in since this update follows the
+  machine's language. The lock screen, the login screen and the always-on
+  display also write the date the way your language does (*jueves, 26 de
+  noviembre*), use its AM and PM, and ask *¿Reiniciar?* before a restart.
+  (#132)
+- **A quiet desktop is quiet again.** With nothing happening, the shell kept
+  redrawing the bar dozens of times a second and kept an animation running for
+  the hidden password dialog, which made the pointer feel heavy on
+  high-refresh screens. At rest it now draws about once a second: in testing
+  at 144 Hz its CPU use fell from about 9% to under 1%, and Hyprland's from
+  about 4% to almost none. The colon in the bar's clock blinks now instead of
+  fading. (#141)
+- **Hyprland no longer crashes over the pointer.** With *Find the pointer* on,
+  changing the wallpaper or the theme, quickly above all, could take Hyprland
+  down: its settings were reloaded for the new colours just as the cursor
+  plugin read the recoloured pointer. Every reload Lucid makes now waits for
+  the pointer to finish. (#137, #142) Switching *Find the pointer* off crashed
+  Hyprland too, and again at every start after, until it fell back to safe
+  mode; it no longer does.
+- **Typing no longer stops after a window goes fullscreen.** Going fullscreen
+  or back, or switching from a fullscreen window to another workspace, could
+  leave the keyboard with the desktop's widgets (with a note, a to-do list or
+  GitHub on the desktop) or with the corner notifications, and a window only
+  took typing again once you clicked it. Widgets now take the keyboard when you
+  click them and give it back as soon as a window is focused, and the corner
+  cards take it only while you write a reply. (#145)
+- **Qt apps' text at the right size.** A GTK font written the Pango way, with
+  a comma (*Noto Sans, 9*), reached Qt's settings as a broken font, and Qt and
+  KDE apps came up tiny and thin. The comma is left out now, and the
+  Environment page reads a font an earlier version wrote that way correctly,
+  so applying it again repairs it. By @arturosasan in #148.
+- **Updating keeps your alarms.** Installing over an earlier Lucid, or updating
+  from Settings, left the Clock app's alarms behind in the old copy's backup.
+  They come along now, with the running timers and the desktop icons' places.
+- **A closed window no longer haunts its workspace.** A window that closed
+  just as the shell read the window list could stay counted as open until the
+  shell restarted: its workspace stayed marked in use on the bar, and it could
+  linger in the dock, the workspace overview and the window switcher.
+- On NVIDIA's open kernel modules, the default driver on current Arch and
+  CachyOS, Lucid did not recognise the driver and kept the shell's animations
+  at 60 fps. It uses the smoother Vulkan renderer there too now, as it already
+  did with the older driver.
+- With nothing playing, Lucid asked the sound server about its devices over
+  and over, since each of its own questions counted as a change. It only asks
+  when something changes now. (#138)
+- A label too long for its share of a row of choices ("Entre semana") no longer
+  runs out of its button; the button takes the width it needs. (#139)
+- "Tomorrow" on the lock screen, the Today tab and the control centre counts
+  days on the calendar, so 00:30 the day after tomorrow is no longer
+  "tomorrow".
+- The steps along the top of *Settings → Idle* (Dim, Lock, Screen off,
+  Suspend) were always in English.
+- The login screen's account menu keeps its shape as you point at it, and
+  *Other account* is as round as the accounts above it.
+- Lumen keeps each tab's place: switching tabs no longer throws a folder back
+  to the top.
+- The desktop's right-click menu grows out of the click without a wobble.
+
+### Upgrading
+
+- **The login screen** picks up its new styles, widgets and your language
+  through the installer's SDDM step, or
+  `sudo bash support/sddm/install-theme.sh` on its own. Until then it shows a
+  new style as *Centre*.
+- **Print** needs CUPS, `python-pycups` and `cups-pk-helper`, and scanning
+  needs `sane`. The window offers to install whichever is missing, asking for
+  your password, and to switch printing on.
+- **Subscribed calendars** need `python-dateutil`, which the installer now
+  adds: `sudo pacman -S python-dateutil`. Without it, each calendar says so.
+- **The wallpapers have new names** that say what each one shows. The installer
+  copies only pictures you don't already have, whatever they are called, so
+  the ones an earlier install left in `~/Pictures/wallpapers` are not doubled;
+  the six new ones in matugen and pywal arrive beside them.
+- **Spotify's theme** comes through `spicetify-cli`, which the installer now
+  adds with the Lucid look. Spicetify can only theme a Spotify that has started
+  once, and Spotify's folder has to be yours: the installer asks before it runs
+  `sudo chown`, and for a Spotify that has never started it says what to run
+  after the first start. A Spotify update brings its own look back until the
+  next `spicetify apply`.
+- **Importing a colour scheme from a git link** needs `git`, which the
+  installer now adds too.
+
 ## v1.21.1 — 2026-11-22
 
 **The lock screen, made yours, and Lucid in your language.** The lock screen

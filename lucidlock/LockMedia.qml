@@ -81,6 +81,11 @@ WidgetBase {
         }
     }
     property real livePos: 0
+    // the position as last handed over, and when: the ring coasts on from this
+    // copy. player.position itself is already the current position whenever it
+    // is read, so coasting on from it counted the time since then twice: the
+    // ring ran on at double speed and snapped back at every poll, once a second
+    property real posBase: 0
     property double posStamp: 0
     readonly property real progress: lm.length > 0 ? Math.min(1, lm.livePos / lm.length) : 0
 
@@ -98,7 +103,8 @@ WidgetBase {
     Connections {
         function onPositionChanged() {
             lm.posStamp = Date.now();
-            lm.livePos = lm.player.position;
+            lm.posBase = lm.player.position;
+            lm.livePos = lm.posBase;
         }
 
         target: lm.player
@@ -121,7 +127,7 @@ WidgetBase {
         running: Lockscreen.live && lm.playing && lm.style !== "compact"
         interval: 50
         repeat: true
-        onTriggered: lm.livePos = Math.min(lm.length, lm.player.position + (Date.now() - lm.posStamp) / 1000)
+        onTriggered: lm.livePos = Math.min(lm.length, lm.posBase + (Date.now() - lm.posStamp) / 1000)
     }
 
     // ── card ────────────────────────────────────────────────────────────────
@@ -418,61 +424,23 @@ WidgetBase {
                     onClicked: lm.player.previous()
                 }
 
-                // play on the cover's own shape; a pause rounds it to a circle
-                Item {
+                // play on the cover's own shape, turning with it; a pause rounds
+                // it to a circle, and a press squares it up
+                PlayButton {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.dp(104)
                     height: Theme.dp(104)
-                    scale: playTap.pressed ? 0.92 : (playHover.hovered ? 1.04 : 1)
-
-                    MaterialShape {
-                        anchors.fill: parent
-                        shape: "cookie9"
-                        to: "circle"
-                        morph: lm.playing ? 0 : 1
-                        spin: deckArt.spin
-                        color: playHover.hovered ? Theme.accentHover : Theme.accent
-
-                        Behavior on morph {
-                            NumberAnimation {
-                                duration: Theme.ms(420)
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveFastSpatial
-                            }
-
-                        }
-
-                    }
-
-                    LockGlyph {
-                        anchors.centerIn: parent
-                        name: lm.playing ? "pause" : "play"
-                        size: Theme.dp(44)
-                        color: Theme.fgAccent
-                    }
-
-                    HoverHandler {
-                        id: playHover
-
-                        enabled: !lm.editing
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        id: playTap
-
-                        enabled: !!lm.player && lm.player.canTogglePlaying && !lm.editing
-                        onTapped: lm.player.togglePlaying()
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Theme.ms(160)
-                            easing.type: Easing.OutCubic
-                        }
-
-                    }
-
+                    playing: lm.playing
+                    pausedShape: "circle"
+                    playingShape: "cookie9"
+                    spin: deckArt.spin
+                    hoverScale: 1.04
+                    color: Theme.accent
+                    glyphColor: Theme.fgAccent
+                    glyphSize: Math.round(Theme.dp(44) * 1.1)
+                    actionable: !!lm.player && lm.player.canTogglePlaying && !lm.editing
+                    swallowDisabled: !lm.editing
+                    onClicked: lm.player.togglePlaying()
                 }
 
                 LockIconButton {

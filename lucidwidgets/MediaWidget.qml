@@ -133,6 +133,8 @@ WidgetBody {
     }
 
     Behavior on ink {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durSlowEffects
         }
@@ -140,6 +142,8 @@ WidgetBody {
     }
 
     Behavior on inkAccent {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durSlowEffects
         }
@@ -147,6 +151,8 @@ WidgetBody {
     }
 
     Behavior on fgInkAccent {
+        enabled: !Theme.paletteSwap
+
         ColorAnimation {
             duration: Theme.durSlowEffects
         }
@@ -281,52 +287,21 @@ WidgetBody {
             onClicked: w.skip(-1)
         }
 
-        Rectangle {
+        PlayButton {
             anchors.verticalCenter: parent.verticalCenter
             width: tr.big * 1.3
             height: tr.big
-            radius: playTap.pressed ? tr.big * 0.28 : tr.big / 2
+            playing: w.playing
+            heldRadius: tr.big * 0.28
             color: w.inkAccent
+            glyphColor: w.fgInkAccent
+            glyphSize: tr.big * 0.5
             opacity: w.has ? 1 : 0.4
             // the state layer alone barely shows on a saturated fill, so the pill
             // swells under the pointer as well
-            scale: playTap.pressed ? 0.96 : (playTap.containsMouse ? 1.05 : 1)
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.durFastSpatial
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.curveFastSpatial
-                }
-
-            }
-
-            Behavior on radius {
-                NumberAnimation {
-                    duration: Theme.durFastSpatial
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.curveDefaultSpatial
-                }
-
-            }
-
-            Icon {
-                anchors.centerIn: parent
-                name: w.playing ? "pause" : "play_arrow"
-                size: tr.big * 0.5
-                fill: 1
-                color: w.fgInkAccent
-            }
-
-            StateLayer {
-                id: playTap
-
-                radius: parent.radius
-                tint: w.fgInkAccent
-                disabled: !w.has
-                onClicked: w.toggle()
-            }
-
+            hoverScale: 1.05
+            actionable: w.has
+            onClicked: w.toggle()
         }
 
         IconButton {
@@ -341,7 +316,7 @@ WidgetBody {
     }
 
     // play and pause on a shape: round while it waits, squared off while it plays
-    component PlayShape: Item {
+    component PlayShape: PlayButton {
         id: ps
 
         property real size: Theme.dp(56)
@@ -349,53 +324,15 @@ WidgetBody {
         width: ps.size
         height: ps.size
         opacity: w.has ? 1 : 0.4
-
-        MaterialShape {
-            anchors.fill: parent
-            shape: "circle"
-            to: "square"
-            morph: w.playing ? 1 : 0
-            color: w.inkAccent
-            scale: psArea.pressed ? 0.92 : (psArea.containsMouse ? 1.06 : 1)
-
-            Behavior on morph {
-                NumberAnimation {
-                    duration: Theme.durDefaultSpatial
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.curveStandard
-                }
-
-            }
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.durFastSpatial
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.curveFastSpatial
-                }
-
-            }
-
-        }
-
-        Icon {
-            anchors.centerIn: parent
-            name: w.playing ? "pause" : "play_arrow"
-            size: Math.round(ps.size * 0.46)
-            fill: 1
-            color: w.fgInkAccent
-        }
-
-        MouseArea {
-            id: psArea
-
-            anchors.fill: parent
-            enabled: w.has
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: w.toggle()
-        }
-
+        playing: w.playing
+        pausedShape: "circle"
+        playingShape: "square"
+        hoverScale: 1.06
+        color: w.inkAccent
+        glyphColor: w.fgInkAccent
+        glyphSize: Math.round(ps.size * 0.46)
+        actionable: w.has
+        onClicked: w.toggle()
     }
 
     // a skip on a small circle that blooms into a cookie under the pointer
@@ -689,7 +626,7 @@ WidgetBody {
 
         }
 
-        Rectangle {
+        PlayButton {
             id: artPlay
 
             anchors.right: parent.right
@@ -698,35 +635,12 @@ WidgetBody {
             anchors.bottomMargin: Theme.dp(14)
             width: Theme.dp(48)
             height: Theme.dp(48)
-            radius: artTap.pressed ? Theme.dp(14) : Theme.dp(24)
+            playing: w.playing
+            hoverScale: 1.05
             color: w.inkAccent
-            scale: artTap.pressed ? 0.96 : (artTap.containsMouse ? 1.05 : 1)
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.durFastSpatial
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.curveFastSpatial
-                }
-
-            }
-
-            Icon {
-                anchors.centerIn: parent
-                name: w.playing ? "pause" : "play_arrow"
-                size: Theme.dp(26)
-                fill: 1
-                color: w.fgInkAccent
-            }
-
-            StateLayer {
-                id: artTap
-
-                radius: parent.radius
-                tint: w.fgInkAccent
-                onClicked: w.toggle()
-            }
-
+            glyphColor: w.fgInkAccent
+            glyphSize: Theme.dp(26)
+            onClicked: w.toggle()
         }
 
         Rectangle {
@@ -791,14 +705,17 @@ WidgetBody {
             color: w.inkFaint
         }
 
-        Rectangle {
+        PlayButton {
             anchors.centerIn: parent
             width: Theme.dp(56)
             height: Theme.dp(56)
-            radius: discTap.pressed ? Theme.dp(16) : Theme.dp(28)
+            playing: w.playing
             color: w.inkAccent
+            glyphColor: w.fgInkAccent
+            glyphSize: Theme.dp(30)
             opacity: w.hovered || !w.playing ? 1 : 0
             scale: w.hovered || !w.playing ? 1 : 0.7
+            onClicked: w.toggle()
 
             Behavior on opacity {
                 NumberAnimation {
@@ -814,22 +731,6 @@ WidgetBody {
                     easing.bezierCurve: Theme.curveFastSpatial
                 }
 
-            }
-
-            Icon {
-                anchors.centerIn: parent
-                name: w.playing ? "pause" : "play_arrow"
-                size: Theme.dp(30)
-                fill: 1
-                color: w.fgInkAccent
-            }
-
-            StateLayer {
-                id: discTap
-
-                radius: parent.radius
-                tint: w.fgInkAccent
-                onClicked: w.toggle()
             }
 
         }

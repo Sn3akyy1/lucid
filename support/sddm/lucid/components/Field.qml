@@ -474,7 +474,7 @@ Item {
         anchors.left: leading.right
         anchors.leftMargin: Theme.dp(10)
         anchors.verticalCenter: parent.verticalCenter
-        text: !Lock.needsPassword ? "Press Enter to sign in" : (Lock.fingerprint ? "Touch the sensor or type" : "Type to sign in")
+        text: !Lock.needsPassword ? Lock.tr("Press Enter to sign in") : (Lock.fingerprint ? Lock.tr("Touch the sensor or type") : Lock.tr("Type to sign in"))
         color: Theme.subtext
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBodyMd
@@ -497,7 +497,7 @@ Item {
         anchors.rightMargin: Theme.dp(12)
         anchors.verticalCenter: parent.verticalCenter
         transformOrigin: Item.Left
-        text: !Lock.needsPassword ? "No password needed" : (Lock.fingerprint ? "Password or fingerprint" : "Password")
+        text: !Lock.needsPassword ? Lock.tr("No password needed") : (Lock.fingerprint ? Lock.tr("Password or fingerprint") : Lock.tr("Password"))
         color: Lock.focused ? Theme.subtext : Theme.subtextDim
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBodyLg

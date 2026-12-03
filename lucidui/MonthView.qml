@@ -236,6 +236,8 @@ Item {
                             color: c.isSelected && !c.modelData.today ? month.pickFill : "transparent"
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durFastEffects
                                 }

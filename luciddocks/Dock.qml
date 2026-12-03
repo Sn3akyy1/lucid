@@ -231,10 +231,10 @@ PanelWindow {
             }
         }
         for (const ws of spaces) {
-            if (!ws || !ws.toplevels)
+            if (!ws)
                 continue;
 
-            for (const t of ws.toplevels.values) {
+            for (const t of Monitors.windowsOn(ws)) {
                 const o = t.lastIpcObject;
                 // no ipc data until the refresh an open event triggers
                 if (!o || !o.at || !o.size || o.hidden)
@@ -621,7 +621,7 @@ PanelWindow {
 
     readonly property var clientsData: {
         var out = [];
-        var tl = Hyprland.toplevels.values;
+        var tl = Monitors.windows;
         for (var i = 0; i < tl.length; i++) {
             var o = tl[i].lastIpcObject;
             if (o && o.class)
@@ -701,6 +701,10 @@ PanelWindow {
         }
 
         function onLauncherContentScaleChanged() {
+            dockWindow.rebuildResults();
+        }
+
+        function onLauncherRowsChanged() {
             dockWindow.rebuildResults();
         }
 
@@ -947,7 +951,13 @@ PanelWindow {
     readonly property real maxDockWidth: dockWindow.screen ? dockWindow.screen.width : 1920
     property real dragHeadroom: Theme.dp(220)
 
-    readonly property int menuMaxHeight: Theme.dp(610)
+    // the results Settings -> Launcher -> Rows asks for, each at its tallest (two
+    // lines), so the count runs out before the room does
+    readonly property real menuRowsRoom: Math.max(1, Prefs.launcherRows) * (Prefs.launcherRowTwo + Prefs.launcherRowGap) - Prefs.launcherRowGap + Prefs.launcherListPad
+    // the surface: the screen's height, the drag headroom included. fixed, not
+    // fitted to the rows: hyprland animates a layer that changes size, so a
+    // surface following the rows slid the whole dock on every step of it
+    readonly property int menuMaxHeight: Math.round((dockWindow.screen ? dockWindow.screen.height : 1080) - dockWindow.dragHeadroom)
     // how much of the panel is chrome, not results
     readonly property int panelPadding: Theme.dp(36)
     readonly property int wallCardCount: 5
@@ -1025,8 +1035,8 @@ PanelWindow {
     }
     property real resultsHeight: 0
     property int resultCount: 0
-    // two rows short of the surface's height, so the wallpaper tiles keep their room
-    readonly property real menuContentMax: dockWindow.menuMaxHeight - 2 * (Prefs.launcherRowOne + Prefs.launcherRowGap) - dockWindow.panelPadding - Prefs.launcherChromeH
+    // the rows asked for, or what the screen leaves once it is out of room
+    readonly property real menuContentMax: Math.min(dockWindow.menuRowsRoom, dockWindow.menuMaxHeight - dockWindow.panelPadding - Prefs.launcherChromeH)
     // with no rows the panel is as tall as the empty state, not a fixed floor that cut it
     readonly property real menuContentMin: dockWindow.resultsHeight > 0 || !launcherLoader.item ? Theme.dp(70) : Math.max(Theme.dp(70), launcherLoader.item.emptyHeight)
     readonly property real menuHeight: {
@@ -1804,14 +1814,15 @@ PanelWindow {
     }
 
     // must agree with LauncherList.rowHeight()
-    // a longer list ends with the row that passes the limit, whole: rows come in
-    // several heights, so no fixed height lands on the edge of one
+    // a longer list ends on a whole row: the last of the results Settings asks
+    // for (headings are not counted), or the one that runs past the room left
     function measure(rows) {
         if (rows.length === 0)
             return 0;
 
         var gap = Prefs.launcherRowGap;
         var h = 0;
+        var results = 0;
         for (var i = 0; i < rows.length; i++) {
             if (rows[i].kind === "header")
                 h += Prefs.launcherRowHeader;
@@ -1819,9 +1830,13 @@ PanelWindow {
                 h += Prefs.launcherRowCalc;
             else
                 h += rows[i].subtitle !== "" ? Prefs.launcherRowTwo : Prefs.launcherRowOne;
-            if (h >= dockWindow.menuContentMax && rows[i].kind !== "header")
-                return h;
+            if (rows[i].kind !== "header") {
+                results++;
+                // only while more follow: a list that fits keeps its bottom margin
+                if (i < rows.length - 1 && (results >= Prefs.launcherRows || h >= dockWindow.menuContentMax))
+                    return h;
 
+            }
             h += gap;
         }
         // that last gap was one too many; the pad is the view's bottom margin

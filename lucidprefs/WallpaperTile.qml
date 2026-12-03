@@ -4,7 +4,7 @@ import Quickshell.Widgets
 import qs
 import qs.lucidui
 
-// one wallpaper in Settings -> Theme: a picture, or a video's first frame
+// one wallpaper in Settings -> Theme or edit mode's sheet: a picture, or a video's first frame
 Rectangle {
     id: tile
 
@@ -14,6 +14,8 @@ Rectangle {
     required property string thumb
     property bool live: false
     property bool selected: false
+    // with the trash button on hover
+    property bool removable: true
 
     signal picked()
 
@@ -90,7 +92,7 @@ Rectangle {
     Rectangle {
         id: delBtn
 
-        readonly property bool active: tileArea.containsMouse || delArea.containsMouse
+        readonly property bool active: tile.removable && (tileArea.containsMouse || delArea.containsMouse)
 
         width: Theme.dp(28)
         height: Theme.dp(28)
@@ -120,6 +122,8 @@ Rectangle {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durQuick
             }

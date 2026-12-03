@@ -7,6 +7,7 @@ Item {
 
     property real value: 0
     property color color: Theme.accent
+    property color trackColor: Theme.bgHigh
     readonly property real frac: Math.max(0, Math.min(1, bar.value / 100))
     readonly property int gap: Theme.dp(4)
     readonly property int dot: Theme.dp(4)
@@ -39,7 +40,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: bar.dot + bar.gap
         radius: height / 2
-        color: Theme.bgHigh
+        color: bar.trackColor
         visible: width > 0
     }
 

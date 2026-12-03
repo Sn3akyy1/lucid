@@ -241,6 +241,23 @@ Column {
         }
 
         SettingRow {
+            title: I18n.tr("Always-on display")
+            resetKey: "aodEnabled"
+            enabled: Prefs.idleScreenOff
+            disabledReason: I18n.tr("Turning the screen off is off.")
+            description: I18n.tr("Rather than going dark, the screen dozes on the time, the date and what came in, dim on black, until you come back.")
+
+            M3Switch {
+                checked: Prefs.aodEnabled
+                enabled: Prefs.idleScreenOff
+                onToggled: (v) => {
+                    return Prefs.aodEnabled = v;
+                }
+            }
+
+        }
+
+        SettingRow {
             title: I18n.tr("Suspend")
             resetKey: "idleSuspend"
             description: I18n.tr("Sleeps the whole machine. Everything stops until you press a key.")

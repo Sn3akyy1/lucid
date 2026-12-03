@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # render-templates.sh <colours.json> <dark|light> <source> [--skip <output>]...
 # render-templates.sh <colours.json> <dark|light> <source> --only-output <output>
+#                     [--shell-to <file>]
 # render-templates.sh --again [--only <name>]
 #
 # renders every template in the matugen config from one set of colours: the
@@ -28,6 +29,11 @@
 #     the record, the kept colours and hyprland alone. set-wallpaper.sh puts
 #     the shell's palette up with it while a wallpaper is browsed, then renders
 #     everything once the browsing stops
+#   - --shell-to renders the shell's own palette into another file instead of
+#     the one the shell reads, the record still saying where it belongs.
+#     set-wallpaper.sh puts that file up itself, under its palette lock, and
+#     only when it changed, so an older picture's render can never land over
+#     a newer picture's palette
 #
 # runs are serialised, so after two quick changes of theme or wallpaper the
 # older run can never finish last and leave its colours behind.
@@ -36,12 +42,13 @@
 
 set -uo pipefail
 
-USAGE="usage: render-templates.sh <colours.json> <dark|light> <source> [--skip <output>]...
-       render-templates.sh <colours.json> <dark|light> <source> --only-output <output>
+USAGE="usage: render-templates.sh <colours.json> <dark|light> <source> [--skip <output>]... [--shell-to <file>]
+       render-templates.sh <colours.json> <dark|light> <source> --only-output <output> [--shell-to <file>]
        render-templates.sh --again [--only <name>]"
 AGAIN=0
 ONLY=""
 ONLY_OUTPUT=""
+SHELL_TO=""
 SKIP=()
 if [[ "${1:-}" == "--again" ]]; then
     AGAIN=1
@@ -67,6 +74,12 @@ while (( $# )); do
     --only-output)
         [[ $# -ge 2 && $AGAIN == 0 ]] || { echo "$USAGE" >&2; exit 1; }
         ONLY_OUTPUT="${2/#\~/$HOME}"
+        shift 2
+        ;;
+    --shell-to)
+        # written into the template's config as a toml literal string
+        [[ $# -ge 2 && $AGAIN == 0 && "$2" == /* && "$2" != *\'* && "$2" != *$'\n'* ]] || { echo "$USAGE" >&2; exit 1; }
+        SHELL_TO="$2"
         shift 2
         ;;
     *)
@@ -218,9 +231,14 @@ while IFS=$'\037' read -r i name input output; do
     else
         # beside the real config, so relative paths in it resolve the same
         one=$(mktemp "$CFG_DIR/.lucid-template-XXXXXX.toml")
-        cat "$WORK/common" "$WORK/t$i" > "$one"
         src="$APPS"
         [[ "$out" == "$SHELL_OUT" ]] && src="$COLOURS"
+        if [[ "$out" == "$SHELL_OUT" && -n "$SHELL_TO" ]]; then
+            awk -v to="$SHELL_TO" '/^[ \t]*output_path[ \t]*=/ { print "output_path = \047" to "\047"; next } { print }' \
+                "$WORK/t$i" | cat "$WORK/common" - > "$one"
+        else
+            cat "$WORK/common" "$WORK/t$i" > "$one"
+        fi
         if report=$(matugen -c "$one" json "$src" -m "$MODE" 2>&1); then
             [[ "$out" == "$HOME/.config/hypr/"* ]] && HYPR=1
             [[ "$out" == "$HOME/.config/gtk-4.0/"* ]] && GTK=1
@@ -264,7 +282,17 @@ else
         > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 fi
 
-(( HYPR )) && { hyprctl reload &>/dev/null || true; }
+# in turn with the pointer's setcursors, which are recolouring it right now: a
+# reload can set the cursor plugin loading its copy of the theme, and a
+# setcursor meanwhile takes Hyprland down (#142)
+if (( HYPR )); then
+    ct="$HOME/.config/quickshell/lucidprefs/cursortheme.py"
+    if [[ -f "$ct" ]] && command -v python3 &>/dev/null; then
+        python3 "$ct" reload &>/dev/null || true
+    else
+        hyprctl reload &>/dev/null || true
+    fi
+fi
 
 # gtk4 and libadwaita reread ~/.config/gtk-4.0/gtk.css when the colour scheme
 # changes, so flip it and back (apply-theme.sh does the same for its own write)

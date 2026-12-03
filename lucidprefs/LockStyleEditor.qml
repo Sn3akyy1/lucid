@@ -20,7 +20,8 @@ Item {
     property bool typing: false
     // the side sheet with every slot in it, opened from the bar
     property bool widgetsOpen: LockStyle.editorSheet === "widgets"
-    property bool stylesOpen: false
+    // up from the start when the editor was opened to change the style
+    property bool stylesOpen: LockStyle.editorSheet === "styles"
     // closing with changes asks first
     property bool confirming: false
     readonly property var stage: lp.surface.stage
@@ -654,9 +655,11 @@ Item {
     Item {
         id: strip
 
-        x: lp.x
+        // the room the card is centred in, not the card: ten styles in a row
+        // stay big enough to tell apart
+        x: ed.gutter
         y: ed.height - ed.footH - ed.stripH + Theme.dp(10)
-        width: lp.width
+        width: ed.width - ed.gutter * 2 - ed.sideK * (ed.sheetW + Theme.dp(24))
         height: thumbs.height
         opacity: ed.k * ed.stylesK * (1 - ed.dragK)
         visible: opacity > 0.01
@@ -745,6 +748,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(140)
             }
@@ -793,6 +798,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.ms(140)
             }

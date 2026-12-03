@@ -244,6 +244,28 @@ FocusScope {
         onTriggered: pane.quiet = false
     }
 
+    // each tab keeps its place. a switch swaps the model, which throws the view
+    // to the top: nothing is saved until the new tab's place is back
+    property var placeOf: null
+
+    function restorePlace() {
+        var t = pane.tab;
+        if (!t)
+            return ;
+
+        var v = pane.view;
+        v.contentY = Math.min(t.scrollY, Math.max(0, v.contentHeight - v.height));
+        pane.placeOf = t;
+    }
+
+    onTabChanged: {
+        coast.stop();
+        glide.stop();
+        pane.placeOf = null;
+        Qt.callLater(pane.restorePlace);
+    }
+    Component.onCompleted: Qt.callLater(pane.restorePlace)
+
     Connections {
         function onClearingChanged() {
             if (pane.tab.clearing) {
@@ -723,7 +745,7 @@ FocusScope {
         cacheBuffer: Theme.dp(400)
         boundsBehavior: Flickable.StopAtBounds
         onContentYChanged: {
-            if (pane.tab && pane.grid)
+            if (pane.tab && pane.grid && pane.placeOf === pane.tab)
                 pane.tab.scrollY = contentY;
 
         }
@@ -853,7 +875,7 @@ FocusScope {
             cacheBuffer: Theme.dp(600)
             boundsBehavior: Flickable.StopAtBounds
             onContentYChanged: {
-                if (pane.tab && !pane.grid)
+                if (pane.tab && !pane.grid && pane.placeOf === pane.tab)
                     pane.tab.scrollY = contentY;
 
             }

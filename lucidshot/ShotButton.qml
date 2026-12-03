@@ -55,6 +55,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durDefaultEffects
             }
@@ -85,10 +87,12 @@ Item {
 
     }
 
-    Icon {
+    // pause and carry on turn into each other; any other change cuts
+    SwapIcon {
         visible: b.dot.a === 0
         anchors.centerIn: parent
         name: b.icon
+        turns: ["play_arrow", "pause"]
         size: Theme.dp(24)
         fill: b.checked ? 1 : 0
         color: b.disabled ? Theme.alpha(Theme.text, Theme.disabledContent) : (b.checked ? b.activeInk : b.ink)

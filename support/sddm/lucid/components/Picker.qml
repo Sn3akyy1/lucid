@@ -9,8 +9,9 @@ import QtQuick.Effects
 // list out from under the pointer.
 // drawn to m3 expressive's vertical menu (androidx SegmentedMenuTokens and
 // StandardMenuTokens): groups on surface container low, 2dp apart, 4dp inset;
-// 44dp items with 16dp sides; the group in use rounds to 24dp, the rest sit at
-// 8dp; items 4dp inside, 12dp on the group's outer corners and when selected;
+// 44dp items with 16dp sides; every group rounds to 24dp, so "other account"
+// matches the accounts above it; items 4dp inside, 12dp on the group's outer
+// corners and when selected;
 // selected on the tertiary container; supporting text on the right in label small
 Item {
     id: pk
@@ -43,8 +44,7 @@ Item {
     readonly property real iconSize: Theme.dp(20)
     readonly property int itemOuter: Theme.rad(12)
     readonly property int itemInner: Theme.rad(4)
-    readonly property int groupActive: Theme.rad(24)
-    readonly property int groupRest: Theme.rad(8)
+    readonly property int groupRadius: Theme.rad(24)
     // "other account" is a group of its own, after the listed ones
     readonly property bool twoGroups: pk.users && pk.accounts > 0
     readonly property int firstCount: pk.twoGroups ? pk.accounts : pk.count
@@ -107,7 +107,7 @@ Item {
     function titleOf(i) {
         if (pk.users) {
             if (i >= pk.accounts)
-                return "Other account";
+                return Lock.tr("Other account");
 
             var a = Lock.accounts[i];
             return a ? Lock.nameOf(a) : "";
@@ -122,7 +122,7 @@ Item {
             return "";
 
         if (i >= pk.accounts)
-            return "Sign in with a username";
+            return Lock.tr("Sign in with a username");
 
         var a = Lock.accounts[i];
         if (!a)
@@ -133,7 +133,7 @@ Item {
             bits.push(a.name);
 
         if (!a.needsPassword)
-            bits.push("No password");
+            bits.push(Lock.tr("No password"));
 
         return bits.join(" · ");
     }
@@ -417,27 +417,17 @@ Item {
                 Repeater {
                     model: pk.kind === "" ? 0 : (pk.twoGroups ? 2 : 1)
 
-                    // a group: its own surface, rounder while it holds the row in use
+                    // a group: its own surface, every one as round as the rest
                     Item {
                         id: group
 
                         required property int index
                         readonly property int first: group.index === 0 ? 0 : pk.accounts
                         readonly property int rows: group.index === 0 ? pk.firstCount : 1
-                        readonly property bool active: pk.hi >= group.first && pk.hi < group.first + group.rows
-                        property real r: group.active ? pk.groupActive : pk.groupRest
+                        readonly property real r: pk.groupRadius
 
                         width: parent.width
                         height: pk.groupH(group.rows)
-
-                        Behavior on r {
-                            NumberAnimation {
-                                duration: Theme.ms(320)
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveDefaultSpatial
-                            }
-
-                        }
 
                         // m3 level 2
                         RectangularShadow {

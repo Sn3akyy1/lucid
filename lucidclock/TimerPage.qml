@@ -399,6 +399,8 @@ Item {
         color: Theme.withBlur(card.done ? Theme.errorContainer : Theme.bgTile)
 
         Behavior on color {
+            enabled: !Theme.paletteSwap
+
             ColorAnimation {
                 duration: Theme.durShort
             }
@@ -539,36 +541,19 @@ Item {
                 })
             }
 
-            Rectangle {
+            PlayButton {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.dp(84)
                 height: Theme.dp(56)
-                radius: card.t.running ? Theme.dp(18) : height / 2
+                playing: card.t.running
+                glyph: card.done ? "replay" : (card.t.running ? "pause" : "play_arrow")
+                playingRadius: Theme.dp(18)
                 color: card.done ? Theme.error : Theme.primary
-
-                Icon {
-                    anchors.centerIn: parent
-                    name: card.done ? "replay" : (card.t.running ? "pause" : "play_arrow")
-                    size: Theme.dp(28)
-                    fill: 1
-                    color: card.done ? Theme.fgError : Theme.fgPrimary
-                }
-
-                StateLayer {
-                    radius: parent.radius
-                    tint: Theme.fgPrimary
-                    onClicked: page.app.send(card.done ? "timer.restart" : "timer.toggle", {
-                        "id": card.t.id
-                    })
-                }
-
-                Behavior on radius {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                    }
-
-                }
-
+                glyphColor: card.done ? Theme.fgError : Theme.fgPrimary
+                glyphSize: Theme.dp(28)
+                onClicked: page.app.send(card.done ? "timer.restart" : "timer.toggle", {
+                    "id": card.t.id
+                })
             }
 
             IconButton {

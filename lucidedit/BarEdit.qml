@@ -492,6 +492,8 @@ Item {
                             color: Theme.alpha(Theme.bg, Theme.bg.a * (mark.hot ? 0.9 : 0.55))
 
                             Behavior on color {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durShort
                                 }
@@ -575,6 +577,8 @@ Item {
                         opacity: edit.t
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }
@@ -594,6 +598,8 @@ Item {
                             fillColor: mark.hot && !mark.open ? Theme.alpha(Theme.accent, 0.08) : "transparent"
 
                             Behavior on fillColor {
+                                enabled: !Theme.paletteSwap
+
                                 ColorAnimation {
                                     duration: Theme.durShort
                                 }
@@ -827,6 +833,8 @@ Item {
                         }
 
                         Behavior on color {
+                            enabled: !Theme.paletteSwap
+
                             ColorAnimation {
                                 duration: Theme.durShort
                             }

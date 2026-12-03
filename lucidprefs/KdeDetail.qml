@@ -37,6 +37,8 @@ Column {
             color: backArea.containsMouse ? Theme.bgHover : Theme.bgTile
 
             Behavior on color {
+                enabled: !Theme.paletteSwap
+
                 ColorAnimation {
                     duration: Theme.durQuick
                 }

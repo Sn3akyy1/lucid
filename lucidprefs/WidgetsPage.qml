@@ -1,13 +1,8 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs
 
 Column {
     id: page
-
-    // the map is drawn over this
-    property string wallpaper: ""
 
     spacing: Theme.dp(26)
     // the header switch turns the whole layer off, so the page has nothing left to set
@@ -19,20 +14,6 @@ Column {
             duration: Theme.durShort
         }
 
-    }
-
-    FileView {
-        path: Quickshell.env("HOME") + "/.cache/current_wallpaper"
-        blockLoading: true
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: page.wallpaper = text().trim()
-    }
-
-    WidgetsMap {
-        width: parent.width
-        wallpaper: page.wallpaper
     }
 
     SettingCard {
