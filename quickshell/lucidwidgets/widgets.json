@@ -1,0 +1,213 @@
+{
+  "nextId": 93,
+  "boardFull": true,
+  "laidScale": 1,
+  "preset": "",
+  "saved": [
+    {
+      "id": "user-mx68rfxa",
+      "name": "anzu",
+      "refW": 1920,
+      "refH": 1080,
+      "refScale": 1,
+      "saved": 1796222941534,
+      "cards": [
+        {
+          "uid": "w79",
+          "type": "clock",
+          "variant": "stack",
+          "at": "mr",
+          "x": 1735,
+          "y": 110,
+          "w": 220,
+          "h": 236,
+          "zoom": 0.75,
+          "stretch": false,
+          "pinned": false,
+          "opts": {
+            "hourMode": "auto",
+            "seconds": false,
+            "dot": true,
+            "showDate": true,
+            "shape": "cookie9",
+            "zones": "eu",
+            "tone": "surface"
+          }
+        },
+        {
+          "uid": "w82",
+          "type": "media",
+          "variant": "card",
+          "at": "mr",
+          "x": 1684,
+          "y": 303,
+          "w": 288,
+          "h": 435,
+          "zoom": 0.75,
+          "stretch": false,
+          "pinned": false,
+          "opts": {
+            "artTint": true,
+            "showProgress": true,
+            "scroll": true,
+            "tone": "surface"
+          }
+        },
+        {
+          "uid": "w90",
+          "type": "calendar",
+          "variant": "week",
+          "at": "tl",
+          "x": 20,
+          "y": 110,
+          "w": 300,
+          "h": 132,
+          "zoom": 1,
+          "stretch": false,
+          "pinned": false,
+          "opts": {
+            "showMonthName": true,
+            "tone": "auto"
+          }
+        },
+        {
+          "uid": "w92",
+          "type": "thermal",
+          "variant": "detail",
+          "at": "tl",
+          "x": 20,
+          "y": 258,
+          "w": 308,
+          "h": 236,
+          "zoom": 1,
+          "stretch": false,
+          "pinned": false,
+          "opts": {
+            "showFans": true,
+            "showControls": true,
+            "interval": "2",
+            "tone": "auto"
+          }
+        }
+      ]
+    }
+  ],
+  "last": [
+    {
+      "uid": "w12",
+      "type": "visualiser",
+      "variant": "bars",
+      "wx": 0,
+      "wy": 940,
+      "bw": 1920,
+      "bh": 140,
+      "pinned": true,
+      "zoom": 1,
+      "zOrder": 73,
+      "screenName": "",
+      "opts": {
+        "density": "fine",
+        "tint": "accent",
+        "frost": true,
+        "rounded": true,
+        "flip": false,
+        "idleFade": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w47",
+      "type": "media",
+      "variant": "art",
+      "wx": 40,
+      "wy": 100,
+      "bw": 244,
+      "bh": 244,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 74,
+      "screenName": "",
+      "opts": {
+        "artTint": true,
+        "showProgress": true,
+        "scroll": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w50",
+      "type": "notes",
+      "variant": "sticky",
+      "wx": 40,
+      "wy": 360,
+      "bw": 244,
+      "bh": 244,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 77,
+      "screenName": "",
+      "opts": {
+        "tint": "tertiary",
+        "edited": 0,
+        "text": "",
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w48",
+      "type": "palette",
+      "variant": "swatches",
+      "wx": 300,
+      "wy": 100,
+      "bw": 300,
+      "bh": 232,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 75,
+      "screenName": "",
+      "opts": {
+        "showHex": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w49",
+      "type": "palette",
+      "variant": "ramp",
+      "wx": 347,
+      "wy": 267,
+      "bw": 300,
+      "bh": 140,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 76,
+      "screenName": "",
+      "opts": {
+        "showHex": true,
+        "tone": "auto"
+      }
+    }
+  ],
+  "stash": [
+    {
+      "uid": "w50",
+      "type": "notes",
+      "variant": "sticky",
+      "wx": 1646,
+      "wy": 112,
+      "bw": 244,
+      "bh": 244,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 155,
+      "screenName": "",
+      "opts": {
+        "tint": "tertiary",
+        "edited": 0,
+        "text": "",
+        "tone": "auto"
+      }
+    }
+  ],
+  "instances": []
+}

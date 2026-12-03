@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# print — opens print, lucid's printers app: your printers, what they are
+# printing, adding one and its options. a running one gets it over ipc, so the
+# window shows at once; otherwise one is started first. it goes five minutes
+# after its window closes
+#
+#   print [add|scan|options:<queue>|lamp:<queue>]   the window, or straight to
+#                          adding a printer, scanning, or one printer's page
+#   print --background     start without a window, to give notices (at login)
+#   print --install        write the desktop entry for this copy
+#   print --quit           stop the running one
+#   print --quit-if-idle   stop it unless its window is open
+
+set -u
+
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+entry=$(dirname "$here")/print.qml
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+apps=$data/applications
+# the window's wayland app id, for window rules and the dock. quickshell reads it
+# before an `//@ pragma Env` line is applied, so it has to come from here
+export QS_APP_ID=lucid.print
+
+# the shell's own trim (launch-shell.sh): with no nvidia module loaded, nvidia's
+# egl driver is 88mb of nothing
+if [[ -z ${__EGL_VENDOR_LIBRARY_FILENAMES:-} && ! -r /proc/driver/nvidia/version && -d /usr/share/glvnd/egl_vendor.d ]]; then
+    keep=$(find /usr/share/glvnd/egl_vendor.d -name '*.json' ! -name '*nvidia*' 2>/dev/null | sort | paste -sd:)
+    if [[ -n $keep ]]; then
+        export __EGL_VENDOR_LIBRARY_FILENAMES=$keep
+    fi
+fi
+
+running() {
+    qs ipc -p "$entry" call -- print count &>/dev/null
+}
+
+install_entry() {
+    mkdir -p "$apps"
+    cat > "$apps/lucid.print.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Print
+Name[es]=Impresoras
+GenericName=Printers
+GenericName[es]=Impresoras y escáner
+Comment=Your printers, what they are printing, adding one and its options, and scanning
+Comment[es]=Tus impresoras, lo que están imprimiendo, agregar una, sus opciones y escanear
+Exec="$here/print"
+Icon=$here/print.svg
+Terminal=false
+Categories=Settings;HardwareSettings;Printing;
+Keywords=printer;print;printing;cups;queue;ink;scanner;scan;paper;
+Keywords[es]=impresora;imprimir;cola;tinta;escáner;escanear;papel;
+StartupNotify=true
+StartupWMClass=lucid.print
+Actions=add;scan;
+
+[Desktop Action add]
+Name=Add a printer
+Name[es]=Agregar impresora
+Exec="$here/print" add
+
+[Desktop Action scan]
+Name=Scan
+Name[es]=Escanear
+Exec="$here/print" scan
+DESKTOP
+    update-desktop-database -q "$apps" 2>/dev/null || true
+}
+
+page=""
+for arg in "$@"; do
+    case $arg in
+        --install) install_entry; exit 0 ;;
+        --quit) exec qs kill -p "$entry" ;;
+        --quit-if-idle)
+            open=$(qs ipc -p "$entry" call -- print count 2>/dev/null) || exit 0
+            if [[ $open == 0 ]]; then
+                qs kill -p "$entry" >/dev/null
+            fi
+            exit 0
+            ;;
+        --help|-h) sed -n '2,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --background)
+            running && exit 0
+            PRINT_BACKGROUND=1 setsid qs -p "$entry" -n -d &>/dev/null < /dev/null &
+            exit 0
+            ;;
+        add|home|scan|options:*|lamp:*) page=$arg ;;
+        *) echo "print: no page called '$arg'" >&2; exit 2 ;;
+    esac
+done
+
+# two launches at once must not both start one
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/lucid-print.lock"
+flock -w 10 9 || true
+
+if running; then
+    exec qs ipc -p "$entry" call -- print open "$page" 9>&- >/dev/null
+fi
+
+# 9>&-: print must not inherit the lock, or it holds it for as long as it runs
+PRINT_PAGE=$page qs -p "$entry" -n -d 9>&- &>/dev/null
+
+# hold the lock until it answers, so a launch waiting on it finds it running
+for _ in $(seq 60); do
+    running && exit 0
+    sleep 0.1
+done
+exit 0

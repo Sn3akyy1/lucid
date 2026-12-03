@@ -1,0 +1,60 @@
+{
+    "pinnedApps": [
+        {
+            "appId": "kitty",
+            "appKey": "kitty",
+            "command": "kitty",
+            "iconName": "kitty",
+            "name": "kitty"
+        },
+        {
+            "appId": "lucid.lumen",
+            "appKey": "pinned-lucid.lumen-1796283593599-7",
+            "command": "\"/home/anzu/.config/quickshell/lucidlumen/lumen\"",
+            "iconName": "/home/anzu/.config/quickshell/lucidlumen/lumen.svg",
+            "name": "Lumen"
+        },
+        {
+            "appId": "org.quickshell",
+            "appKey": "pinned-org.quickshell-1795968175484-5",
+            "command": "qs ipc call settings open",
+            "iconName": "/home/anzu/.config/quickshell/lucidprefs/settings.svg",
+            "name": "Lucid Settings"
+        },
+        {
+            "appId": "zen",
+            "appKey": "pinned-zen-1796127826403-6",
+            "command": "/opt/zen-browser-bin/zen-bin",
+            "iconName": "zen-browser",
+            "name": "Zen Browser"
+        },
+        {
+            "appId": "antigravity-ide",
+            "appKey": "pinned-antigravity-ide-1796133380007-7",
+            "command": "/usr/bin/antigravity-ide",
+            "iconName": "antigravity-ide",
+            "name": "Antigravity IDE"
+        },
+        {
+            "appId": "vesktop",
+            "appKey": "vesktop",
+            "command": "/usr/bin/vesktop",
+            "iconName": "vesktop",
+            "name": "Vesktop"
+        },
+        {
+            "appId": "VSCodium",
+            "appKey": "codium",
+            "command": "/usr/bin/codium",
+            "iconName": "vscodium",
+            "name": "VSCodium"
+        },
+        {
+            "appId": "org.hp.OmenSpace",
+            "appKey": "pinned-org.hp.omenspace-1795968488196-6",
+            "command": "omen-gui",
+            "iconName": "omenspace",
+            "name": "OMEN SPACE"
+        }
+    ]
+}

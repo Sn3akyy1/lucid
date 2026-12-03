@@ -1,0 +1,30 @@
+{
+    "items": [
+        {
+            "album": "Persona 5 Royal: (Original Soundtrack)",
+            "art": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/74/d6/6f/74d66f98-8f9b-bd87-19e3-70b858e11b5f/PA00095828_1_146359_jacket.jpg/400x400cc.jpg",
+            "artist": "Lyn",
+            "at": 1796010044180,
+            "genre": "Soundtrack",
+            "key": "603685483",
+            "label": "株式会社アトラス",
+            "spotify": "spotify:search:No%20More%20What%20Ifs%20Lyn",
+            "title": "No More What Ifs",
+            "url": "https://www.shazam.com/track/603685483/no-more-what-ifs",
+            "year": "2022"
+        },
+        {
+            "album": "Recipe of revolution",
+            "art": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/69/68/34/69683407-444e-969a-7f21-88658393f181/24UM1IM21085.rgb.jpg/400x400cc.jpg",
+            "artist": "Toaka",
+            "at": 1796008229346,
+            "genre": "J-Pop",
+            "key": "679671343",
+            "label": "Universal Music LLC",
+            "spotify": "spotify:search:Discord-disco%20Toaka",
+            "title": "Discord-disco",
+            "url": "https://www.shazam.com/track/679671343/discord-disco",
+            "year": "2024"
+        }
+    ]
+}
