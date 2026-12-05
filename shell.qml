@@ -877,7 +877,7 @@ ShellRoot {
             })
             // what BarPill looks itself up in, for a right click to its card
             readonly property var moduleById: bar.pillFor
-            readonly property var modules: [workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
+            readonly property var modules: [workspacesMod, mprisMod, sysTrayMod, visualizerMod, clockMod, notifMod, sysMonMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
 
             // which modules switched on have left the bar for now, for the Bar
             // page's arrangement
@@ -1347,6 +1347,16 @@ ShellRoot {
 
             }
 
+            VisualizerPill {
+                id: visualizerMod
+
+                shown: !sysTrayMod.anyOpen
+                hostWindow: bar
+                x: sysTrayMod.x + sysTrayMod.width + Theme.barDp(8)
+                anchors.top: parent.top
+                anchors.topMargin: bar.rowY + bar.liftOf("media")
+            }
+
             SysTray {
                 id: sysTrayMod
 
@@ -1395,6 +1405,16 @@ ShellRoot {
 
             }
 
+            SysMonPill {
+                id: sysMonMod
+
+                popupAlign: bar.alignOf("notifications")
+                hostWindow: bar
+                x: notifMod.x + notifMod.width + Theme.barDp(8)
+                anchors.top: parent.top
+                anchors.topMargin: bar.rowY + bar.liftOf("notifications")
+            }
+
             Notifications {
                 id: notifMod
 
@@ -1402,7 +1422,7 @@ ShellRoot {
                 popupAlign: bar.alignOf("notifications")
 
                 hostWindow: bar
-                x: bar.xOf("notifications")
+                x: bar.xOf("notifications") - sysMonMod.width - Theme.barDp(8)
                 editLifted: bar.dragKey === "notifications"
                 anchors.top: parent.top
                 anchors.topMargin: bar.rowY + bar.liftOf("notifications")
@@ -1755,11 +1775,19 @@ ShellRoot {
                 }
 
                 ModuleRegion {
+                    mod: visualizerMod
+                }
+
+                ModuleRegion {
                     mod: clockMod
                 }
 
                 ModuleRegion {
                     mod: notifMod
+                }
+
+                ModuleRegion {
+                    mod: sysMonMod
                 }
 
                 ModuleRegion {
@@ -2033,6 +2061,16 @@ ShellRoot {
                 ModuleRegion {
                     blur: true
                     mod: notifMod
+                }
+
+                ModuleRegion {
+                    blur: true
+                    mod: sysMonMod
+                }
+
+                ModuleRegion {
+                    blur: true
+                    mod: visualizerMod
                 }
 
                 ModuleRegion {
