@@ -1244,6 +1244,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     install -m755 "$SRC/support/lucid/apply-theme.sh"      "$LUCID_DIR/apply-theme.sh"
     install -m755 "$SRC/support/lucid/render-templates.sh" "$LUCID_DIR/render-templates.sh"
     install -m755 "$SRC/support/lucid/templates.py"       "$LUCID_DIR/templates.py"
+    install -m755 "$SRC/support/lucid/opencode-theme.py"  "$LUCID_DIR/opencode-theme.py"
     install -m755 "$SRC/support/lucid/apply-colour.sh"    "$LUCID_DIR/apply-colour.sh"
     install -m755 "$SRC/support/lucid/wallpaper-colours.sh" "$LUCID_DIR/wallpaper-colours.sh"
     install -m755 "$SRC/support/lucid/wallpaper-mode.sh"  "$LUCID_DIR/wallpaper-mode.sh"
@@ -1457,6 +1458,10 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     add_template qt6ct          "$TPL/qt6ct-colors.conf"       '~/.config/qt6ct/colors/lucid.conf' "cmd:qt6ct" \
                                 'touch -c ~/.config/qt6ct/qt6ct.conf'
     add_template kde            "$TPL/kde-colors.colors"       '~/.local/share/color-schemes/Lucid.colors' "cmd:qt6ct"
+    # opencode reads the theme by name at startup and only looks at themes/
+    # again on SIGUSR2, which the script sends to a running TUI
+    add_template opencode       "$TPL/opencode-theme.json"     '~/.config/opencode/themes/lucid.json' "cmd:opencode" \
+                                'python3 ~/.config/lucid/opencode-theme.py --quiet'
 
     # spotify - Lucid's own spicetify theme. its colours are a template like any
     # other: the hook has spicetify rewrite colors.css in Spotify's folder, and
