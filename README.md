@@ -628,8 +628,8 @@ sets Matugen's style, its contrast and which of the wallpaper's colours to start
 from.
 
 The palette reaches beyond the shell: Hyprland's borders, kitty, starship, GTK,
-Qt and KDE apps (through qt6ct and a colour scheme), Zen, VSCodium and the login
-screen follow it, and any app can through a matugen template:
+Qt and KDE apps (through qt6ct and a colour scheme), Zen, VSCodium, OpenCode and
+the login screen follow it, and any app can through a matugen template:
 
 ```toml
 [templates.myapp]

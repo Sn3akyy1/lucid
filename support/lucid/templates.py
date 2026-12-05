@@ -121,6 +121,8 @@ def catalog():
         ("kde", "KDE apps", "kde-colors.colors", "~/.local/share/color-schemes/Lucid.colors", "cmd:qt6ct", ""),
         ("spicetify-lucid", "Spotify (Spicetify)", "spicetify-colors.ini", "~/.config/spicetify/Themes/Lucid/color.ini",
          "dir:~/.config/spicetify/Themes/Lucid", spotify_hook),
+        ("opencode", "OpenCode", "opencode-theme.json", "~/.config/opencode/themes/lucid.json", "cmd:opencode",
+         "python3 ~/.config/lucid/opencode-theme.py --quiet"),
         ("firefox-website-colors", "Firefox", "firefox-colors.css",
          str(ff / "chrome/colors.css") if ff else "", "profile" if ff else "never", ""),
         ("zen", "Zen Browser", "zen-userchrome.css",
