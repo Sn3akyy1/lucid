@@ -126,8 +126,9 @@ Google Sans Flex, built in
 
 ## Install
 
-Lucid needs **Arch Linux** and **Hyprland 0.55 or newer** (the installer brings
-Hyprland if it is missing), and installs to `~/.config/quickshell`:
+Lucid needs **Arch Linux** or **Fedora** (see [Fedora](#fedora) below) and
+**Hyprland 0.55 or newer** (the installer brings Hyprland if it is missing), and
+installs to `~/.config/quickshell`:
 
 ```sh
 git clone https://github.com/Sn3akyy1/lucid.git
@@ -143,6 +144,33 @@ with any option on the command line, or with `--terminal`, it runs in the
 terminal instead. Set a wallpaper from **Settings → General** on first run;
 that is what your colours come from.
 
+### Fedora
+
+The installer uses `dnf` on Fedora. Tested on Fedora 44 with Hyprland and
+`quickshell` from the lionheartp/Hyprland COPR (Fedora's own repos have no
+Hyprland and an older `quickshell`), so enable it first:
+
+```sh
+sudo dnf copr enable lionheartp/Hyprland
+git clone https://github.com/Sn3akyy1/lucid.git
+cd lucid
+./install.sh --terminal --no-apps --no-sddm --no-plugins
+```
+
+Only the flags above are tested on Fedora so far, in the terminal:
+
+- `--no-apps`: the dock apps (Zen, VSCodium, Spotify, Vesktop, Steam, Proton
+  VPN) come from the AUR on Arch; on Fedora install them yourself, e.g. from
+  Flathub.
+- `--no-sddm`: Fedora uses GDM by default; the SDDM theme is untested.
+- `--no-plugins`: the tilting-cursor plugin is untested against Fedora's
+  `hyprland-devel`.
+
+Not packaged for Fedora, so the installer skips them and the features that
+need them don't work until you install them by hand: `songrec` (song
+recognition), `pywal`, `starship` (the prompt) and the JetBrains Mono Nerd
+Font. `ffmpeg-free` from Fedora is enough; RPM Fusion's `ffmpeg` works too.
+
 <details>
 <summary><b>What the installer does</b></summary>
 <br>
@@ -150,9 +178,10 @@ that is what your colours come from.
 1. **Checks your system** and refuses to start anything it cannot finish,
    rather than leaving you half-installed.
 2. **Installs dependencies** through `paru` or `yay` when there is one, `pacman`
-   otherwise. It lists everything and asks first; say no and it carries on,
-   naming the features that won't work. This includes the apps the dock ships
-   pinned, several GB and mostly from the AUR (`--no-apps` skips them).
+   otherwise (`dnf` on Fedora). It lists everything and asks first; say no and
+   it carries on, naming the features that won't work. This includes the apps
+   the dock ships pinned, several GB and mostly from the AUR (`--no-apps` skips
+   them).
 3. **Copies the shell** to `~/.config/quickshell`, moving an existing one to
    `~/.config/quickshell.backup-<timestamp>` first, and carries your settings,
    pins, reminders and keys forward. Lumen and Lens come with it: Lumen opens
