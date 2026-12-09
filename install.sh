@@ -1030,10 +1030,6 @@ setup_cursor_plugin() {
     say "  modules/plugins.lua is set up for a cursor that tilts as it moves and"
     say "  grows when you tap Ctrl to find it (hypr-dynamic-cursors). it is compiled"
     say "  here, for your Hyprland."
-    ask "  Build it now (about a minute, no password needed)?" || {
-        say "  ${dim}skipped — later: $CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}"
-        return 0
-    }
 
     # the plugin's makefile, and the clone before it
     local need=() p
@@ -1041,6 +1037,15 @@ setup_cursor_plugin() {
     command -v git &>/dev/null || need+=(git)
     # Arch's hyprland package carries its headers; Fedora splits them out
     [[ $DISTRO == fedora ]] && ! pkg-config --exists hyprland 2>/dev/null && need+=(hyprland-devel)
+
+    # the password is only asked for when something has to be installed first
+    local how="no password needed"
+    (( ${#need[@]} )) && [[ $SKIP_DEPS -eq 0 ]] && how="installs ${need[*]} first, which asks for your password"
+    ask "  Build it now (about a minute, $how)?" || {
+        say "  ${dim}skipped — later: $CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}"
+        return 0
+    }
+
     if (( ${#need[@]} )); then
         if [[ $SKIP_DEPS -eq 1 ]]; then
             warn "  the cursor plugin needs ${need[*]} (--skip-deps, not installing)"
