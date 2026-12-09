@@ -154,7 +154,7 @@ Hyprland and an older `quickshell`), so enable it first:
 sudo dnf copr enable lionheartp/Hyprland
 git clone https://github.com/Sn3akyy1/lucid.git
 cd lucid
-./install.sh --terminal --no-apps --no-sddm --no-plugins
+./install.sh --terminal --no-apps --no-sddm
 ```
 
 Only the flags above are tested on Fedora so far, in the terminal:
@@ -163,8 +163,11 @@ Only the flags above are tested on Fedora so far, in the terminal:
   VPN) come from the AUR on Arch; on Fedora install them yourself, e.g. from
   Flathub.
 - `--no-sddm`: Fedora uses GDM by default; the SDDM theme is untested.
-- `--no-plugins`: the tilting-cursor plugin is untested against Fedora's
-  `hyprland-devel`.
+
+The tilting cursor is built against Hyprland's headers, which Fedora splits out
+into `hyprland-devel` (the installer adds it). That package requires exactly
+the installed `hyprland` release, so dnf updates both together, and the plugin
+rebuilds itself at the next login after an update.
 
 Not packaged for Fedora, so the installer skips them and the features that
 need them don't work until you install them by hand: `songrec` (song
