@@ -130,6 +130,138 @@ remember() {
     grep -qs "^$1=" "$BEFORE" || printf '%s=%s\n' "$1" "$2" >> "$BEFORE"
 }
 
+# ------------------------------------------------------------------- distro
+
+# package names below are Arch's. on Fedora each is translated through
+# PKG_FEDORA; a name not listed there is the same on both. an empty value
+# means Fedora does not package it (with the lionheartp/Hyprland copr enabled)
+DISTRO=""
+if [[ -f /etc/arch-release ]]; then DISTRO=arch
+elif [[ -f /etc/fedora-release ]]; then DISTRO=fedora
+fi
+
+declare -A PKG_FEDORA=(
+    [python]=python3
+    [qt6-5compat]=qt6-qt5compat
+    [qt6-declarative]=qt6-qtdeclarative
+    [qt6-multimedia]=qt6-qtmultimedia
+    # Arch's qt6-webengine is wanted for the qt pdf module, split out on Fedora
+    [qt6-webengine]=qt6-qtpdf
+    [qt6-imageformats]=qt6-qtimageformats
+    [kimageformats]=kf6-kimageformats
+    [imagemagick]=ImageMagick
+    [networkmanager]=NetworkManager
+    # bluetoothctl ships in bluez itself on Fedora
+    [bluez-utils]=bluez
+    [bluez-obex]=bluez-obexd
+    [kdeconnect]=kde-connect
+    [sshfs]=fuse-sshfs
+    [python-gobject]=python3-gobject
+    # pactl: in Arch's libpulse, in pulseaudio-utils on Fedora
+    [libpulse]=pulseaudio-utils
+    [tesseract-data-eng]=tesseract-langpack-eng
+    [python-pillow]=python3-pillow
+    [python-numpy]=python3-numpy
+    [python-fonttools]=python3-fonttools
+    [python-dateutil]=python3-dateutil
+    [python-cairo]=python3-cairo
+    [noto-fonts-emoji]=google-noto-color-emoji-fonts
+    # rsvg-convert
+    [librsvg]=librsvg2-tools
+    # pw-play
+    [pipewire-audio]=pipewire-utils
+    # the dns-sd and wsdd backends are part of gvfs itself on Fedora
+    [gvfs-dnssd]=gvfs
+    [gvfs-wsdd]=gvfs
+    # jpegtran
+    [libjpeg-turbo]=libjpeg-turbo-utils
+    # ffmpeg-free from Fedora; RPM Fusion's ffmpeg counts too (see pkg_has)
+    [ffmpeg]=ffmpeg-free
+    [adw-gtk-theme]=adw-gtk3-theme
+    [base-devel]="make gcc-c++ pkgconf-pkg-config"
+    # not packaged for Fedora: install by hand if you want the feature
+    [songrec]=""
+    [python-pywal]=""
+    [starship]=""
+    [ttf-jetbrains-mono-nerd]=""
+)
+
+# the native package names for an Arch name; empty when there are none
+pkg_names() {
+    if [[ $DISTRO == fedora && -v PKG_FEDORA[$1] ]]; then
+        printf '%s' "${PKG_FEDORA[$1]}"
+    else
+        printf '%s' "$1"
+    fi
+}
+
+# true when the package is installed. on Fedora the Arch name is tried as an
+# rpm name too, so RPM Fusion's ffmpeg covers ffmpeg-free, and an unpackaged
+# tool installed some other way counts when its command is there
+pkg_has() {
+    if [[ $DISTRO == arch ]]; then
+        pacman -Qq "$1" &>/dev/null
+        return
+    fi
+    local names; names=$(pkg_names "$1")
+    if [[ -n $names ]]; then
+        # shellcheck disable=SC2086
+        rpm -q $names &>/dev/null && return 0
+    else
+        command -v "$1" &>/dev/null && return 0
+    fi
+    rpm -q "$1" &>/dev/null
+}
+
+# every package name the configured repos carry, read once. dnf run as a user
+# keeps its own metadata cache, empty on a fresh account, so root's system
+# cache is read first; only without one is the metadata downloaded (minutes)
+declare -A REPO_HAS=()
+REPO_READ=0
+repo_index() {
+    [[ $REPO_READ -eq 1 ]] && return 0
+    REPO_READ=1
+    local list
+    list=$(dnf -q --setopt=cachedir=/var/cache/libdnf5 --cacheonly repoquery --available --qf '%{name}\n' 2>/dev/null) || list=""
+    if [[ -z $list ]]; then
+        say "  ${dim}downloading the package lists (no system dnf cache; this can take a few minutes)${r}"
+        list=$(dnf -q repoquery --available --qf '%{name}\n' 2>/dev/null) || list=""
+    fi
+    local n
+    while IFS= read -r n; do
+        [[ -n $n ]] && REPO_HAS[$n]=1
+    done <<< "$list"
+}
+
+# true when the configured repos carry the package
+pkg_in_repo() {
+    if [[ $DISTRO == arch ]]; then
+        pacman -Si "$1" &>/dev/null
+        return
+    fi
+    repo_index
+    local names n; names=$(pkg_names "$1")
+    [[ -n $names ]] || return 1
+    for n in $names; do
+        [[ -n ${REPO_HAS[$n]:-} ]] || return 1
+    done
+}
+
+# install packages by their Arch names
+pkg_install() {
+    if [[ $DISTRO == arch ]]; then
+        sudo pacman -S --needed --noconfirm "$@"
+        return
+    fi
+    local p native=()
+    for p in "$@"; do
+        # shellcheck disable=SC2207
+        native+=($(pkg_names "$p"))
+    done
+    (( ${#native[@]} )) || return 0
+    sudo dnf install -y "${native[@]}"
+}
+
 # ---------------------------------------------------------------------- gui
 
 # the window (installer.qml) runs this same script through lucidupdate/updater.py,
@@ -138,17 +270,24 @@ if [[ $WITH_GUI -eq 1 ]]; then
     if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
         warn "no Wayland session here, so the install carries on in the terminal"
     else
-        [[ -f /etc/arch-release ]] || die "this installer is Arch-only. see the README for a manual install."
+        [[ -n $DISTRO ]] || die "this installer supports Arch and Fedora only. see the README for a manual install."
         [[ $EUID -ne 0 ]] || die "don't run this as root — it installs into your home directory"
         GUI_PKGS=(quickshell qt6-5compat qt6-declarative qt6-multimedia qt6-imageformats python)
         missing=()
         for p in "${GUI_PKGS[@]}"; do
-            pacman -Q "$p" &>/dev/null || missing+=("$p")
+            pkg_has "$p" || missing+=("$p")
         done
         if [[ ${#missing[@]} -gt 0 ]]; then
             step "Installing what the installer window needs"
             say "  ${missing[*]}"
-            sudo pacman -S --needed "${missing[@]}" || die "could not install ${missing[*]}"
+            # asks before installing, like the terminal path's prompt
+            if [[ $DISTRO == arch ]]; then
+                sudo pacman -S --needed "${missing[@]}" || die "could not install ${missing[*]}"
+            else
+                # shellcheck disable=SC2046
+                sudo dnf install $(for p in "${missing[@]}"; do pkg_names "$p"; printf ' '; done) \
+                    || die "could not install ${missing[*]}"
+            fi
         fi
         say "  opening the installer window (./install.sh --terminal stays here)"
         LUCID_INSTALL_ARGS="${GUI_ARGS[*]}" exec qs -p "$SRC/installer.qml"
@@ -159,18 +298,30 @@ fi
 
 step "Checking the system"
 
-[[ -f /etc/arch-release ]] || die "this installer is Arch-only. see the README for a manual install."
-command -v pacman &>/dev/null || die "pacman not found"
+[[ -n $DISTRO ]] || die "this installer supports Arch and Fedora only. see the README for a manual install."
+if [[ $DISTRO == arch ]]; then
+    command -v pacman &>/dev/null || die "pacman not found"
+else
+    command -v dnf &>/dev/null || die "dnf not found"
+fi
 [[ $EUID -ne 0 ]] || die "don't run this as root — it installs into your home directory"
 [[ -f "$SRC/shell.qml" ]] || die "run this from inside the Lucid repo (no shell.qml next to install.sh)"
 
 AUR=""
-for helper in paru yay; do
-    command -v "$helper" &>/dev/null && { AUR="$helper"; break; }
-done
+if [[ $DISTRO == arch ]]; then
+    for helper in paru yay; do
+        command -v "$helper" &>/dev/null && { AUR="$helper"; break; }
+    done
+fi
 
-say "  arch linux      ${grn}ok${r}"
-say "  aur helper      ${AUR:-${ylw}none${r}}"
+if [[ $DISTRO == arch ]]; then
+    say "  arch linux      ${grn}ok${r}"
+    say "  aur helper      ${AUR:-${ylw}none${r}}"
+else
+    say "  fedora          ${grn}ok${r}"
+    pkg_in_repo hyprland && pkg_in_repo quickshell \
+        || warn "hyprland or quickshell not in your repos — enable a copr that has them (e.g. lionheartp/Hyprland)"
+fi
 say "  install target  $SHELL_DIR"
 say "  theming layer   $([[ $WITH_THEMING -eq 1 ]] && echo yes || echo 'no (--no-theming)')"
 say "  hyprland config $([[ $WITH_HYPR   -eq 1 ]] && echo yes || echo 'no (--no-hypr)')"
@@ -283,10 +434,10 @@ aur_prepare() {
 
 # true when the package, or anything standing in for it, is installed
 have_pkg() {
-    pacman -Qq "$1" &>/dev/null && return 0
+    pkg_has "$1" && return 0
     local alt
     for alt in ${PKG_ALTS[$1]:-}; do
-        pacman -Qq "$alt" &>/dev/null && return 0
+        pkg_has "$alt" && return 0
     done
     return 1
 }
@@ -332,7 +483,7 @@ step "Resolving dependencies"
 # a never-synced pacman database makes every -Si lookup fail, so real repo
 # packages get misread as AUR and nothing installs. check against a package
 # that is guaranteed present rather than trusting the db exists.
-if ! pacman -Si bash &>/dev/null; then
+if [[ $DISTRO == arch ]] && ! pacman -Si bash &>/dev/null; then
     warn "your pacman database is empty or stale — package lookups will fail."
     warn "run this first, then re-run the installer:"
     warn "    sudo pacman -Syu"
@@ -386,11 +537,17 @@ else
     # name can never take the whole batch down with it
     from_repo=(); from_aur=()
     for p in "${missing[@]}"; do
-        if pacman -Si "$p" &>/dev/null; then from_repo+=("$p"); else from_aur+=("$p"); fi
+        if pkg_in_repo "$p"; then from_repo+=("$p"); else from_aur+=("$p"); fi
     done
 
     [[ ${#from_repo[@]} -gt 0 ]] && say "  from the repos: ${from_repo[*]}"
-    [[ ${#from_aur[@]}  -gt 0 ]] && say "  not in your repos, will try the aur: ${from_aur[*]}"
+    if [[ ${#from_aur[@]} -gt 0 ]]; then
+        if [[ $DISTRO == arch ]]; then
+            say "  not in your repos, will try the aur: ${from_aur[*]}"
+        else
+            say "  ${ylw}not in your repos, install by hand if wanted:${r} ${from_aur[*]}"
+        fi
+    fi
 
     # the dock apps are the bulk of the download and the part people are most
     # likely to want out of, so name them rather than burying them in the list
@@ -405,7 +562,7 @@ else
 
     if ask "  install these now?"; then
         if [[ ${#from_repo[@]} -gt 0 ]]; then
-            if sudo pacman -S --needed --noconfirm "${from_repo[@]}"; then
+            if pkg_install "${from_repo[@]}"; then
                 say "  repo packages installed"
             else
                 DEPS_OK=0
@@ -421,9 +578,11 @@ else
                         DEPS_OK=0; warn "could not install $p"
                     }
                 done
-            else
+            elif [[ $DISTRO == arch ]]; then
                 DEPS_OK=0
                 warn "no AUR helper (paru/yay) — install manually: ${from_aur[*]}"
+            else
+                DEPS_OK=0
             fi
         fi
     else
@@ -871,21 +1030,28 @@ setup_cursor_plugin() {
     say "  modules/plugins.lua is set up for a cursor that tilts as it moves and"
     say "  grows when you tap Ctrl to find it (hypr-dynamic-cursors). it is compiled"
     say "  here, for your Hyprland."
-    ask "  Build it now (about a minute, no password needed)?" || {
-        say "  ${dim}skipped — later: $CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}"
-        return 0
-    }
 
     # the plugin's makefile, and the clone before it
     local need=() p
     { command -v make && command -v g++ && command -v pkg-config; } &>/dev/null || need+=(base-devel)
     command -v git &>/dev/null || need+=(git)
+    # Arch's hyprland package carries its headers; Fedora splits them out
+    [[ $DISTRO == fedora ]] && ! pkg-config --exists hyprland 2>/dev/null && need+=(hyprland-devel)
+
+    # the password is only asked for when something has to be installed first
+    local how="no password needed"
+    (( ${#need[@]} )) && [[ $SKIP_DEPS -eq 0 ]] && how="installs ${need[*]} first, which asks for your password"
+    ask "  Build it now (about a minute, $how)?" || {
+        say "  ${dim}skipped — later: $CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}"
+        return 0
+    }
+
     if (( ${#need[@]} )); then
         if [[ $SKIP_DEPS -eq 1 ]]; then
             warn "  the cursor plugin needs ${need[*]} (--skip-deps, not installing)"
             return 0
         fi
-        sudo pacman -S --needed --noconfirm "${need[@]}" || {
+        pkg_install "${need[@]}" || {
             warn "  could not install ${need[*]} — the cursor plugin is left out"
             return 0
         }
@@ -1291,7 +1457,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         if [[ $SDDM_CURRENT -eq 1 || $ASSUME_YES -eq 0 ]] \
             && ask "  Make SDDM your login screen${DM_NAME:+ instead of $DM_NAME}, with Lucid's theme? (from the next restart)"; then
             # enable -f takes over the display-manager alias; the running one is left alone
-            if sudo pacman -S --needed --noconfirm sddm && sudo systemctl enable -f sddm.service \
+            if pkg_install sddm && sudo systemctl enable -f sddm.service \
                 && { [[ ${#EXTRA_DM[@]} -eq 0 ]] || sudo systemctl disable "${EXTRA_DM[@]}"; }; then
                 SDDM_SWITCH=1
                 SDDM_CURRENT=1
@@ -1312,7 +1478,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         # a fingerprint at the login screen needs two lines in sddm's pam
         # service, so it is asked for once and then kept on every re-run
         SDDM_FINGER=()
-        if [[ -e /usr/lib/security/pam_fprintd.so ]]; then
+        if [[ -e /usr/lib/security/pam_fprintd.so || -e /usr/lib64/security/pam_fprintd.so ]]; then
             if grep -q '^# >>> lucid: fingerprint login' /etc/pam.d/sddm 2>/dev/null; then
                 SDDM_FINGER=(--fingerprint)
             elif ask "  Let the login screen take a fingerprint too? (two lines in /etc/pam.d/sddm, backed up first)"; then
