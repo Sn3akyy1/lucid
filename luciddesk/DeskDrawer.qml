@@ -430,6 +430,10 @@ Item {
                         onMoved: (v) => {
                             return Desk.seeThrough = v;
                         }
+                        onReleased: (v) => {
+                            Desk.seeThrough = v;
+                            Desk.relatchFocused();
+                        }
                     }
 
                     LText {

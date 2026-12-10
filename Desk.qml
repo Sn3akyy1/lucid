@@ -38,32 +38,69 @@ Singleton {
     // 0 keeps the dim and blur Settings gives the scratchpad, 1 clears them so
     // what is underneath shows through, to trace over or mark up
     property real seeThrough: 0
-    readonly property bool anyShown: {
-        for (const k in root.specials) {
-            if (root.shown(k))
-                return true;
+    // our own close-and-reopen is under way: its two activespecial events are not news
+    property bool relatching: false
+    property string relatchOn: ""
+    // the knob moved again while one was on its way
+    property bool relatchAgain: false
 
-        }
-        return false;
+    function hasWindows() {
+        const ws = Hyprland.workspaces.values.find((w) => {
+            return w.name === root.scratchName;
+        });
+        return Monitors.windowsOn(ws).length > 0;
     }
 
-    // dim_special and blur.special are hyprland's own, for every special
-    // workspace: set while a desk is up, given back the moment it goes
-    function applyBackdrop() {
-        const t = root.anyShown ? root.seeThrough : 0;
+    // hyprland reads dim_special and blur.special only as a special workspace
+    // opens, into the monitor's own fade (CMonitor::setSpecialWorkspaceVisualState),
+    // so a changed value shows nothing until then. the knob closes and reopens the
+    // scratchpad in one eval, with its values set for that instant and Settings'
+    // given back straight after, so every other special workspace keeps them
+    function relatch(name) {
+        if (root.relatching) {
+            root.relatchAgain = true;
+            return ;
+        }
+        if (root.specials[name] !== root.scratchName || !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name !== name)
+            return ;
+
+        const t = root.seeThrough;
         const dim = Math.round(Prefs.specialDim * (1 - t) * 100) / 100;
         const blur = Prefs.specialBlur && t < 0.5;
-        Quickshell.execDetached(["hyprctl", "eval", "hl.config({ [\"decoration.dim_special\"] = " + dim + ", [\"decoration.blur.special\"] = " + (blur ? "true" : "false") + " })"]);
+        const set = (d, b) => {
+            return "hl.config({ [\"decoration.dim_special\"] = " + d + ", [\"decoration.blur.special\"] = " + (b ? "true" : "false") + " }) ";
+        };
+        const flip = "hl.dispatch(hl.dsp.workspace.toggle_special(\"special\")) ";
+        root.relatching = true;
+        root.relatchOn = name;
+        relatchEnd.restart();
+        Quickshell.execDetached(["hyprctl", "eval", set(dim, blur) + flip + flip + set(Prefs.specialDim, Prefs.specialBlur)]);
     }
 
+    function relatchDone() {
+        relatchEnd.stop();
+        root.relatching = false;
+        if (root.relatchAgain) {
+            root.relatchAgain = false;
+            Qt.callLater(() => {
+                return root.relatch(root.relatchOn);
+            });
+        }
+    }
+
+    function relatchFocused() {
+        backdrop.stop();
+        if (Hyprland.focusedMonitor)
+            root.relatch(Hyprland.focusedMonitor.name);
+
+    }
+
+    // live while the knob moves over an empty scratchpad; windows in it would
+    // play their entrance again on every step, so with windows it waits for the release
     onSeeThroughChanged: {
-        backdrop.restart();
         saveDelay.restart();
-    }
-    onAnyShownChanged: {
-        if (root.seeThrough > 0)
-            backdrop.restart();
-
+        backdrop.interval = root.hasWindows() ? 600 : 90;
+        backdrop.restart();
     }
 
     readonly property var tones: ["yellow", "rose", "mint", "accent"]
@@ -446,9 +483,25 @@ Singleton {
             const n = event.name;
             if (n === "activespecial" || n === "activespecialv2") {
                 const parts = String(event.data).split(",");
+                const mon = parts[parts.length - 1];
+                const name = n === "activespecial" ? parts[0] : parts[1];
+                // the reopen is the second half of our own close-and-reopen
+                if (root.relatching) {
+                    if (n === "activespecialv2" && name === root.scratchName && mon === root.relatchOn)
+                        root.relatchDone();
+
+                    return ;
+                }
+                const was = root.specials[mon];
                 const next = Object.assign({}, root.specials);
-                next[parts[parts.length - 1]] = n === "activespecial" ? parts[0] : parts[1];
+                next[mon] = name;
                 root.specials = next;
+                // a desk coming up with the knob turned takes its values now
+                if (n === "activespecial" && name === root.scratchName && was !== name && root.seeThrough > 0 && Prefs.deskEnabled)
+                    Qt.callLater(() => {
+                    return root.relatch(mon);
+                });
+
             } else if (n === "monitoraddedv2" || n === "monitorremovedv2") {
                 Qt.callLater(root.readSpecials);
             }
@@ -493,12 +546,18 @@ Singleton {
 
     }
 
-    // a dragged knob writes every step; hyprctl gets the latest one at most this often
     Timer {
         id: backdrop
 
-        interval: 60
-        onTriggered: root.applyBackdrop()
+        interval: 90
+        onTriggered: root.relatchFocused()
+    }
+
+    Timer {
+        id: relatchEnd
+
+        interval: 2000
+        onTriggered: root.relatchDone()
     }
 
     Timer {
