@@ -50,7 +50,8 @@ Variants {
             }
 
             screen: unit.modelData
-            visible: Desk.shown(layer.screenId)
+            // out of the way while a region of this screen is picked for a capture
+            visible: Desk.shown(layer.screenId) && Desk.capturingOn !== layer.screenId
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Top
@@ -135,8 +136,18 @@ Variants {
                             }
                         }
 
+                        property Component imageC: Component {
+                            DeskImage {
+                                modelData: slot.modelData
+                                screenName: board.screenId
+                                fieldW: board.width
+                                fieldH: board.height
+                                home: board
+                            }
+                        }
+
                         z: slot.entry && slot.entry.z ? slot.entry.z : 0
-                        sourceComponent: !slot.entry ? null : (slot.entry.kind === "doc" ? slot.docC : slot.noteC)
+                        sourceComponent: !slot.entry ? null : (slot.entry.kind === "doc" ? slot.docC : (slot.entry.kind === "image" ? slot.imageC : slot.noteC))
                     }
 
                 }
@@ -236,7 +247,7 @@ Variants {
                             return "";
 
                         if (r.kind === "note")
-                            return r.item && r.item.kind === "doc" ? I18n.tr("Document taken off the desk") : I18n.tr("Note removed");
+                            return r.item && r.item.kind === "doc" ? I18n.tr("Document taken off the desk") : (r.item && r.item.kind === "image" ? I18n.tr("Picture taken off the desk") : I18n.tr("Note removed"));
 
                         return I18n.tr("Drawing cleared");
                     }
@@ -277,6 +288,43 @@ Variants {
                             }
                         }
 
+                    }
+
+                }
+
+                // a tool that couldn't do its job says why, for a few seconds
+                Rectangle {
+                    id: problemPill
+
+                    z: 1006
+                    visible: Desk.problem !== "" && !undoPill.visible
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Widgets.spawnBottom + Theme.dp(16)
+                    width: problemText.implicitWidth + Theme.dp(40)
+                    height: Theme.dp(48)
+                    radius: height / 2
+                    color: Theme.inverseSurface
+                    onVisibleChanged: {
+                        if (problemPill.visible)
+                            problemTimer.restart();
+
+                    }
+
+                    LText {
+                        id: problemText
+
+                        anchors.centerIn: parent
+                        role: "bodyMedium"
+                        color: Theme.fgInverseSurface
+                        text: Desk.problem
+                    }
+
+                    Timer {
+                        id: problemTimer
+
+                        interval: 5000
+                        onTriggered: Desk.problem = ""
                     }
 
                 }

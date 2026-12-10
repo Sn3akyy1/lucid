@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import qs
 import qs.lucidui
+import "Calc.js" as Calc
 
 // a sticky note on the desk: paper in one of Desk.tones, text you type straight
 // in, a band on top to drag it by, a corner to stretch it. it leans a little
@@ -53,8 +54,15 @@ Item {
         return Math.max(0, Math.min(note.fieldH - note.height, v));
     }
 
+    // only typing is saved: text arriving from the store must never be written back over it
+    property bool typed: false
+
     function commitText() {
         saveText.stop();
+        if (!note.typed)
+            return ;
+
+        note.typed = false;
         if (note.entry && editor.text !== note.entry.text)
             Desk.setNote(note.screenName, note.modelData, {
                 "text": editor.text
@@ -195,7 +203,33 @@ Item {
 
         }
 
+        // the note as a code a phone camera reads
         IconButton {
+            anchors.right: noteClose.left
+            anchors.verticalCenter: parent.verticalCenter
+            size: "xs"
+            icon: "qr_code"
+            tooltip: I18n.tr("Show as a QR code, for a phone")
+            tintOverride: note.ink
+            opacity: (note.hovered || note.editing) && editor.text.trim() !== "" ? 1 : 0
+            visible: opacity > 0
+            onClicked: {
+                note.commitText();
+                Desk.makeQr(note.screenName, editor.text.trim(), note.x + note.width + Theme.dp(16), note.y);
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.durShort
+                }
+
+            }
+
+        }
+
+        IconButton {
+            id: noteClose
+
             anchors.right: parent.right
             anchors.rightMargin: Theme.dp(4)
             anchors.verticalCenter: parent.verticalCenter
@@ -251,7 +285,10 @@ Item {
             selectedTextColor: note.ink
             activeFocusOnTab: true
             onTextChanged: {
-                if (note.entry && editor.text !== note.entry.text)
+                if (editor.activeFocus)
+                    note.typed = true;
+
+                if (note.typed && note.entry && editor.text !== note.entry.text)
                     saveText.restart();
 
             }
@@ -267,6 +304,18 @@ Item {
                     scroller.contentY = r.y;
                 else if (r.y + r.height > scroller.contentY + scroller.height)
                     scroller.contentY = r.y + r.height - scroller.height;
+            }
+            // "12*3 =" and Enter writes the answer after the sign
+            Keys.onReturnPressed: (event) => {
+                const before = editor.getText(0, editor.cursorPosition);
+                const line = before.substring(before.lastIndexOf("\n") + 1);
+                const answer = Calc.answerFor(line);
+                if (answer !== "") {
+                    const pad = /=\s$/.test(line) ? "" : " ";
+                    editor.insert(editor.cursorPosition, pad + answer + "\n");
+                } else {
+                    event.accepted = false;
+                }
             }
             Keys.onEscapePressed: (event) => {
                 note.commitText();

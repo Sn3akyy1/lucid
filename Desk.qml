@@ -187,7 +187,8 @@ Singleton {
         return Theme.containerFill(root.hueOf(tone), 15);
     }
 
-    function addNote(name, x, y, tone) {
+    // a note with text comes ready-written; an empty one takes the keys as it appears
+    function addNote(name, x, y, tone, text) {
         if (root.full(name))
             return "";
 
@@ -201,9 +202,9 @@ Singleton {
             "h": Theme.dp(200),
             "z": root.topZ(name) + 1,
             "tone": tone || "yellow",
-            "text": ""
+            "text": text || ""
         });
-        root.freshNote = id;
+        root.freshNote = text ? "" : id;
         root.withNotes(name, notes);
         return id;
     }
@@ -251,6 +252,103 @@ Singleton {
         const stamp = Qt.formatDateTime(now, "yyyy-MM-dd hh.mm");
         maker.command = ["sh", "-c", 'mkdir -p -- "$1" && f="$1/$2.md" && i=2 && while [ -e "$f" ]; do f="$1/$2 $i.md"; i=$((i+1)); done && : > "$f" && printf %s "$f"', "sh", root.notesDir, I18n.tr("Note") + " " + stamp];
         maker.running = true;
+    }
+
+    readonly property string imagesDir: Quickshell.env("HOME") + "/.local/state/lucid/desk-images"
+    // the screen whose desk steps aside while a region of it is picked
+    property string capturingOn: ""
+    // what a tool is busy with, for the drawer to say so: "", "capture", "paste", "qr", "text"
+    property string busy: ""
+    property string problem: ""
+
+    // a picture on the desk, at most a third of the screen across to begin with
+    function addImage(name, path, x, y, w, h) {
+        if (root.full(name))
+            return "";
+
+        const scale = Math.min(1, Theme.dp(520) / Math.max(1, w));
+        const id = root.newId("i");
+        const notes = root.notesOn(name).slice();
+        notes.push({
+            "id": id,
+            "kind": "image",
+            "path": path,
+            "x": Math.round(x),
+            "y": Math.round(y),
+            "w": Math.round(w * scale),
+            "h": Math.round(h * scale),
+            "z": root.topZ(name) + 1
+        });
+        root.withNotes(name, notes);
+        return id;
+    }
+
+    function addTextNote(name, text, x, y) {
+        return root.addNote(name, x, y, "yellow", text);
+    }
+
+    function stamp() {
+        return Qt.formatDateTime(new Date(), "yyyyMMdd-hhmmss-zzz");
+    }
+
+    // a sh script whose last line out is "<path> <w> <h>"; the picture lands at x, y
+    function runForImage(kind, name, x, y, script, args) {
+        if (root.busy !== "")
+            return ;
+
+        root.problem = "";
+        root.busy = kind;
+        imager.pending = {
+            "name": name,
+            "x": x,
+            "y": y,
+            "kind": kind
+        };
+        imager.command = ["sh", "-c", 'set -e; mkdir -p -- "$1"; ' + script + '; printf "%s %s\\n" "$f" "$(magick identify -format "%w %h" "$f[0]")"', "sh", root.imagesDir].concat(args || []);
+        imager.running = true;
+    }
+
+    // a region of the screen, the desk out of the way while it is picked
+    function capture(name, x, y) {
+        root.capturingOn = name;
+        root.runForImage("capture", name, x, y, 'g=$(slurp -d) || exit 3; f="$1/shot-$2.png"; grim -g "$g" "$f"', [root.stamp()]);
+    }
+
+    // whatever was copied last: a picture comes as one, text as a note
+    function paste(name, x, y) {
+        if (root.busy !== "")
+            return ;
+
+        root.problem = "";
+        root.busy = "paste";
+        paster.pending = {
+            "name": name,
+            "x": x,
+            "y": y
+        };
+        paster.command = ["sh", "-c", 't=$(wl-paste --list-types 2>/dev/null) || exit 4; if printf %s "$t" | grep -q "^image/"; then mkdir -p -- "$1"; f="$1/paste-$2.png"; wl-paste --type image/png > "$f" 2>/dev/null || wl-paste --type "$(printf %s "$t" | grep "^image/" | head -n1)" | magick - "$f"; printf "image %s %s\\n" "$f" "$(magick identify -format "%w %h" "$f[0]")"; else printf "text\\n"; wl-paste --no-newline --type text 2>/dev/null | head -c 20000; fi', "sh", root.imagesDir, root.stamp()];
+        paster.running = true;
+    }
+
+    function makeQr(name, text, x, y) {
+        root.runForImage("qr", name, x, y, 'f="$1/qr-$2.png"; printf %s "$3" | qrencode -o "$f" -s 8 -m 2 -l M', [root.stamp(), text]);
+    }
+
+    // the words in a picture, as a note beside it and on the clipboard
+    function readText(name, id) {
+        const e = root.entryOn(name, id);
+        if (!e || root.busy !== "")
+            return ;
+
+        root.problem = "";
+        root.busy = "text";
+        reader.pending = {
+            "name": name,
+            "x": e.x + e.w + Theme.dp(16),
+            "y": e.y
+        };
+        reader.command = ["sh", "-c", 'tesseract "$1" - -l "$2" 2>/dev/null', "sh", e.path, Prefs.shotOcrLang || "eng"];
+        reader.running = true;
     }
 
     function noteIndex(name, id) {
@@ -316,8 +414,8 @@ Singleton {
 
         const notes = root.notesOn(name).slice();
         const gone = notes.splice(i, 1)[0];
-        // an empty note is not worth an Undo; a document only leaves the desk, its file stays
-        root.lastRemoved = gone.kind !== "doc" && String(gone.text || "").trim() === "" ? null : {
+        // an empty note is not worth an Undo; a document or picture only leaves the desk, its file stays
+        root.lastRemoved = !gone.kind && String(gone.text || "").trim() === "" ? null : {
             "screen": name,
             "kind": "note",
             "item": gone,
@@ -508,6 +606,112 @@ Singleton {
         }
 
         target: Hyprland
+    }
+
+    Process {
+        id: imager
+
+        property var pending: null
+
+        onExited: (code) => {
+            if (code !== 0 && imager.pending) {
+                // 3 is slurp put away with Esc: nothing to say
+                if (code !== 3)
+                    root.problem = imager.pending.kind === "qr" ? I18n.tr("Couldn't make the QR code: is qrencode installed?") : I18n.tr("Couldn't take the picture: are grim and slurp installed?");
+
+                imager.pending = null;
+                root.busy = "";
+                root.capturingOn = "";
+            }
+        }
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = imager.pending;
+                imager.pending = null;
+                root.busy = "";
+                root.capturingOn = "";
+                const m = /^(.*) (\d+) (\d+)$/.exec(this.text.trim().split("\n").pop() || "");
+                if (p && m)
+                    root.addImage(p.name, m[1], p.x, p.y, Number(m[2]), Number(m[3]));
+
+            }
+        }
+
+    }
+
+    Process {
+        id: paster
+
+        property var pending: null
+
+        onExited: (code) => {
+            if (code !== 0 && paster.pending) {
+                root.problem = I18n.tr("The clipboard is empty");
+                paster.pending = null;
+                root.busy = "";
+            }
+        }
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = paster.pending;
+                paster.pending = null;
+                root.busy = "";
+                if (!p)
+                    return ;
+
+                const out = this.text;
+                const nl = out.indexOf("\n");
+                const head = nl < 0 ? out : out.substring(0, nl);
+                if (head.indexOf("image ") === 0) {
+                    const m = /^image (.*) (\d+) (\d+)$/.exec(head);
+                    if (m)
+                        root.addImage(p.name, m[1], p.x, p.y, Number(m[2]), Number(m[3]));
+
+                } else {
+                    const text = out.substring(nl + 1);
+                    if (text.trim() === "")
+                        root.problem = I18n.tr("The clipboard is empty");
+                    else
+                        root.addTextNote(p.name, text, p.x, p.y);
+                }
+            }
+        }
+
+    }
+
+    Process {
+        id: reader
+
+        property var pending: null
+
+        onExited: (code) => {
+            if (code !== 0 && reader.pending) {
+                root.problem = I18n.tr("Couldn't read the picture: is tesseract installed?");
+                reader.pending = null;
+                root.busy = "";
+            }
+        }
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = reader.pending;
+                reader.pending = null;
+                root.busy = "";
+                if (!p)
+                    return ;
+
+                const text = this.text.replace(/\f/g, "").replace(/\n{3,}/g, "\n\n").trim();
+                if (text === "") {
+                    root.problem = I18n.tr("No text found in the picture");
+                    return ;
+                }
+                root.addTextNote(p.name, text, p.x, p.y);
+                Quickshell.execDetached(["wl-copy", "--", text]);
+            }
+        }
+
     }
 
     Process {

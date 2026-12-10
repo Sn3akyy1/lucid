@@ -395,6 +395,44 @@ Item {
                 }
 
                 Section {
+                    title: I18n.tr("Tools")
+
+                    Button {
+                        width: parent.width
+                        variant: "tonal"
+                        icon: "screenshot_region"
+                        text: Desk.busy === "capture" ? I18n.tr("Pick an area…") : I18n.tr("Capture an area")
+                        disabled: Desk.busy !== "" || drawer.deskFull
+                        onClicked: {
+                            const p = drawer.freeSpot(Theme.dp(420), Theme.dp(260));
+                            drawer.open = false;
+                            Desk.capture(drawer.screenName, p.x, p.y);
+                        }
+                    }
+
+                    Button {
+                        width: parent.width
+                        variant: "tonal"
+                        icon: "content_paste"
+                        text: I18n.tr("Paste what you copied")
+                        disabled: Desk.busy !== "" || drawer.deskFull
+                        onClicked: {
+                            const p = drawer.freeSpot(Theme.dp(320), Theme.dp(220));
+                            Desk.paste(drawer.screenName, p.x, p.y);
+                        }
+                    }
+
+                    LText {
+                        width: parent.width
+                        role: "bodySmall"
+                        color: Theme.subtext
+                        wrapMode: Text.Wrap
+                        text: I18n.tr("A picture on the desk can give you its text. In a note, type a sum like 12*3 = and press Enter for the answer; the QR button turns a note into a code for your phone.")
+                    }
+
+                }
+
+                Section {
                     title: I18n.tr("Marker")
 
                     Button {
@@ -514,6 +552,8 @@ Item {
 
     property var recent: []
 
+    // listed before it first opens, so the drawer doesn't grow under the pointer
+    Component.onCompleted: drawer.listDocs()
     onOpenChanged: {
         if (drawer.open)
             drawer.listDocs();
