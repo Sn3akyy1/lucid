@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs
 import qs.lucidui
 
@@ -349,6 +351,20 @@ Column {
 
     }
 
+    Process {
+        id: notesPicker
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const dir = this.text.trim();
+                if (dir !== "")
+                    Prefs.deskNotesFolder = dir;
+
+            }
+        }
+
+    }
+
     SettingCard {
         title: I18n.tr("DESK")
 
@@ -364,6 +380,34 @@ Column {
                 onToggled: (v) => {
                     return Prefs.deskEnabled = v;
                 }
+            }
+
+        }
+
+        SettingRow {
+            title: I18n.tr("Documents folder")
+            resetKey: "deskNotesFolder"
+            enabled: Prefs.deskEnabled
+            description: Desk.notesDir.replace(Quickshell.env("HOME"), "~")
+
+            Row {
+                spacing: Theme.dp(8)
+
+                M3Button {
+                    text: I18n.tr("Open")
+                    variant: "text"
+                    onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "sh", Desk.notesDir])
+                }
+
+                M3Button {
+                    text: notesPicker.running ? I18n.tr("Choosing…") : I18n.tr("Change…")
+                    enabled: !notesPicker.running
+                    onClicked: {
+                        notesPicker.command = ["python3", Qt.resolvedUrl("pickfile.py").toString().replace("file://", ""), "--directory", "--title", I18n.tr("Keep documents in"), "--file", Desk.notesDir];
+                        notesPicker.running = true;
+                    }
+                }
+
             }
 
         }

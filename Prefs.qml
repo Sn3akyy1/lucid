@@ -1064,7 +1064,7 @@ Singleton {
     readonly property var lockKeys: ["lockPreset", "lockSlots", "lockWidgetOpts", "lockBlur", "lockDim", "lockTint", "lockDive", "lockIdleBack", "lockOtherScreens", "lockLoginWeather", "lockLoginSync"]
     readonly property var idleKeys: ["idleDim", "idleDimAfter", "idleDimLevel", "idleDimKeyboard", "idleLock", "idleLockAfter", "idleScreenOff", "idleScreenOffAfter", "idleSuspend", "idleSuspendAfter", "idleSuspendOnAc", "idleLockBeforeSleep", "idleWakeAfterSleep", "idleRespectInhibitors", "idleWhileMedia", "aodEnabled"]
     readonly property var envKeys: ["envCursorTheme", "envCursorSize", "envCursorShadow", "envLegacyCursor", "envCursorStyle", "envCursorSet", "envIconTheme", "envLegacyIcons", "envIconSet", "envGtkTheme", "envQtStyle", "envQtPlatformTheme", "envColorScheme", "envFontSync", "envAppFont", "envAppFontSize", "envDocumentFont", "envDocumentFontSize", "envMonoFont", "envMonoFontSize", "envApplyGtk", "envApplyQt", "envApplyHypr", "envAdopted"]
-    readonly property var specialKeys: ["specialScratchpad", "deskEnabled", "specialMusic", "specialComms", "specialTodo", "specialSysmon", "specialMusicApps", "specialCommsApps", "specialTodoApps", "specialSysmonApps", "specialKeepApps", "specialHideOnSwitch", "specialDim", "specialBlur", "specialGaps"]
+    readonly property var specialKeys: ["specialScratchpad", "deskEnabled", "deskNotesFolder", "specialMusic", "specialComms", "specialTodo", "specialSysmon", "specialMusicApps", "specialCommsApps", "specialTodoApps", "specialSysmonApps", "specialKeepApps", "specialHideOnSwitch", "specialDim", "specialBlur", "specialGaps"]
     readonly property var glassKeys: ["glassApps", "glassValues"]
     readonly property var monitorKeys: ["monitorSetups", "monitorShellScreen", "monitorBarScreen", "monitorDockScreen", "monitorWorkspaces"]
     readonly property var notifKeys: ["toastEnabled", "toastTimeout", "toastUseAppTimeout", "toastCriticalSticky", "toastShowBody", "toastShowActions", "toastBodyLines", "notifShowIcons", "notifMaxHistory", "doNotDisturb", "dndAllowCritical", "dndFullscreen", "quietHours", "quietFrom", "quietTo", "notifSound", "notifSoundName", "notifSoundVolume", "notifSoundUrgentOnly", "notifMutedApps", "notifGrouping", "notifTimestamps", "notifProgress", "notifInlineReply", "toastMaxVisible"]
@@ -1395,6 +1395,7 @@ Singleton {
 
     property alias specialScratchpad: s.specialScratchpad
     property alias deskEnabled: s.deskEnabled
+    property alias deskNotesFolder: s.deskNotesFolder
     property alias specialMusic: s.specialMusic
     property alias specialComms: s.specialComms
     property alias specialTodo: s.specialTodo
@@ -2021,6 +2022,7 @@ Singleton {
         "envApplyHypr": true,
         "specialScratchpad": true,
         "deskEnabled": false,
+        "deskNotesFolder": "",
         "specialMusic": true,
         "specialComms": true,
         "specialTodo": true,
@@ -2836,6 +2838,7 @@ Singleton {
             property bool envApplyHypr: true
             property bool specialScratchpad: true
             property bool deskEnabled: false
+            property string deskNotesFolder: ""
             property bool specialMusic: true
             property bool specialComms: true
             property bool specialTodo: true

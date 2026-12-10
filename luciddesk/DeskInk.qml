@@ -18,7 +18,88 @@ Item {
         return s.tool === "highlighter" ? s.size * 4 : s.size;
     }
 
+    readonly property var shapes: ["rect", "ellipse", "arrow", "line"]
+
+    function isShape(tool) {
+        return ink.shapes.indexOf(tool) >= 0;
+    }
+
+    // a shape is stored as its two corners (or ends); Shift makes it square,
+    // round or snaps the line to 45 degrees
+    function shaped(tool, x0, y0, x, y, even) {
+        if (!even)
+            return [x0, y0, x, y];
+
+        let dx = x - x0;
+        let dy = y - y0;
+        if (tool === "rect" || tool === "ellipse") {
+            const d = Math.max(Math.abs(dx), Math.abs(dy));
+            return [x0, y0, x0 + Math.sign(dx || 1) * d, y0 + Math.sign(dy || 1) * d];
+        }
+        const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        const len = Math.hypot(dx, dy);
+        return [x0, y0, Math.round(x0 + Math.cos(a) * len), Math.round(y0 + Math.sin(a) * len)];
+    }
+
+    // a shape as a polyline, for the eraser to find it by its outline
+    function outline(s) {
+        if (!ink.isShape(s.tool))
+            return s.pts;
+
+        const [x0, y0, x1, y1] = s.pts;
+        if (s.tool === "rect")
+            return [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
+
+        if (s.tool === "ellipse") {
+            const out = [];
+            const cx = (x0 + x1) / 2;
+            const cy = (y0 + y1) / 2;
+            const rx = Math.abs(x1 - x0) / 2;
+            const ry = Math.abs(y1 - y0) / 2;
+            for (let i = 0; i <= 48; i++) {
+                const t = i / 48 * Math.PI * 2;
+                out.push(cx + Math.cos(t) * rx, cy + Math.sin(t) * ry);
+            }
+            return out;
+        }
+        return [x0, y0, x1, y1];
+    }
+
+    function traceShape(ctx, s) {
+        const [x0, y0, x1, y1] = s.pts;
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.size;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        if (s.tool === "rect") {
+            ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+        } else if (s.tool === "ellipse") {
+            ctx.ellipse(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+        } else {
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            if (s.tool === "arrow" && Math.hypot(x1 - x0, y1 - y0) > 2) {
+                const a = Math.atan2(y1 - y0, x1 - x0);
+                const head = Math.max(Theme.dp(12), s.size * 4);
+                for (const side of [-1, 1]) {
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x1 - Math.cos(a + side * 0.5) * head, y1 - Math.sin(a + side * 0.5) * head);
+                }
+            }
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
     function trace(ctx, s) {
+        if (ink.isShape(s.tool)) {
+            if (s.pts && s.pts.length === 4)
+                ink.traceShape(ctx, s);
+
+            return ;
+        }
         const p = s.pts;
         if (!p || p.length < 2)
             return ;
@@ -64,7 +145,7 @@ Item {
         for (let k = list.length - 1; k >= 0; k--) {
             const s = list[k];
             const reach = ink.widthOf(s) / 2 + Theme.dp(8);
-            const p = s.pts;
+            const p = ink.outline(s);
             for (let i = 0; i + 1 < p.length; i += 2) {
                 const bx = i + 3 < p.length ? p[i + 2] : p[i];
                 const by = i + 3 < p.length ? p[i + 3] : p[i + 1];
@@ -125,6 +206,9 @@ Item {
                 return ;
             }
             ink.live = [Math.round(mouse.x), Math.round(mouse.y)];
+            if (ink.isShape(Desk.tool))
+                ink.live = ink.live.concat(ink.live);
+
             wet.requestPaint();
         }
         onPositionChanged: (mouse) => {
@@ -136,6 +220,11 @@ Item {
                 return ;
             }
             const p = ink.live;
+            if (ink.isShape(Desk.tool)) {
+                ink.live = ink.shaped(Desk.tool, p[0], p[1], Math.round(mouse.x), Math.round(mouse.y), (mouse.modifiers & Qt.ShiftModifier) !== 0);
+                wet.requestPaint();
+                return ;
+            }
             const lx = p[p.length - 2];
             const ly = p[p.length - 1];
             // points closer than this add weight to the file and nothing to the line
@@ -145,9 +234,23 @@ Item {
             ink.live = p.concat([Math.round(mouse.x), Math.round(mouse.y)]);
             wet.requestPaint();
         }
-        onReleased: {
+        onReleased: (mouse) => {
             if (Desk.tool === "eraser" || ink.live.length === 0)
                 return ;
+
+            // where the button comes up counts too: the last move may not have reported it
+            const p = ink.live;
+            if (ink.isShape(Desk.tool))
+                ink.live = ink.shaped(Desk.tool, p[0], p[1], Math.round(mouse.x), Math.round(mouse.y), (mouse.modifiers & Qt.ShiftModifier) !== 0);
+            else if (Math.hypot(mouse.x - p[p.length - 2], mouse.y - p[p.length - 1]) >= 1)
+                ink.live = p.concat([Math.round(mouse.x), Math.round(mouse.y)]);
+
+            // a click with a shape tool draws nothing
+            if (ink.isShape(Desk.tool) && Math.hypot(ink.live[2] - ink.live[0], ink.live[3] - ink.live[1]) < 3) {
+                ink.live = [];
+                wet.requestPaint();
+                return ;
+            }
 
             Desk.addStroke(ink.screenName, {
                 "id": Desk.newId("s"),

@@ -27,12 +27,44 @@ Singleton {
     // the note just made, which takes the keys as it appears
     property string freshNote: ""
 
+    signal docMade()
+
     // the marker, shared by every screen: one pen in the hand
     property string tool: "pen"
     property color penColor: "#e53935"
     property int penSize: 4
     // output name the marker is drawing on, "" while it is put down
     property string drawingOn: ""
+    // 0 keeps the dim and blur Settings gives the scratchpad, 1 clears them so
+    // what is underneath shows through, to trace over or mark up
+    property real seeThrough: 0
+    readonly property bool anyShown: {
+        for (const k in root.specials) {
+            if (root.shown(k))
+                return true;
+
+        }
+        return false;
+    }
+
+    // dim_special and blur.special are hyprland's own, for every special
+    // workspace: set while a desk is up, given back the moment it goes
+    function applyBackdrop() {
+        const t = root.anyShown ? root.seeThrough : 0;
+        const dim = Math.round(Prefs.specialDim * (1 - t) * 100) / 100;
+        const blur = Prefs.specialBlur && t < 0.5;
+        Quickshell.execDetached(["hyprctl", "eval", "hl.config({ [\"decoration.dim_special\"] = " + dim + ", [\"decoration.blur.special\"] = " + (blur ? "true" : "false") + " })"]);
+    }
+
+    onSeeThroughChanged: {
+        backdrop.restart();
+        saveDelay.restart();
+    }
+    onAnyShownChanged: {
+        if (root.seeThrough > 0)
+            backdrop.restart();
+
+    }
 
     readonly property var tones: ["yellow", "rose", "mint", "accent"]
 
@@ -48,8 +80,14 @@ Singleton {
         };
     }
 
+    // notes and open documents, one list: kind "doc" carries a path
     function notesOn(name) {
         return root.board(name).notes;
+    }
+
+    function entryOn(name, id) {
+        const i = root.noteIndex(name, id);
+        return i < 0 ? null : root.notesOn(name)[i];
     }
 
     function strokesOn(name) {
@@ -133,6 +171,51 @@ Singleton {
         return id;
     }
 
+    readonly property string docsHome: root.xdgDocs !== "" ? root.xdgDocs : Quickshell.env("HOME") + "/Documents"
+    property string xdgDocs: ""
+    // where new documents go and where the drawer lists them from
+    readonly property string notesDir: Prefs.deskNotesFolder !== "" ? Prefs.deskNotesFolder : root.docsHome + "/" + I18n.tr("Notes")
+
+    function addDoc(name, path, x, y) {
+        if (root.full(name))
+            return "";
+
+        for (const n of root.notesOn(name)) {
+            if (n.kind === "doc" && n.path === path) {
+                root.raise(name, n.id);
+                return n.id;
+            }
+        }
+        const id = root.newId("d");
+        const notes = root.notesOn(name).slice();
+        notes.push({
+            "id": id,
+            "kind": "doc",
+            "path": path,
+            "x": Math.round(x),
+            "y": Math.round(y),
+            "w": Theme.dp(560),
+            "h": Theme.dp(620),
+            "z": root.topZ(name) + 1
+        });
+        root.freshNote = id;
+        root.withNotes(name, notes);
+        return id;
+    }
+
+    // a fresh file named for the moment, never over one that is there
+    function createDoc(name, x, y) {
+        maker.pending = {
+            "name": name,
+            "x": x,
+            "y": y
+        };
+        const now = new Date();
+        const stamp = Qt.formatDateTime(now, "yyyy-MM-dd hh.mm");
+        maker.command = ["sh", "-c", 'mkdir -p -- "$1" && f="$1/$2.md" && i=2 && while [ -e "$f" ]; do f="$1/$2 $i.md"; i=$((i+1)); done && : > "$f" && printf %s "$f"', "sh", root.notesDir, I18n.tr("Note") + " " + stamp];
+        maker.running = true;
+    }
+
     function noteIndex(name, id) {
         const notes = root.notesOn(name);
         for (let i = 0; i < notes.length; i++) {
@@ -196,8 +279,8 @@ Singleton {
 
         const notes = root.notesOn(name).slice();
         const gone = notes.splice(i, 1)[0];
-        // an empty note is not worth an Undo
-        root.lastRemoved = gone.text.trim() === "" ? null : {
+        // an empty note is not worth an Undo; a document only leaves the desk, its file stays
+        root.lastRemoved = gone.kind !== "doc" && String(gone.text || "").trim() === "" ? null : {
             "screen": name,
             "kind": "note",
             "item": gone,
@@ -318,6 +401,7 @@ Singleton {
             const data = JSON.parse(raw);
             root.boards = data && typeof data.boards === "object" && data.boards !== null ? data.boards : {};
             root.nextId = data && typeof data.nextId === "number" ? data.nextId : 1;
+            root.seeThrough = data && typeof data.seeThrough === "number" ? Math.max(0, Math.min(1, data.seeThrough)) : 0;
             if (data && data.pen) {
                 root.tool = data.pen.tool || "pen";
                 root.penColor = data.pen.color || "#e53935";
@@ -332,6 +416,7 @@ Singleton {
     function serialise() {
         return JSON.stringify({
             "nextId": root.nextId,
+            "seeThrough": root.seeThrough,
             "pen": {
                 "tool": root.tool,
                 "color": String(root.penColor),
@@ -370,6 +455,50 @@ Singleton {
         }
 
         target: Hyprland
+    }
+
+    Process {
+        id: maker
+
+        property var pending: null
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = this.text.trim();
+                const p = maker.pending;
+                maker.pending = null;
+                if (p && path !== "") {
+                    root.addDoc(p.name, path, p.x, p.y);
+                    root.docMade();
+                }
+
+            }
+        }
+
+    }
+
+    Process {
+        running: true
+        command: ["xdg-user-dir", "DOCUMENTS"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const dir = this.text.trim();
+                // xdg-user-dir answers $HOME when the folder was never set up
+                if (dir !== "" && dir !== Quickshell.env("HOME"))
+                    root.xdgDocs = dir;
+
+            }
+        }
+
+    }
+
+    // a dragged knob writes every step; hyprctl gets the latest one at most this often
+    Timer {
+        id: backdrop
+
+        interval: 60
+        onTriggered: root.applyBackdrop()
     }
 
     Timer {

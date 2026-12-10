@@ -109,10 +109,34 @@ Variants {
                         })
                     }
 
-                    delegate: DeskNote {
-                        screenName: board.screenId
-                        fieldW: board.width
-                        fieldH: board.height
+                    // a loader per entry, at the board's origin: notes and documents
+                    // place themselves in board coordinates
+                    delegate: Loader {
+                        id: slot
+
+                        required property string modelData
+                        readonly property var entry: Desk.entryOn(board.screenId, slot.modelData)
+                        property Component noteC: Component {
+                            DeskNote {
+                                modelData: slot.modelData
+                                screenName: board.screenId
+                                fieldW: board.width
+                                fieldH: board.height
+                                home: board
+                            }
+                        }
+                        property Component docC: Component {
+                            DeskDoc {
+                                modelData: slot.modelData
+                                screenName: board.screenId
+                                fieldW: board.width
+                                fieldH: board.height
+                                home: board
+                            }
+                        }
+
+                        z: slot.entry && slot.entry.z ? slot.entry.z : 0
+                        sourceComponent: !slot.entry ? null : (slot.entry.kind === "doc" ? slot.docC : slot.noteC)
                     }
 
                 }
@@ -211,7 +235,10 @@ Variants {
                         if (!r)
                             return "";
 
-                        return r.kind === "note" ? I18n.tr("Note removed") : I18n.tr("Drawing cleared");
+                        if (r.kind === "note")
+                            return r.item && r.item.kind === "doc" ? I18n.tr("Document taken off the desk") : I18n.tr("Note removed");
+
+                        return I18n.tr("Drawing cleared");
                     }
 
                     z: 1005

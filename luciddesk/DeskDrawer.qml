@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs
 import qs.lucidui
 
@@ -267,6 +269,132 @@ Item {
                 }
 
                 Section {
+                    title: I18n.tr("Documents")
+
+                    Button {
+                        width: parent.width
+                        icon: "note_add"
+                        text: I18n.tr("New document")
+                        disabled: drawer.deskFull
+                        onClicked: drawer.newDoc()
+                    }
+
+                    LText {
+                        visible: drawer.recent.length === 0
+                        width: parent.width
+                        role: "bodySmall"
+                        color: Theme.subtext
+                        wrapMode: Text.Wrap
+                        text: I18n.tr("No documents in this folder yet. New document starts the first one.")
+                    }
+
+                    Column {
+                        width: parent.width
+                        spacing: Theme.dp(2)
+
+                        Repeater {
+                            model: drawer.recent
+
+                            Rectangle {
+                                id: docRow
+
+                                required property string modelData
+                                readonly property bool onDesk: drawer.isOpen(docRow.modelData)
+
+                                width: parent.width
+                                height: Theme.dp(40)
+                                radius: Theme.rad(10)
+                                color: rowHover.hovered ? Theme.surfaceHigh : "transparent"
+
+                                Icon {
+                                    id: rowIcon
+
+                                    x: Theme.dp(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "description"
+                                    size: Theme.dp(18)
+                                    color: Theme.subtext
+                                }
+
+                                LText {
+                                    anchors.left: rowIcon.right
+                                    anchors.leftMargin: Theme.dp(10)
+                                    anchors.right: rowState.left
+                                    anchors.rightMargin: Theme.dp(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    role: "bodyMedium"
+                                    elide: Text.ElideRight
+                                    text: docRow.modelData.substring(docRow.modelData.lastIndexOf("/") + 1).replace(/\.md$/i, "")
+                                }
+
+                                LText {
+                                    id: rowState
+
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.dp(10)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    role: "labelSmall"
+                                    color: Theme.primary
+                                    text: docRow.onDesk ? I18n.tr("On the desk") : I18n.tr("Open")
+                                }
+
+                                HoverHandler {
+                                    id: rowHover
+
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+
+                                TapHandler {
+                                    onTapped: drawer.openDoc(docRow.modelData)
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                    Row {
+                        width: parent.width
+                        spacing: Theme.dp(8)
+
+                        Icon {
+                            id: folderIcon
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "folder"
+                            size: Theme.dp(18)
+                            color: Theme.subtext
+                        }
+
+                        LText {
+                            width: parent.width - folderIcon.width - change.width - Theme.dp(16)
+                            anchors.verticalCenter: parent.verticalCenter
+                            role: "bodySmall"
+                            color: Theme.subtext
+                            elide: Text.ElideMiddle
+                            text: Desk.notesDir.replace(Quickshell.env("HOME"), "~")
+                        }
+
+                        Button {
+                            id: change
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            variant: "text"
+                            size: "xs"
+                            text: folderPick.running ? I18n.tr("Choosing…") : I18n.tr("Change…")
+                            disabled: folderPick.running
+                            onClicked: {
+                                folderPick.command = ["python3", Quickshell.shellPath("lucidprefs/pickfile.py"), "--directory", "--title", I18n.tr("Keep documents in"), "--file", Desk.notesDir];
+                                folderPick.running = true;
+                            }
+                        }
+
+                    }
+
+                }
+
+                Section {
                     title: I18n.tr("Marker")
 
                     Button {
@@ -290,6 +418,30 @@ Item {
 
                 }
 
+                Section {
+                    title: I18n.tr("Behind the desk")
+
+                    Slider {
+                        width: parent.width
+                        height: Theme.dp(36)
+                        icon: "visibility"
+                        showValue: false
+                        value: Desk.seeThrough
+                        onMoved: (v) => {
+                            return Desk.seeThrough = v;
+                        }
+                    }
+
+                    LText {
+                        width: parent.width
+                        role: "bodySmall"
+                        color: Theme.subtext
+                        wrapMode: Text.Wrap
+                        text: I18n.tr("Slide right to lift the dim and blur and see what is underneath, to trace over it.")
+                    }
+
+                }
+
                 LText {
                     width: parent.width
                     role: "bodySmall"
@@ -304,10 +456,8 @@ Item {
 
     }
 
-    // free room nearest the middle-left, clear of other notes and the drawer
-    function addAtFreeSpot(tone) {
-        const w = Theme.dp(220);
-        const h = Theme.dp(200);
+    // free room nearest the middle-left, clear of what is on the desk and the drawer
+    function freeSpot(w, h) {
         const gap = Theme.dp(18);
         const notes = Desk.notesOn(drawer.screenName);
         const maxX = drawer.fieldW - drawer.panelW - drawer.edge * 2 - w;
@@ -323,14 +473,92 @@ Item {
                         break;
                     }
                 }
-                if (clear) {
-                    Desk.addNote(drawer.screenName, x, y, tone);
-                    return ;
-                }
+                if (clear)
+                    return Qt.point(x, y);
+
             }
         }
         const k = notes.length % 8;
-        Desk.addNote(drawer.screenName, Theme.dp(48) + k * Theme.dp(28), top + k * Theme.dp(28), tone);
+        return Qt.point(Theme.dp(48) + k * Theme.dp(28), Math.max(0, Math.min(top + k * Theme.dp(28), drawer.fieldH - h)));
+    }
+
+    function addAtFreeSpot(tone) {
+        const p = drawer.freeSpot(Theme.dp(220), Theme.dp(200));
+        Desk.addNote(drawer.screenName, p.x, p.y, tone);
+    }
+
+    function openDoc(path) {
+        const p = drawer.freeSpot(Theme.dp(560), Theme.dp(620));
+        Desk.addDoc(drawer.screenName, path, p.x, p.y);
+    }
+
+    function newDoc() {
+        const p = drawer.freeSpot(Theme.dp(560), Theme.dp(620));
+        Desk.createDoc(drawer.screenName, p.x, p.y);
+    }
+
+    function isOpen(path) {
+        return Desk.notesOn(drawer.screenName).some((n) => {
+            return n.kind === "doc" && n.path === path;
+        });
+    }
+
+    function listDocs() {
+        lister.command = ["sh", "-c", 'find -L "$1" -maxdepth 2 -type f -iname "*.md" -printf "%T@\t%p\n" 2>/dev/null | sort -rn | head -n 8', "sh", Desk.notesDir];
+        lister.running = true;
+    }
+
+    property var recent: []
+
+    onOpenChanged: {
+        if (drawer.open)
+            drawer.listDocs();
+
+    }
+
+    Connections {
+        function onNotesDirChanged() {
+            if (drawer.open)
+                drawer.listDocs();
+
+        }
+
+        function onDocMade() {
+            if (drawer.open)
+                drawer.listDocs();
+
+        }
+
+        target: Desk
+    }
+
+    Process {
+        id: lister
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                drawer.recent = this.text.split("\n").filter((l) => {
+                    return l.indexOf("\t") > 0;
+                }).map((l) => {
+                    return l.substring(l.indexOf("\t") + 1);
+                });
+            }
+        }
+
+    }
+
+    Process {
+        id: folderPick
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const dir = this.text.trim();
+                if (dir !== "")
+                    Prefs.deskNotesFolder = dir;
+
+            }
+        }
+
     }
 
     component Section: Column {

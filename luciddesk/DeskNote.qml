@@ -13,6 +13,7 @@ Item {
     required property string screenName
     required property real fieldW
     required property real fieldH
+    required property Item home
 
     readonly property var entry: {
         const list = Desk.notesOn(note.screenName);
@@ -64,7 +65,6 @@ Item {
     visible: note.entry !== null
     x: note.held ? note.liveX : note.clampX(note.entry ? note.entry.x : 0)
     y: note.held ? note.liveY : note.clampY(note.entry ? note.entry.y : 0)
-    z: note.entry && note.entry.z ? note.entry.z : 0
     width: grip.pressed ? note.liveW : Math.max(note.minW, note.entry ? note.entry.w : 220)
     height: grip.pressed ? note.liveH : Math.max(note.minH, note.entry ? note.entry.h : 200)
     rotation: note.hovered || note.editing ? 0 : note.lean
@@ -139,7 +139,7 @@ Item {
             if (!band.pressed)
                 return ;
 
-            const p = band.mapToItem(note.parent, mouse.x, mouse.y);
+            const p = band.mapToItem(note.home, mouse.x, mouse.y);
             note.liveX = note.clampX(p.x - band.offX);
             note.liveY = note.clampY(p.y - band.offY);
         }
@@ -235,6 +235,8 @@ Item {
         TextEdit {
             id: editor
 
+            cursorVisible: editor.activeFocus
+
             // the whole body takes a click, not just the lines already written
             width: scroller.width
             height: Math.max(editor.implicitHeight, scroller.height)
@@ -269,7 +271,7 @@ Item {
             Keys.onEscapePressed: (event) => {
                 note.commitText();
                 editor.focus = false;
-                note.parent.forceActiveFocus();
+                note.home.forceActiveFocus();
             }
 
             Text {
@@ -299,7 +301,7 @@ Item {
         cursorShape: Qt.SizeFDiagCursor
         preventStealing: true
         onPressed: (mouse) => {
-            const p = grip.mapToItem(note.parent, mouse.x, mouse.y);
+            const p = grip.mapToItem(note.home, mouse.x, mouse.y);
             note.liveX = note.x;
             note.liveY = note.y;
             grip.startW = note.width;
@@ -313,7 +315,7 @@ Item {
             if (!grip.pressed)
                 return ;
 
-            const p = grip.mapToItem(note.parent, mouse.x, mouse.y);
+            const p = grip.mapToItem(note.home, mouse.x, mouse.y);
             note.liveW = Math.max(note.minW, Math.min(note.fieldW - note.x, grip.startW + p.x - grip.startX));
             note.liveH = Math.max(note.minH, Math.min(note.fieldH - note.y, grip.startH + p.y - grip.startY));
         }

@@ -39,6 +39,22 @@ Rectangle {
                 "key": "eraser",
                 "icon": "ink_eraser",
                 "tip": I18n.tr("Eraser: click or drag over a stroke")
+            }, {
+                "key": "rect",
+                "icon": "rectangle",
+                "tip": I18n.tr("Rectangle, Shift for a square")
+            }, {
+                "key": "ellipse",
+                "icon": "circle",
+                "tip": I18n.tr("Ellipse, Shift for a circle")
+            }, {
+                "key": "arrow",
+                "icon": "arrow_outward",
+                "tip": I18n.tr("Arrow, Shift to keep it straight")
+            }, {
+                "key": "line",
+                "icon": "horizontal_rule",
+                "tip": I18n.tr("Line, Shift to keep it straight")
             }]
 
             IconButton {
@@ -122,6 +138,28 @@ Rectangle {
 
             }
 
+        }
+
+        Rule {
+        }
+
+        // how much of the scratchpad's dim and blur to lift, to see what is underneath
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            name: "visibility"
+            size: Theme.dp(20)
+            color: Theme.subtext
+        }
+
+        Slider {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.dp(96)
+            height: Theme.dp(36)
+            showValue: false
+            value: Desk.seeThrough
+            onMoved: (v) => {
+                return Desk.seeThrough = v;
+            }
         }
 
         Rule {
