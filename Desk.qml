@@ -1,0 +1,401 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+
+// The desk in the scratchpad: a board per screen that comes up with the
+// scratchpad (special:special) and holds sticky notes and marker strokes.
+// Everything lives in ~/.local/state/lucid/desk.json, one entry per output
+// name, so each screen keeps its own board. luciddesk/DeskLayer.qml draws it
+Singleton {
+    id: root
+
+    readonly property string file: Quickshell.env("HOME") + "/.local/state/lucid/desk.json"
+    readonly property string scratchName: "special:special"
+    // the mask has a slot per note, see DeskLayer
+    readonly property int capacity: 30
+    property bool loaded: false
+    // output name -> {notes: [...], strokes: [...]}
+    property var boards: ({})
+    // output name -> the special workspace open on it, "" for none
+    property var specials: ({})
+    // what the last removal took, for Undo: {screen, kind, item, index}
+    property var lastRemoved: null
+    property int nextId: 1
+    // the note just made, which takes the keys as it appears
+    property string freshNote: ""
+
+    // the marker, shared by every screen: one pen in the hand
+    property string tool: "pen"
+    property color penColor: "#e53935"
+    property int penSize: 4
+    // output name the marker is drawing on, "" while it is put down
+    property string drawingOn: ""
+
+    readonly property var tones: ["yellow", "rose", "mint", "accent"]
+
+    function shown(name) {
+        return Prefs.deskEnabled && root.loaded && root.specials[name] === root.scratchName;
+    }
+
+    function board(name) {
+        const b = root.boards[name];
+        return b ? b : {
+            "notes": [],
+            "strokes": []
+        };
+    }
+
+    function notesOn(name) {
+        return root.board(name).notes;
+    }
+
+    function strokesOn(name) {
+        return root.board(name).strokes;
+    }
+
+    function full(name) {
+        return root.notesOn(name).length >= root.capacity;
+    }
+
+    // a fresh object each time, or the var never signals
+    function put(name, b) {
+        const all = Object.assign({}, root.boards);
+        all[name] = b;
+        root.boards = all;
+        saveDelay.restart();
+    }
+
+    function withNotes(name, notes) {
+        const b = root.board(name);
+        root.put(name, {
+            "notes": notes,
+            "strokes": b.strokes
+        });
+    }
+
+    function withStrokes(name, strokes) {
+        const b = root.board(name);
+        root.put(name, {
+            "notes": b.notes,
+            "strokes": strokes
+        });
+    }
+
+    function newId(prefix) {
+        root.nextId += 1;
+        return prefix + root.nextId + "-" + Date.now().toString(36);
+    }
+
+    // a paper colour stays light in dark mode too: a sticky note is paper. three
+    // are the classic pad colours, told apart at a glance on any palette; the
+    // fourth is the wallpaper's own accent
+    function hueOf(tone) {
+        switch (tone) {
+        case "rose":
+            return Qt.hsla(345 / 360, 0.75, 0.6, 1);
+        case "mint":
+            return Qt.hsla(150 / 360, 0.32, 0.5, 1);
+        case "accent":
+            return Theme.cPrimary;
+        }
+        return Qt.hsla(48 / 360, 0.85, 0.55, 1);
+    }
+
+    function paper(tone) {
+        return Theme.containerFill(root.hueOf(tone), 90, 0.35);
+    }
+
+    function ink(tone) {
+        return Theme.containerFill(root.hueOf(tone), 15);
+    }
+
+    function addNote(name, x, y, tone) {
+        if (root.full(name))
+            return "";
+
+        const id = root.newId("n");
+        const notes = root.notesOn(name).slice();
+        notes.push({
+            "id": id,
+            "x": Math.round(x),
+            "y": Math.round(y),
+            "w": Theme.dp(220),
+            "h": Theme.dp(200),
+            "z": root.topZ(name) + 1,
+            "tone": tone || "yellow",
+            "text": ""
+        });
+        root.freshNote = id;
+        root.withNotes(name, notes);
+        return id;
+    }
+
+    function noteIndex(name, id) {
+        const notes = root.notesOn(name);
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].id === id)
+                return i;
+
+        }
+        return -1;
+    }
+
+    function setNote(name, id, changes) {
+        const i = root.noteIndex(name, id);
+        if (i < 0)
+            return ;
+
+        const notes = root.notesOn(name).slice();
+        const n = Object.assign({}, notes[i]);
+        let dirty = false;
+        for (const k in changes) {
+            if (n[k] !== changes[k]) {
+                n[k] = changes[k];
+                dirty = true;
+            }
+        }
+        if (!dirty)
+            return ;
+
+        notes[i] = n;
+        root.withNotes(name, notes);
+    }
+
+    function topZ(name) {
+        let z = 0;
+        for (const n of root.notesOn(name)) z = Math.max(z, n.z || 0)
+        return z;
+    }
+
+    // by z, not by moving it in the list: a moved entry would rebuild the note
+    // and take the keys from it
+    function raise(name, id) {
+        const i = root.noteIndex(name, id);
+        if (i < 0)
+            return ;
+
+        const top = root.topZ(name);
+        const z = root.notesOn(name)[i].z || 0;
+        if (z === top && root.notesOn(name).filter((n) => {
+            return (n.z || 0) === top;
+        }).length === 1)
+            return ;
+
+        root.setNote(name, id, {
+            "z": top + 1
+        });
+    }
+
+    function removeNote(name, id) {
+        const i = root.noteIndex(name, id);
+        if (i < 0)
+            return ;
+
+        const notes = root.notesOn(name).slice();
+        const gone = notes.splice(i, 1)[0];
+        // an empty note is not worth an Undo
+        root.lastRemoved = gone.text.trim() === "" ? null : {
+            "screen": name,
+            "kind": "note",
+            "item": gone,
+            "index": i
+        };
+        root.withNotes(name, notes);
+    }
+
+    // what the marker did on each screen, newest last, so its Undo walks back
+    // through drawing, erasing and clearing alike
+    property var inkSteps: ({})
+
+    function pushInk(name, step) {
+        const all = Object.assign({}, root.inkSteps);
+        all[name] = (all[name] || []).concat([step]).slice(-100);
+        root.inkSteps = all;
+    }
+
+    function canUndoInk(name) {
+        return (root.inkSteps[name] || []).length > 0;
+    }
+
+    function addStroke(name, stroke) {
+        const strokes = root.strokesOn(name).slice();
+        strokes.push(stroke);
+        root.withStrokes(name, strokes);
+        root.pushInk(name, {
+            "op": "add",
+            "id": stroke.id
+        });
+    }
+
+    function removeStroke(name, id) {
+        const strokes = root.strokesOn(name).slice();
+        for (let i = 0; i < strokes.length; i++) {
+            if (strokes[i].id === id) {
+                const gone = strokes.splice(i, 1)[0];
+                root.withStrokes(name, strokes);
+                root.pushInk(name, {
+                    "op": "erase",
+                    "item": gone,
+                    "index": i
+                });
+                return ;
+            }
+        }
+    }
+
+    function clearStrokes(name) {
+        const strokes = root.strokesOn(name);
+        if (strokes.length === 0)
+            return ;
+
+        root.withStrokes(name, []);
+        root.pushInk(name, {
+            "op": "clear",
+            "items": strokes
+        });
+        root.lastRemoved = {
+            "screen": name,
+            "kind": "strokes"
+        };
+    }
+
+    function undoInk(name) {
+        const steps = (root.inkSteps[name] || []).slice();
+        const step = steps.pop();
+        if (!step)
+            return ;
+
+        const all = Object.assign({}, root.inkSteps);
+        all[name] = steps;
+        root.inkSteps = all;
+        const strokes = root.strokesOn(name).slice();
+        if (step.op === "add") {
+            root.withStrokes(name, strokes.filter((s) => {
+                return s.id !== step.id;
+            }));
+        } else if (step.op === "erase") {
+            strokes.splice(Math.min(step.index, strokes.length), 0, step.item);
+            root.withStrokes(name, strokes);
+        } else if (step.op === "clear") {
+            root.withStrokes(name, step.items.concat(strokes));
+        }
+    }
+
+    function undoRemove() {
+        const r = root.lastRemoved;
+        if (!r)
+            return ;
+
+        root.lastRemoved = null;
+        if (r.kind === "note") {
+            const notes = root.notesOn(r.screen).slice();
+            notes.splice(Math.min(r.index, notes.length), 0, r.item);
+            root.withNotes(r.screen, notes);
+        } else if (r.kind === "strokes") {
+            root.undoInk(r.screen);
+        }
+    }
+
+    function close() {
+        root.drawingOn = "";
+        Hyprland.dispatch("hl.dsp.workspace.toggle_special(\"special\")");
+    }
+
+    function readSpecials() {
+        const out = {};
+        for (const m of Hyprland.monitors.values) {
+            const s = m.lastIpcObject && m.lastIpcObject.specialWorkspace;
+            out[m.name] = s && s.name ? s.name : "";
+        }
+        root.specials = out;
+    }
+
+    function restore(raw) {
+        try {
+            const data = JSON.parse(raw);
+            root.boards = data && typeof data.boards === "object" && data.boards !== null ? data.boards : {};
+            root.nextId = data && typeof data.nextId === "number" ? data.nextId : 1;
+            if (data && data.pen) {
+                root.tool = data.pen.tool || "pen";
+                root.penColor = data.pen.color || "#e53935";
+                root.penSize = data.pen.size || 4;
+            }
+        } catch (e) {
+            root.boards = {};
+        }
+        root.loaded = true;
+    }
+
+    function serialise() {
+        return JSON.stringify({
+            "nextId": root.nextId,
+            "pen": {
+                "tool": root.tool,
+                "color": String(root.penColor),
+                "size": root.penSize
+            },
+            "boards": root.boards
+        });
+    }
+
+    Component.onCompleted: {
+        root.readSpecials();
+        Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/lucid"]);
+    }
+    onToolChanged: saveDelay.restart()
+    onPenColorChanged: saveDelay.restart()
+    onPenSizeChanged: saveDelay.restart()
+
+    // the marker is put down when its screen's board goes away
+    onSpecialsChanged: {
+        if (root.drawingOn !== "" && root.specials[root.drawingOn] !== root.scratchName)
+            root.drawingOn = "";
+
+    }
+
+    Connections {
+        function onRawEvent(event) {
+            const n = event.name;
+            if (n === "activespecial" || n === "activespecialv2") {
+                const parts = String(event.data).split(",");
+                const next = Object.assign({}, root.specials);
+                next[parts[parts.length - 1]] = n === "activespecial" ? parts[0] : parts[1];
+                root.specials = next;
+            } else if (n === "monitoraddedv2" || n === "monitorremovedv2") {
+                Qt.callLater(root.readSpecials);
+            }
+        }
+
+        target: Hyprland
+    }
+
+    Timer {
+        id: saveDelay
+
+        interval: 400
+        onTriggered: {
+            if (root.loaded)
+                store.setText(root.serialise());
+
+        }
+    }
+
+    FileView {
+        id: store
+
+        path: root.file
+        blockLoading: true
+        printErrors: false
+        atomicWrites: true
+        onLoaded: {
+            if (!root.loaded)
+                root.restore(text());
+
+        }
+        onLoadFailed: root.restore("{}")
+    }
+
+}

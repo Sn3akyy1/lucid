@@ -350,6 +350,27 @@ Column {
     }
 
     SettingCard {
+        title: I18n.tr("DESK")
+
+        SettingRow {
+            title: I18n.tr("A desk in the scratchpad")
+            resetKey: "deskEnabled"
+            enabled: Specials.isOn("special")
+            disabledReason: I18n.tr("The scratchpad is switched off above.")
+            description: I18n.tr("Sticky notes and a marker come up with the scratchpad, one desk per screen. The card on the right edge opens the drawer.")
+
+            M3Switch {
+                checked: Prefs.deskEnabled
+                onToggled: (v) => {
+                    return Prefs.deskEnabled = v;
+                }
+            }
+
+        }
+
+    }
+
+    SettingCard {
         title: I18n.tr("BEHAVIOUR")
 
         SettingRow {
