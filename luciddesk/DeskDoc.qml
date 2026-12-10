@@ -88,6 +88,8 @@ Item {
     property string menuQuery: ""
     property int menuIndex: 0
     property real menuY: 0
+    // the top of the line that opened it, for when the menu has to open above it
+    property real menuTop: 0
     readonly property var menuItems: doc.kinds.filter((k) => {
         const q = doc.menuQuery.toLowerCase();
         return q === "" || k.label.toLowerCase().indexOf(q) >= 0 || k.type.indexOf(q) === 0;
@@ -364,8 +366,10 @@ Item {
         if (item) {
             const p = item.mapToItem(doc, 0, item.height);
             doc.menuY = p.y + Theme.dp(4);
+            doc.menuTop = item.mapToItem(doc, 0, 0).y - Theme.dp(4);
         } else {
             doc.menuY = toolbar.y + toolbar.height + Theme.dp(4);
+            doc.menuTop = doc.menuY;
         }
     }
 
@@ -662,16 +666,20 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        // a click below the last block goes to the end of the document
+        // a click below the last block starts a new line there, or goes back to the empty one
         MouseArea {
             width: body.width
             height: Math.max(body.height, body.contentHeight)
             cursorShape: Qt.IBeamCursor
             onClicked: {
                 const last = doc.blocks[doc.blocks.length - 1];
-                if (last)
-                    doc.requestFocus(last.id, -1);
+                if (!last)
+                    return ;
 
+                if (last.type === "p" && String(last.md).trim() === "")
+                    doc.requestFocus(last.id, 0);
+                else
+                    doc.insertAfter(last.id, "p", "", {}, 0);
             }
         }
 
@@ -762,7 +770,7 @@ Item {
 
         visible: doc.menuFor !== ""
         x: Theme.dp(20)
-        y: Math.max(band.height, Math.min(doc.height - height - Theme.dp(10), doc.menuY))
+        y: doc.menuY + height <= doc.height - Theme.dp(10) ? doc.menuY : Math.max(band.height, doc.menuTop - height)
         z: 10
         width: Theme.dp(240)
         height: Math.min(doc.menuItems.length, 8) * menu.rowH + Theme.dp(12) + (doc.menuItems.length === 0 ? Theme.dp(38) : 0)
