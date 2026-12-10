@@ -2329,6 +2329,19 @@ ShellRoot {
         osd: osdMod
     }
 
+    Connections {
+        function onNotice(icon, text, warn) {
+            toastMod.enqueue({
+                "key": "wallspots",
+                "icon": icon,
+                "label": text,
+                "warn": warn
+            });
+        }
+
+        target: WallSpots
+    }
+
     Lock {
         id: lockMod
     }
