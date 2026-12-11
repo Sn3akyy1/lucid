@@ -1304,7 +1304,7 @@ Item {
 
                             width: wp.tileW
                             title: modelData.name
-                            blurb: I18n.tr("Saved %1", Qt.formatDate(new Date(modelData.saved || 0), I18n.tr("d MMM yyyy")))
+                            blurb: I18n.tr("Saved %1", new Date(modelData.saved || 0).toLocaleDateString(I18n.locale, I18n.tr("d MMM yyyy")))
                             cards: Widgets.presetLayout(modelData.id)
                             wallpaper: layouts.wallpaper
                             selected: Widgets.presetId === modelData.id

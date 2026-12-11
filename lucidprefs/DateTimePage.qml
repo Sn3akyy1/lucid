@@ -181,7 +181,7 @@ Column {
             visible: Loc.stale
             description: {
                 page.tick;
-                return "A program reads the time zone once, when it starts, so anything already running is still on the old one. Lucid corrects for that itself and shows " + Loc.now().toLocaleTimeString(I18n.locale, "HH:mm") + " either way — restart the others, or log out, to bring them across.";
+                return I18n.tr("Programs read the time zone when they start. Lucid already shows %1; restart other applications or sign out to apply the new time zone everywhere.", Loc.now().toLocaleTimeString(I18n.locale, I18n.tr("HH:mm")));
             }
             showDivider: false
         }

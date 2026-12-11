@@ -512,6 +512,11 @@ if [[ -x "$SHELL_DIR/lucidclock/clock" ]]; then
     "$SHELL_DIR/lucidclock/clock" --install && say "  clock -> app launcher"
 fi
 
+# system monitor, installed independently of the shell's system widgets
+if [[ -x "$SHELL_DIR/lucidmonitor/monitor" ]]; then
+    "$SHELL_DIR/lucidmonitor/monitor" --install && say "  system monitor -> app launcher"
+fi
+
 # print, the printers app, the same way
 if [[ -x "$SHELL_DIR/lucidprint/print" ]]; then
     "$SHELL_DIR/lucidprint/print" --quit-if-idle || true
@@ -560,6 +565,19 @@ if [[ -f "$SRC/support/lucid/launch-shell.sh" ]]; then
     say "  shell launcher -> $LUCID_DIR/launch-shell.sh"
 else
     warn "support/lucid/launch-shell.sh missing, autostart will run quickshell directly"
+fi
+
+# Keep terminal launches consistent with autostart without changing the Qt
+# environment of other applications or replacing a user's own qs wrapper.
+QS_WRAPPER="$HOME/.local/bin/qs"
+if [[ -f "$SRC/support/lucid/qs" ]]; then
+    if [[ ! -e "$QS_WRAPPER" && ! -L "$QS_WRAPPER" ]] || grep -qF '# Lucid qs launcher: isolate the Qt platform theme.' "$QS_WRAPPER" 2>/dev/null; then
+        mkdir -p "$(dirname "$QS_WRAPPER")"
+        install -m755 "$SRC/support/lucid/qs" "$QS_WRAPPER"
+        say "  qs -> platform theme disabled for Quickshell"
+    else
+        say "  keeping your existing $QS_WRAPPER"
+    fi
 fi
 
 # state files. a re-run keeps your settings: anything already in place wins,

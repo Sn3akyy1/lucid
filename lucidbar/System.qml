@@ -2041,7 +2041,7 @@ BarPill {
                         LText {
                             role: "titleMedium"
                             weight: 600
-                            text: Qt.formatDate(root.nowDate, I18n.tr("dddd, d MMMM"))
+                            text: root.nowDate.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM"))
                         }
 
                         LText {

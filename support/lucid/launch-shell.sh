@@ -21,6 +21,10 @@
 
 set -euo pipefail
 
+# The desktop theme remains available to other Qt applications. Quickshell
+# draws its own controls and must not inherit the qt6ct/platform-theme plugin.
+export QT_QPA_PLATFORMTHEME=
+
 # probe roots, overridable so the detection can be exercised off real hardware
 : "${LUCID_NVIDIA_VERSION_FILE:=/proc/driver/nvidia/version}"
 : "${LUCID_DRM_DIR:=/sys/class/drm}"
@@ -232,6 +236,7 @@ if [[ ${1:-} == --explain ]]; then
     printf 'backend: %s\n' "${backend:-opengl (Qt default)}"
     printf 'reason:  %s\n' "$reason"
     printf 'egl:     %s\n' "$egl_reason"
+    printf 'platform theme: %s\n' "${QT_QPA_PLATFORMTHEME:-empty}"
     exit 0
 fi
 

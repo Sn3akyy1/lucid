@@ -70,14 +70,14 @@ Singleton {
 
     function durationText(sec) {
         if (sec < 60)
-            return sec + " sec";
+            return I18n.tr("%1 s", sec);
 
         var m = Math.round(sec / 60);
         if (m < 60)
-            return m + (m === 1 ? " min" : " min");
+            return I18n.tr("%1 min", m);
 
         var h = m / 60;
-        return (h === Math.round(h) ? String(h) : h.toFixed(1)) + (h === 1 ? " hour" : " hours");
+        return I18n.tr("%1 h", Number(h).toLocaleString(I18n.locale, "f", h === Math.round(h) ? 0 : 1));
     }
 
     // the ladder, in the order it actually fires
@@ -93,7 +93,7 @@ Singleton {
         if (Prefs.idleLock)
             out.push({
                 "key": "lock",
-                "name": I18n.tr("Lock"),
+                "name": I18n.trc("verb", "Lock"),
                 "after": Prefs.idleLockAfter
             });
 

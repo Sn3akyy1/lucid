@@ -1159,7 +1159,7 @@ Item {
                     role: "titleMedium"
                     weight: 600
                     elide: Text.ElideRight
-                    text: Qt.formatDate(new Date(), I18n.tr("dddd, d MMMM"))
+                    text: new Date().toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM"))
                 }
 
                 LText {

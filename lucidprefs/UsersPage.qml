@@ -762,7 +762,7 @@ Column {
 
         SettingRow {
             title: I18n.tr("Last signed in")
-            description: page.sel && page.sel.lastLogin > 0 ? Qt.formatDateTime(new Date(page.sel.lastLogin * 1000), I18n.tr("dddd d MMMM yyyy, HH:mm")) : I18n.tr("This account has never signed in.")
+            description: page.sel && page.sel.lastLogin > 0 ? new Date(page.sel.lastLogin * 1000).toLocaleString(I18n.locale, I18n.tr("dddd d MMMM yyyy, HH:mm")) : I18n.tr("This account has never signed in.")
         }
 
         SettingRow {

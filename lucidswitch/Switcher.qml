@@ -7,8 +7,8 @@ import Quickshell.Widgets
 import qs
 import qs.lucidui
 
-// every open window on every workspace, most recent first. like windows'
-// ctrl+alt+tab it stays up once the keys are let go
+// Every workspace, most recent first. Alt+Tab commits on Alt release;
+// Ctrl+Alt+Tab and the explicit open/toggle commands stay up for Enter or a click.
 PanelWindow {
     id: sw
 
@@ -17,6 +17,10 @@ PanelWindow {
     property var onScreen: null
     property int index: 0
     property bool openedBack: false
+    property string originAddress: ""
+    property bool releaseToSwitch: false
+    readonly property bool altNext: sw.usesAltRelease("switcher")
+    readonly property bool altPrev: sw.usesAltRelease("switcher-back")
     // set once the selection is moved by hand, so a late reorder keeps it
     property bool moved: false
     // hover only picks once the pointer has travelled, not where it rested at open
@@ -132,26 +136,50 @@ PanelWindow {
         return sw.index >= 0 && sw.index < rows.count ? rows.get(sw.index).address : "";
     }
 
-    // the window in front comes first, so the switch lands on the one before it
+    // The overlay can clear activeToplevel when it takes the keyboard. Use the
+    // window captured before opening, including during the delayed IPC refresh.
     function startIndex() {
-        if (sw.openedBack)
-            return Math.max(0, sw.count - 1);
-
         if (sw.count < 2)
             return 0;
 
-        const t = Hyprland.activeToplevel;
-        if (!t || sw.addr(t) !== rows.get(0).address || !t.workspace)
-            return 0;
+        const origin = sw.rowOf(sw.originAddress);
+        if (origin < 0)
+            return sw.openedBack ? sw.count - 1 : 0;
 
-        return t.workspace === Hyprland.focusedWorkspace || String(t.workspace.name || "").indexOf("special:") === 0 ? 1 : 0;
+        return (origin + (sw.openedBack ? -1 : 1) + sw.count) % sw.count;
     }
 
-    function show(back) {
+    function usesAltRelease(id) {
+        const bind = Keybinds.find(id);
+        if (!bind || bind.enabled === false)
+            return false;
+
+        const keys = Keybinds.normCombo(bind.keys).split("+");
+        return keys.indexOf("ALT") !== -1 && keys.indexOf("TAB") !== -1
+            && keys.indexOf("CTRL") === -1 && keys.indexOf("SUPER") === -1;
+    }
+
+    function show(back, release) {
+        // A second quick Alt+Tab can arrive before the previous focus dispatch.
+        // Continue from its destination rather than the still-focused old window.
+        const pending = focusLater.address;
+        focusLater.stop();
+        focusLater.address = "";
+        sw.originAddress = pending !== "" && sw.toplevelOf(pending) ? pending : sw.addr(Hyprland.activeToplevel);
+        if (sw.originAddress === "") {
+            const active = Monitors.windows.find(t => t.activated);
+            sw.originAddress = sw.addr(active);
+        }
+        sw.releaseToSwitch = release === true;
         sw.onScreen = Monitors.focusedScreen || Monitors.mainScreen;
         Hyprland.refreshToplevels();
         rows.clear();
         const list = sw.ranked();
+        const origin = list.indexOf(sw.originAddress);
+        if (origin > 0) {
+            list.splice(origin, 1);
+            list.unshift(sw.originAddress);
+        }
         for (let i = 0; i < list.length; i++) rows.append({
             "address": list[i]
         });
@@ -168,13 +196,16 @@ PanelWindow {
     }
 
     function hide() {
+        focusLater.stop();
+        focusLater.address = "";
         sw.open = false;
+        sw.releaseToSwitch = false;
         sw.glide = false;
     }
 
     function step(d) {
         if (!sw.open)
-            sw.show(d < 0);
+            sw.show(d < 0, d < 0 ? sw.altPrev : sw.altNext);
         else
             sw.move(d);
     }
@@ -210,9 +241,34 @@ PanelWindow {
             sw.hide();
             return ;
         }
-        focusLater.address = rows.get(i).address;
+        const address = rows.get(i).address;
         sw.hide();
+        focusLater.address = address;
         focusLater.restart();
+    }
+
+    function releaseKey(event) {
+        if (!sw.open || !sw.releaseToSwitch || event.isAutoRepeat || event.key !== Qt.Key_Alt)
+            return;
+        if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+            return;
+
+        sw.commit(sw.index);
+        event.accepted = true;
+    }
+
+    function focusSelected() {
+        if (!sw.open && sw.visible && focusLater.address !== "") {
+            focusLater.restart();
+            return;
+        }
+        const address = focusLater.address;
+        focusLater.address = "";
+        const target = sw.toplevelOf(address);
+        if (sw.open || !target || !target.workspace || (target.lastIpcObject && target.lastIpcObject.mapped === false))
+            return;
+
+        Hyprland.dispatch("hl.dsp.focus({ window = \"address:" + address + "\" })");
     }
 
     function closeAt(i) {
@@ -239,7 +295,9 @@ PanelWindow {
                 rows.move(j, i, 1);
 
         }
-        sw.index = sw.moved ? Math.max(0, sw.rowOf(keep)) : sw.startIndex();
+        // A refresh may change focus-history ranks, but never the chosen window.
+        const selected = sw.rowOf(keep);
+        sw.index = selected >= 0 ? selected : sw.startIndex();
     }
 
     // a window closed while the switcher is up leaves it; new ones wait for next time
@@ -398,8 +456,9 @@ PanelWindow {
 
         property string address: ""
 
-        interval: 80
-        onTriggered: Hyprland.dispatch("hl.dsp.focus({ window = \"address:" + focusLater.address + "\" })")
+        // Check the actual surface state instead of assuming the fade finished.
+        interval: 16
+        onTriggered: sw.focusSelected()
     }
 
     IpcHandler {
@@ -443,6 +502,9 @@ PanelWindow {
             }
             return JSON.stringify({
                 "open": sw.open,
+                "releaseToSwitch": sw.releaseToSwitch,
+                "origin": sw.originAddress,
+                "selected": sw.selected(),
                 "index": sw.index,
                 "windows": out
             });
@@ -456,6 +518,7 @@ PanelWindow {
 
         anchors.fill: parent
         focus: sw.open
+        Keys.onReleased: e => sw.releaseKey(e)
         Keys.onPressed: (e) => {
             const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
             switch (e.key) {
@@ -927,7 +990,7 @@ PanelWindow {
                     elide: Text.ElideLeft
                     role: "labelMedium"
                     color: Theme.subtextDim
-                    text: sw.count > 0 ? I18n.tr("Tab to move  ·  Enter to switch  ·  Del to close  ·  Esc to cancel") : I18n.tr("Esc to close")
+                    text: sw.count > 0 ? (sw.releaseToSwitch ? I18n.tr("Tab to move  ·  Release Alt to switch  ·  Del to close  ·  Esc to cancel") : I18n.tr("Tab to move  ·  Enter to switch  ·  Del to close  ·  Esc to cancel")) : I18n.tr("Esc to close")
                 }
 
             }

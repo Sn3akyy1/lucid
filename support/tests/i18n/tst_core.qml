@@ -45,6 +45,38 @@ TestCase {
         compare(Core.trc({}, "verb", "Open", []), "Open");
     }
 
+    function test_inherited_catalog_keys_are_not_translations() {
+        compare(Core.lookup({}, "constructor"), undefined);
+        compare(Core.lookup({}, "toString"), undefined);
+    }
+
+    function test_russian_fraction_uses_other_form() {
+        compare(Core.pluralForm({few: "", other: ""}, 1.5), "other");
+        compare(Core.pluralForm({few: "", other: ""}, 2.5), "other");
+        compare(Core.pluralForm({few: "", other: ""}, 21), "one");
+        compare(Core.trn({"%1 word": {one:"%1 слово", few:"%1 слова", many:"%1 слов", other:"%1 слова"}}, "%1 word", "%1 words", 1.5, []), "1.5 слова");
+    }
+
+    function test_language_tags_accept_both_separators() {
+        compare(Core.resolve("auto", "tr-TR", ["tr"]), "tr");
+        compare(Core.resolve("auto", "es_MX", ["es-MX", "es"]), "es-MX");
+        compare(Core.resolve("de-de", "", ["de_DE"]), "de_DE");
+    }
+
+    function test_search_handles_turkish_case_and_accents() {
+        compare(Core.searchKey("IŞIK"), Core.searchKey("ışık"));
+        compare(Core.searchKey("İnternet"), Core.searchKey("internet"));
+        compare(Core.searchKey("écran"), "ecran");
+        compare(Core.searchKey(undefined), "");
+    }
+
+    function test_turkish_display_case_keeps_dotted_and_dotless_i() {
+        compare(Core.lower("BİLDİRİMLER", "tr"), "bildirimler");
+        compare(Core.lower("IŞIK", "tr_TR"), "ışık");
+        compare(Core.upper("iletişim", "tr"), "İLETİŞİM");
+        compare(Core.upper("light", "en"), "LIGHT");
+    }
+
     function test_resolve_region() {
         compare(Core.resolve("auto", "es_MX", ["es"]), "es");
         compare(Core.resolve("auto", "es_MX", ["es", "es_MX"]), "es_MX");
