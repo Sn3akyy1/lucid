@@ -13,6 +13,7 @@ Item {
     required property string wvariant
     required property bool pinned
     required property string screenName
+    required property string workspace
     required property bool closing
 
     property Item panel: null
@@ -22,6 +23,9 @@ Item {
     readonly property var typeInfo: Widgets.typeAt(row.wtype)
     readonly property var variantInfo: Widgets.variantAt(row.wtype, row.wvariant)
     readonly property string where: {
+        if (row.workspace !== "")
+            return I18n.tr("Workspace %1", row.workspace);
+
         if (Quickshell.screens.length < 2)
             return "";
 

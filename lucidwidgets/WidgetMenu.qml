@@ -38,6 +38,7 @@ Item {
     })
     readonly property bool resizable: menu.frame !== null && menu.frame.resizable
     readonly property var screens: Quickshell.screens
+    readonly property string hereWorkspace: menu.frame && menu.frame.board ? menu.frame.board.workspaceName : ""
     readonly property string tone: {
         var t = menu.frame ? menu.frame.opt("tone") : "auto";
         return t === undefined || t === "" ? "auto" : String(t);
@@ -610,9 +611,37 @@ Item {
 
                 }
 
-                // screen: only once there is more than one
+                // workspace: on all of them, or kept to the one it was set on
                 Section {
-                    visible: menu.screens.length > 1
+                    visible: menu.frame !== null && (menu.frame.workspace !== "" || menu.hereWorkspace !== "")
+                    title: I18n.tr("Workspace")
+
+                    ButtonGroup {
+                        width: body.width
+                        size: "xs"
+                        current: menu.frame && menu.frame.workspace !== "" ? "one" : "all"
+                        options: [{
+                            "key": "all",
+                            "label": I18n.trc("workspace", "All"),
+                            "icon": "select_window"
+                        }, {
+                            "key": "one",
+                            "label": I18n.tr("Only %1", menu.frame && menu.frame.workspace !== "" ? menu.frame.workspace : menu.hereWorkspace),
+                            "icon": "location_on"
+                        }]
+                        onPicked: (key) => {
+                            if (menu.frame)
+                                Widgets.setWorkspace(menu.frame.uid, key === "one" ? menu.hereWorkspace : "");
+
+                        }
+                    }
+
+                }
+
+                // screen: only once there is more than one. a card kept to a
+                // workspace goes wherever that workspace is, so it has no say here
+                Section {
+                    visible: menu.screens.length > 1 && menu.frame !== null && menu.frame.workspace === ""
                     title: I18n.tr("Screen")
 
                     ButtonGroup {
@@ -649,7 +678,10 @@ Item {
                             if (!menu.frame)
                                 return ;
 
-                            Widgets.spawn(menu.frame.wtype, menu.frame.wvariant);
+                            var twin = Widgets.spawn(menu.frame.wtype, menu.frame.wvariant);
+                            if (twin !== "")
+                                Widgets.setWorkspace(twin, menu.frame.workspace);
+
                             menu.close();
                         }
                     }
