@@ -2,8 +2,10 @@
 # wallpaper-thumbs.sh <folder> [live] [--also <file>]
 #
 # lists the folder's pictures for the wallpaper strip, sorted, one
-# "<path><TAB><thumbnail>" a line. with "live" the videos come too, their lines
-# ending in "<TAB>video", their thumbnail cut from the first frame by ffmpeg. the thumbnail is a small copy in
+# "<path><TAB><thumbnail><TAB><kind><TAB><temp><TAB><subfolder>" a line. with
+# "live" the videos come too, kind "video", their thumbnail cut from the first
+# frame by ffmpeg. subfolder is the first folder under <folder> the file sits in,
+# empty for one at the top: the picker makes a tab of each. the thumbnail is a small copy in
 # ~/.cache/lucid/wallpaper-thumbs, or empty while there is none yet: those are
 # made in the background, niced and one at a time, so the next listing has them.
 # the strip used to decode every original, up to 8k, each time it opened.
@@ -41,31 +43,48 @@ is_video() {
 MISSING=()
 # the outside one: a picture, or a video, whatever the live switch says, since
 # it is on the desktop already
-if [[ -n "$ALSO" && -f "$ALSO" && "$(dirname -- "$ALSO")" != "${DIR%/}" && "${ALSO,,}" =~ \.(jpe?g|png|webp|mp4|webm|mkv|mov|m4v)$ ]]; then
+# the top folder and two levels of subfolders, hidden ones left out
+MAXDEPTH=3
+ROOT="${DIR%/}"
+
+# where a file under the folder is listed: its first subfolder, or "" at the
+# top. fails for one the listing never reaches
+subfolder_of() {
+    local rel="${1#"$ROOT"/}" slashes
+    [[ "$rel" != "$1" && "/$rel" != */.* ]] || return 1
+    slashes="${rel//[^\/]/}"
+    (( ${#slashes} < MAXDEPTH )) || return 1
+    [[ "$rel" == */* ]] && printf '%s' "${rel%%/*}"
+    return 0
+}
+
+if [[ -n "$ALSO" && -f "$ALSO" ]] && ! subfolder_of "$ALSO" >/dev/null && [[ "${ALSO,,}" =~ \.(jpe?g|png|webp|mp4|webm|mkv|mov|m4v)$ ]]; then
     IFS=$'\t' read -r path key < <(find "$ALSO" -maxdepth 0 -printf '%p\t%i-%s-%T@\n')
     thumb="$THUMBS/$key.jpg"
     kind=""
     is_video "$path" && kind="video"
     if [[ -f "$thumb" ]]; then
-        printf '%s\t%s\t%s\ttemp\n' "$path" "$thumb" "$kind"
+        printf '%s\t%s\t%s\ttemp\t\n' "$path" "$thumb" "$kind"
     else
-        printf '%s\t\t%s\ttemp\n' "$path" "$kind"
+        printf '%s\t\t%s\ttemp\t\n' "$path" "$kind"
         MISSING+=("$path" "$thumb")
     fi
 fi
-while IFS=$'\t' read -r path key; do
-    [[ -n "$path" ]] || continue
+while IFS=$'\t' read -r path rel key; do
+    [[ -n "$path" && "/$rel" != */.* ]] || continue
+    sub=""
+    [[ "$rel" == */* ]] && sub="${rel%%/*}"
     thumb="$THUMBS/$key.jpg"
     kind=""
-    is_video "$path" && kind=$'\tvideo'
+    is_video "$path" && kind="video"
     if [[ -f "$thumb" ]]; then
-        printf '%s\t%s%s\n' "$path" "$thumb" "$kind"
+        printf '%s\t%s\t%s\t\t%s\n' "$path" "$thumb" "$kind" "$sub"
     else
-        printf '%s\t%s\n' "$path" "$kind"
+        printf '%s\t\t%s\t\t%s\n' "$path" "$kind" "$sub"
         MISSING+=("$path" "$thumb")
     fi
-done < <(find "$DIR" -maxdepth 1 -type f \( "${NAMES[@]}" \) \
-    -printf '%p\t%i-%s-%T@\n' | sort -t $'\t' -k1,1)
+done < <(find "$ROOT" -maxdepth "$MAXDEPTH" -type f \( "${NAMES[@]}" \) \
+    -printf '%p\t%P\t%i-%s-%T@\n' | sort -t $'\t' -k1,1)
 
 # the folder's palettes too, so that picking a picture recolours the shell
 # together with it instead of a second or more after. set-wallpaper.sh works

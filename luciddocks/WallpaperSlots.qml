@@ -27,6 +27,8 @@ Item {
     property string appliedPath: ""
     // the Live tab: the same picker over the videos
     property bool live: false
+    // a search over every folder is typed: an empty picker means no match, not an empty folder
+    property bool searching: false
     property real stableHeight: height
     property int previewInterval: 300
     property string pendingPreviewPath: ""
@@ -441,7 +443,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
+            text: strip.searching ? I18n.tr("Nothing matches that") : (strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder"))
             color: Theme.subtext
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBody

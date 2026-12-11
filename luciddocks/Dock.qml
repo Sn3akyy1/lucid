@@ -561,6 +561,15 @@ PanelWindow {
     // desktop. once it is not, it goes while the picker is shut, so the next
     // open never shows it, not even for a frame before the rescan lands
     function dropStaleTemps() {
+        var fresh = (rows) => {
+            return rows.filter((r) => {
+                return !r.temp || r.path === wallpaperState.current;
+            });
+        };
+        dockWindow.wallRows = {
+            "wallpaper": fresh(dockWindow.wallRows.wallpaper),
+            "live": fresh(dockWindow.wallRows.live)
+        };
         var models = [wallpapersModel, liveModel];
         for (var m = 0; m < models.length; m++) {
             for (var i = models[m].count - 1; i >= 0; i--) {
@@ -570,6 +579,13 @@ PanelWindow {
 
             }
         }
+        // shut, it goes back to the tab the wallpaper in use is in: swapping the
+        // strip's model while the picker is being built leaves its cards overlapping
+        var here = dockWindow.folderOfCurrent();
+        if (here !== null)
+            dockWindow.wallFolder = here;
+
+        dockWindow.refillPicker();
     }
 
     Timer {
@@ -824,6 +840,24 @@ PanelWindow {
     // the cards on show: Pictures and Live trade theirs at the swap too
     readonly property var pickerModel: dockWindow.pickerModelFor(dockWindow.shownMode)
     readonly property string filterQuery: dockWindow.queryFor(dockWindow.rawQuery)
+    // everything the scan found, by kind; the models above hold one tab's worth,
+    // or what a search matched across every folder
+    property var wallRows: ({
+        "wallpaper": [],
+        "live": []
+    })
+    // the subfolder whose tab was picked, "" for the folder itself
+    property string wallFolder: ""
+    // the picker opened before its first scan knew where the wallpaper in use is:
+    // the scan settles the tab before it fills, or the strip took two models in a row
+    property bool wallFollowCurrent: false
+    readonly property string wallKind: dockWindow.shownMode === "live" ? "live" : "wallpaper"
+    readonly property var wallFolders: dockWindow.foldersOf(dockWindow.wallKind)
+    // a folder with no subfolders keeps the picker as it always was
+    readonly property bool wallFoldersOn: dockWindow.wallFolders.length > 1
+    readonly property string wallFolderShown: dockWindow.folderShownFor(dockWindow.wallKind)
+    readonly property bool wallSearching: dockWindow.pickerMode && dockWindow.filterQuery !== ""
+    readonly property int wallFolderBarH: dockWindow.wallFoldersOn ? Theme.dp(32) + Theme.dp(12) : 0
 
     onRawQueryChanged: {
         // a new query never inherits an armed restart
@@ -838,11 +872,23 @@ PanelWindow {
         // the face already reset itself, but against the pre-rebuild rows
         if (launcherLoader.item)
             launcherLoader.item.resetSelection();
+
+        // a search in the picker looks through every folder
+        if (dockWindow.pickerMode && dockWindow.refillPicker())
+            dockWindow.syncStripToCurrent(true);
+
     }
     // onModeChanged reads the mode itself: pickerMode and pickerModel may not
     // have caught up with it yet when the handler runs
     onModeChanged: {
         if (dockWindow.mode === "wallpaper" || dockWindow.mode === "live") {
+            // it opens on the tab the wallpaper in use is in
+            var here = dockWindow.folderOfCurrent();
+            if (here !== null)
+                dockWindow.wallFolder = here;
+
+            dockWindow.wallFollowCurrent = here === null;
+            dockWindow.refillPicker();
             // the cards outlive the menu, so the strip is on the current picture
             // from the first frame rather than once the rescan lands; on the
             // other tab (Pictures while a video plays) it starts at the first.
@@ -993,13 +1039,17 @@ PanelWindow {
     // a grid may stand taller than the other panels (it grows with its rows) but not
     // past this; only then do the tiles shrink, and the width follows the real size
     readonly property real wallTilesContentMax: Math.max(dockWindow.menuContentMax, Math.round((dockWindow.screen ? dockWindow.screen.height : 1080) * 0.62))
-    readonly property int wallTilesTile: Math.max(Theme.dp(40), Math.min(dockWindow.wallTilesBase, Math.floor((dockWindow.wallTilesContentMax - dockWindow.wallTilesChrome) / dockWindow.wallTilesRows)))
+    readonly property int wallTilesTile: Math.max(Theme.dp(40), Math.min(dockWindow.wallTilesBase, Math.floor((dockWindow.wallTilesContentMax - dockWindow.wallTilesChrome - dockWindow.wallFolderBarH) / dockWindow.wallTilesRows)))
     readonly property int wallTilesCellW: Prefs.wallpaperTilesAspect === "wide" ? Math.round(dockWindow.wallTilesTile * 16 / 9) : dockWindow.wallTilesTile
     // the Pictures / Live switch beside the picker, and the gap after it; only once
     // the folder holds a video, so a folder of pictures keeps the plain picker
-    readonly property bool wallHasVideos: liveModel.count > 0 || LiveWall.isVideo(dockWindow.appliedWallpaper)
+    readonly property bool wallHasVideos: dockWindow.wallRows.live.length > 0 || LiveWall.isVideo(dockWindow.appliedWallpaper)
     readonly property int wallKindRailWidth: Prefs.liveWallpapers && dockWindow.wallHasVideos ? Theme.dp(108) : 0
-    readonly property int wallTilesWidth: Math.ceil(dockWindow.pickerModel.count / dockWindow.wallTilesRows) * dockWindow.wallTilesCellW + Theme.dp(24)
+    // with folder tabs, the fullest folder sets it, so the panel holds its width from tab to tab
+    readonly property int wallTilesCount: dockWindow.wallFoldersOn ? Math.max(dockWindow.pickerModel.count, dockWindow.wallFolders.reduce((n, f) => {
+        return Math.max(n, f.count);
+    }, 0)) : dockWindow.pickerModel.count
+    readonly property int wallTilesWidth: Math.ceil(dockWindow.wallTilesCount / dockWindow.wallTilesRows) * dockWindow.wallTilesCellW + Theme.dp(24)
     // Pills: the row with every wallpaper in it, when that is narrower than the
     // panel, so a short folder doesn't leave the panel wider than its pills
     // (from WallpaperPills.qml's pillW, fullPillMax and openW)
@@ -1013,6 +1063,10 @@ PanelWindow {
             row = Math.round(dockWindow.wallHeroW * 0.9) + slims * (40 + gap);
         else
             row = dockWindow.wallHeroW + slims * (52 + gap);
+        // the tabs need the room, and a short folder must not narrow the panel under them
+        if (dockWindow.wallFoldersOn)
+            return dockWindow.wallBaseWidth + dockWindow.wallHoverRoom;
+
         return Math.min(dockWindow.wallBaseWidth + dockWindow.wallHoverRoom, row);
     }
 
@@ -1042,7 +1096,7 @@ PanelWindow {
     readonly property real menuHeight: {
         var content;
         if (dockWindow.shownPicker)
-            content = dockWindow.wallIsTiles ? dockWindow.wallTilesRows * dockWindow.wallTilesTile + dockWindow.wallTilesChrome : dockWindow.wallHeroH + Theme.dp(70);
+            content = (dockWindow.wallIsTiles ? dockWindow.wallTilesRows * dockWindow.wallTilesTile + dockWindow.wallTilesChrome : dockWindow.wallHeroH + Theme.dp(70)) + dockWindow.wallFolderBarH;
         // fixed, so deleting entries doesn't shrink the preview under the cursor
         else if (dockWindow.shownMode === "clipboard")
             content = dockWindow.menuContentMax;
@@ -2062,6 +2116,131 @@ PanelWindow {
         return mode === "live" ? liveModel : wallpapersModel;
     }
 
+    // the tabs for one kind: the folder itself first, then its subfolders by name,
+    // each with how many it holds. a wallpaper from outside the folder has no tab
+    function foldersOf(kind) {
+        var rows = dockWindow.wallRows[kind] || [];
+        var counts = {};
+        for (var i = 0; i < rows.length; i++) {
+            if (!rows[i].temp)
+                counts[rows[i].folder] = (counts[rows[i].folder] || 0) + 1;
+
+        }
+        var subs = Object.keys(counts).filter((k) => {
+            return k !== "";
+        }).sort((a, b) => {
+            return a.localeCompare(b, undefined, {
+                "sensitivity": "base",
+                "numeric": true
+            });
+        });
+        var dir = String(Prefs.wallpaperDir).replace(/\/+$/, "");
+        var out = [];
+        if (counts[""])
+            out.push({
+            "key": "",
+            "name": dir.substring(dir.lastIndexOf("/") + 1),
+            "count": counts[""]
+        });
+
+        for (var s = 0; s < subs.length; s++) out.push({
+            "key": subs[s],
+            "name": subs[s],
+            "count": counts[subs[s]]
+        })
+        return out;
+    }
+
+    // the tab picked when this kind has it, else the one the wallpaper in use is
+    // in, else the first: Live and Pictures do not always share their folders
+    function folderShownFor(kind) {
+        var tabs = dockWindow.foldersOf(kind);
+        if (tabs.length === 0)
+            return "";
+
+        var has = (key) => {
+            return tabs.some((t) => {
+                return t.key === key;
+            });
+        };
+        if (has(dockWindow.wallFolder))
+            return dockWindow.wallFolder;
+
+        var cur = dockWindow.folderOfCurrent();
+        return cur !== null && has(cur) ? cur : tabs[0].key;
+    }
+
+    // null while the wallpaper in use is not one the scan listed
+    function folderOfCurrent() {
+        var kinds = ["wallpaper", "live"];
+        for (var k = 0; k < kinds.length; k++) {
+            var rows = dockWindow.wallRows[kinds[k]] || [];
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].path === wallpaperState.current)
+                    return rows[i].temp ? null : rows[i].folder;
+
+            }
+        }
+        return null;
+    }
+
+    // puts one tab's wallpapers in each model, or every match while a search is
+    // typed. true when what the picker shows changed
+    function refillPicker() {
+        // read off the query itself: from onRawQueryChanged the bindings on it may not have moved yet
+        var raw = dockWindow.rawQuery;
+        var m = dockWindow.modeFor(raw);
+        var words = m === "wallpaper" || m === "live" ? dockWindow.queryFor(raw).toLowerCase().split(/\s+/).filter((w) => {
+            return w !== "";
+        }) : [];
+        var matches = (r) => {
+            var base = r.path.substring(r.path.lastIndexOf("/") + 1).toLowerCase();
+            var hay = base + " " + r.folder.toLowerCase();
+            return words.every((w) => {
+                return hay.indexOf(w) >= 0;
+            });
+        };
+        var changed = false;
+        var kinds = [["wallpaper", wallpapersModel], ["live", liveModel]];
+        for (var k = 0; k < kinds.length; k++) {
+            var tab = dockWindow.folderShownFor(kinds[k][0]);
+            var pick = (dockWindow.wallRows[kinds[k][0]] || []).filter((r) => {
+                return words.length > 0 ? matches(r) : (r.temp || r.folder === tab);
+            });
+            changed = wallpaperScanner.fill(kinds[k][1], pick) || changed;
+        }
+        return changed;
+    }
+
+    function pickFolder(key) {
+        dockWindow.wallFollowCurrent = false;
+        dockWindow.wallFolder = key;
+        // a tab shows that folder, so a search in progress gives way to it
+        if (dockWindow.wallSearching)
+            dockWindow.setSearchText(dockWindow.wallKind === "live" ? ">live" : ">wallpaper", true);
+
+        dockWindow.refillPicker();
+        dockWindow.syncStripToCurrent(true);
+        // the palettes of a subfolder are worked out as it is opened, not all at once
+        if (key !== "")
+            Quickshell.execDetached(["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" \"$@\"", Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper/set-wallpaper.sh", "--warm"].concat(Prefs.liveWallpapers ? ["--live"] : []).concat([String(Prefs.wallpaperDir).replace(/\/+$/, "") + "/" + key]));
+
+    }
+
+    function stepFolder(delta) {
+        var tabs = dockWindow.wallFolders;
+        if (tabs.length < 2)
+            return ;
+
+        var at = 0;
+        for (var i = 0; i < tabs.length; i++) {
+            if (tabs[i].key === dockWindow.wallFolderShown)
+                at = i;
+
+        }
+        dockWindow.pickFolder(tabs[(at + delta + tabs.length) % tabs.length].key);
+    }
+
     function syncStripToCurrent(orFirst) {
         var model = dockWindow.pickerModelFor(dockWindow.mode);
         for (var i = 0; i < model.count; i++) {
@@ -2988,7 +3167,11 @@ PanelWindow {
 
         function pick() {
             wallpaperShuffle.running = false;
-            wallpaperShuffle.command = ["sh", "-c", "d=\"" + Prefs.wallpaperDir + "\"; " + "[ -d \"$d\" ] || exit 0; " + "find \"$d\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | shuf -n1"];
+            // from the tab the picker was last on: its folder, and below it
+            // as deep as the picker lists
+            var root = String(Prefs.wallpaperDir).replace(/\/+$/, "");
+            var tab = dockWindow.folderShownFor("wallpaper");
+            wallpaperShuffle.command = ["sh", "-c", "t=\"$1\"; depth=2; " + "if [ -z \"$2\" ] || [ ! -d \"$1/$2\" ]; then depth=1; else t=\"$1/$2\"; fi; " + "[ -d \"$t\" ] || exit 0; " + "find \"$t\" -maxdepth \"$depth\" -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) -printf '%P\\n' " + "| grep -v -e '^\\.' -e '/\\.' | shuf -n1 | awk -v t=\"$t\" 'NF { print t \"/\" $0 }'", "sh", root, tab];
             wallpaperShuffle.running = true;
         }
 
@@ -3108,7 +3291,8 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 // path, the small copy the strip decodes ("" until it exists),
-                // "video" for a live wallpaper, and "temp" for one from outside
+                // "video" for a live wallpaper, "temp" for one from outside, and
+                // the subfolder it is in ("" at the top)
                 var pictures = [];
                 var videos = [];
                 var lines = text.split("\n");
@@ -3119,12 +3303,23 @@ PanelWindow {
                         (cols.length > 2 && cols[2].trim() === "video" ? videos : pictures).push({
                         "path": p,
                         "thumb": cols.length > 1 ? cols[1].trim() : "",
-                        "temp": cols.length > 3 && cols[3].trim() === "temp"
+                        "temp": cols.length > 3 && cols[3].trim() === "temp",
+                        "folder": cols.length > 4 ? cols[4] : ""
                     });
 
                 }
-                var changed = wallpaperScanner.fill(wallpapersModel, pictures);
-                changed = wallpaperScanner.fill(liveModel, videos) || changed;
+                dockWindow.wallRows = {
+                    "wallpaper": pictures,
+                    "live": videos
+                };
+                if (dockWindow.wallFollowCurrent || !dockWindow.menuOpen) {
+                    var here = dockWindow.folderOfCurrent();
+                    if (here !== null)
+                        dockWindow.wallFolder = here;
+
+                    dockWindow.wallFollowCurrent = false;
+                }
+                var changed = dockWindow.refillPicker();
                 // a picture without its thumbnail shows the original, a video shows
                 // nothing: look again while the thumbnails are being cut
                 if (videos.some((v) => {
@@ -3135,7 +3330,7 @@ PanelWindow {
                 } else {
                     thumbRetry.tries = 0;
                 }
-                if (wallpapersModel.count === 0 && liveModel.count === 0) {
+                if (pictures.length === 0 && videos.length === 0) {
                     if (wallpaperScanner.applyFallbackIfEmpty && dockWindow.appliedWallpaper !== dockWindow.fallbackWallpaper)
                         dockWindow.applyWallpaper(dockWindow.fallbackWallpaper);
 
@@ -3203,7 +3398,7 @@ PanelWindow {
             if (dockWindow.pickerMode)
                 return;
 
-            wallpaperWatch.command = ["sh", "-c", "d=\"" + Prefs.wallpaperDir + "\"; " + "cur=\"$1\"; " + "if [ -n \"$cur\" ] && [ ! -f \"$cur\" ]; then echo MISSING; fi; " + "if [ -d \"$d\" ]; then " + "f=$(find \"$d\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort | head -n1); " + "if [ -n \"$f\" ]; then echo \"FIRST:$f\"; fi; " + "fi; exit 0", "sh", dockWindow.appliedWallpaper];
+            wallpaperWatch.command = ["sh", "-c", "d=\"" + Prefs.wallpaperDir + "\"; " + "cur=\"$1\"; " + "if [ -n \"$cur\" ] && [ ! -f \"$cur\" ]; then echo MISSING; fi; " + "if [ -d \"$d\" ]; then " + "f=$(find \"$d\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort | head -n1); " + "if [ -z \"$f\" ]; then f=$(find \"$d\" -mindepth 2 -maxdepth 3 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) -printf '%P\\n' | grep -v -e '^\\.' -e '/\\.' | sort | head -n1); [ -n \"$f\" ] && f=\"$d/$f\"; fi; " + "if [ -n \"$f\" ]; then echo \"FIRST:$f\"; fi; " + "fi; exit 0", "sh", dockWindow.appliedWallpaper];
             wallpaperWatch.running = true;
         }
     }
@@ -3687,6 +3882,12 @@ PanelWindow {
                 resultCount: dockWindow.resultCount
                 wallpaperModel: dockWindow.pickerModel
                 kindRailWidth: dockWindow.wallKindRailWidth
+                folders: dockWindow.wallFoldersOn ? dockWindow.wallFolders : []
+                folderShown: dockWindow.wallSearching ? "" : dockWindow.wallFolderShown
+                folderSearching: dockWindow.wallSearching
+                folderBarHeight: dockWindow.wallFolderBarH
+                onFolderRequested: (key) => dockWindow.pickFolder(key)
+                onFolderStepRequested: (delta) => dockWindow.stepFolder(delta)
                 onPickerKindRequested: (kind) => dockWindow.setSearchText(kind === "live" ? ">live" : ">wallpaper", true)
                 wallHeroW: dockWindow.wallHeroW
                 wallHeroH: dockWindow.wallHeroH

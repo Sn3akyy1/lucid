@@ -23,6 +23,8 @@ Item {
     property string appliedPath: ""
     // the Live tab: the same picker over the videos
     property bool live: false
+    // a search over every folder is typed: an empty picker means no match, not an empty folder
+    property bool searching: false
     property real stableHeight: height
     readonly property real rowHeight: strip.heroH + Theme.dp(62)
     // the hero card at the screen's own density: every tier is drawn from it
@@ -475,14 +477,14 @@ Item {
         LText {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "titleMedium"
-            text: strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
+            text: strip.searching ? I18n.tr("Nothing matches that") : (strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder"))
             color: Theme.text
         }
 
         LText {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "bodyMedium"
-            text: strip.live ? I18n.tr("Drop mp4, webm or mkv files into the theme's wallpaper folder and they show up here.") : I18n.tr("Drop images into the theme's wallpaper folder and they show up here.")
+            text: strip.searching ? I18n.tr("The search looks through every folder.") : strip.live ? I18n.tr("Drop mp4, webm or mkv files into the theme's wallpaper folder and they show up here.") : I18n.tr("Drop images into the theme's wallpaper folder and they show up here.")
             color: Theme.subtextDim
         }
 

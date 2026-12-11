@@ -133,7 +133,8 @@ Column {
                 for (var i = 0; i < lines.length; i++) {
                     var cols = lines[i].split("\t");
                     var p = cols[0].trim();
-                    if (p !== "")
+                    // the listing reaches into subfolders for the launcher's tabs; this grid keeps to the top
+                    if (p !== "" && !(cols.length > 4 && cols[4] !== ""))
                         (cols.length > 2 && cols[2].trim() === "video" ? videos : pictures).push({
                         "path": p,
                         "thumb": cols.length > 1 ? cols[1].trim() : ""
