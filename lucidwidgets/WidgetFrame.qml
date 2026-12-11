@@ -16,6 +16,8 @@ Item {
     required property real zoom
     required property int zOrder
     required property string screenName
+    // the one workspace the card shows on, "" for all of them
+    required property string workspace
     required property string optsJson
     required property bool closing
     required property bool born
@@ -30,7 +32,17 @@ Item {
         }
     }
     readonly property bool locked: frame.pinned || Prefs.widgetLockAll
-    readonly property bool onThisScreen: frame.board !== null && (frame.screenName === "" ? frame.board.isPrimary : frame.screenName === frame.board.screenName)
+    readonly property bool onThisScreen: {
+        if (frame.board === null)
+            return false;
+
+        var held = Widgets.workspaceScreen(frame.workspace);
+        if (held !== "")
+            return held === frame.board.screenName;
+
+        return frame.screenName === "" ? frame.board.isPrimary : frame.screenName === frame.board.screenName;
+    }
+    readonly property bool offWorkspace: frame.workspace !== "" && frame.board !== null && frame.board.workspaceName !== frame.workspace
     readonly property var variantInfo: Widgets.variantAt(frame.wtype, frame.wvariant)
     // a variant that carries its own size: drag any edge instead of picking S/M/L/XL
     readonly property bool resizable: frame.variantInfo !== null && frame.variantInfo.resizable === true
@@ -426,21 +438,39 @@ Item {
     x: frame.resizing ? frame.resX : (frame.dragging ? frame.dragX : frame.clampX(frame.wx))
     y: frame.resizing ? frame.resY : (frame.dragging ? frame.dragY : frame.clampY(frame.wy))
     opacity: (frame.closing || frame.blanked || frame.tucked) ? 0 : (frame.appeared ? 1 : 0)
-    scale: frame.closing ? 0.9 : frame.tucked ? 0.86 : (frame.appeared ? (frame.dragging ? 1.025 : 1) : (frame.landed ? 1 : (frame.born ? 0.86 : 0.97)))
+    scale: frame.closing ? 0.9 : frame.tucked ? (frame.swapping ? 0.94 : 0.86) : (frame.appeared ? (frame.dragging ? 1.025 : 1) : (frame.landed ? 1 : (frame.born ? 0.86 : 0.97)))
 
     property bool appeared: false
     readonly property bool jellyWobbling: jelly.wobbling
     // put away from the menu: the cards go, and come back wobbling, one after another
     readonly property bool away: frame.board !== null && !frame.board.widgetsOn
     property bool tucked: false
+    // going or coming with a workspace switch: quicker, and it lands without the wobble
+    property bool swapping: false
 
-    onAwayChanged: {
+    function retuck(step, swap) {
         if (!frame.board) {
             frame.tucked = false;
             return ;
         }
-        tuckTimer.interval = Math.max(1, frame.board.orderOf(frame) * (frame.away ? frame.board.stowStep : frame.board.wakeStep));
+        frame.swapping = swap;
+        tuckTimer.interval = Math.max(1, frame.board.orderOf(frame) * step);
         tuckTimer.restart();
+    }
+
+    onAwayChanged: frame.retuck(frame.away ? frame.board.stowStep : frame.board.wakeStep, false)
+    onOffWorkspaceChanged: {
+        // its sheet and its text box would be left over the other workspace
+        if (frame.offWorkspace) {
+            if (Widgets.menuUid === frame.uid)
+                Widgets.menuUid = "";
+
+            if (Widgets.editUid === frame.uid)
+                Widgets.editUid = "";
+
+            Widgets.select(frame.uid, false);
+        }
+        frame.retuck(frame.board ? frame.board.swapStep : 0, true);
     }
 
     transform: Jelly {
@@ -456,7 +486,7 @@ Item {
 
     }
     Component.onCompleted: {
-        frame.tucked = frame.away;
+        frame.tucked = frame.away || frame.offWorkspace;
         appearTimer.start();
     }
     // the box picks cards up and drops them live; letting it go keeps what it held
@@ -492,8 +522,8 @@ Item {
         id: tuckTimer
 
         onTriggered: {
-            frame.tucked = frame.away;
-            if (!frame.tucked)
+            frame.tucked = frame.away || frame.offWorkspace;
+            if (!frame.tucked && !frame.swapping)
                 jellyLater.restart();
 
         }
@@ -508,7 +538,7 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: Theme.durMedium
+            duration: frame.swapping ? Theme.durShort : Theme.durMedium
             easing.type: Theme.easeStandard
         }
 
@@ -516,9 +546,9 @@ Item {
 
     Behavior on scale {
         NumberAnimation {
-            duration: Theme.durMedium
+            duration: frame.swapping ? Theme.durShort : Theme.durMedium
             easing.type: Easing.OutBack
-            easing.overshoot: 0.7
+            easing.overshoot: frame.swapping ? 0 : 0.7
         }
 
     }
@@ -882,6 +912,67 @@ Item {
             ripple: false
             tint: Theme.fgError
             onClicked: Widgets.close(frame.uid)
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.durFastEffects
+            }
+
+        }
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.durFastSpatial
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.curveFastSpatial
+            }
+
+        }
+
+    }
+
+    // which workspace the card is kept to, so it is no surprise when it goes
+    Rectangle {
+        id: workspaceBadge
+
+        readonly property bool shown: removeBadge.shown && frame.workspace !== ""
+
+        z: 9
+        width: wsRow.implicitWidth + Theme.dp(16)
+        height: Theme.dp(26)
+        radius: height / 2
+        x: {
+            var want = frame.width - width + Theme.dp(9);
+            return frame.board ? Math.min(want, frame.board.width - frame.x - width - Theme.dp(4)) : want;
+        }
+        y: Math.max(-Theme.dp(9), Theme.dp(4) - frame.y)
+        color: Theme.primaryContainer
+        opacity: workspaceBadge.shown ? 1 : 0
+        scale: workspaceBadge.shown ? 1 : 0.5
+        visible: opacity > 0.01
+
+        Row {
+            id: wsRow
+
+            anchors.centerIn: parent
+            spacing: Theme.dp(4)
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "location_on"
+                size: Theme.dp(15)
+                color: Theme.fgPrimaryContainer
+            }
+
+            LText {
+                anchors.verticalCenter: parent.verticalCenter
+                role: "labelMedium"
+                weight: 620
+                color: Theme.fgPrimaryContainer
+                text: frame.workspace
+            }
+
         }
 
         Behavior on opacity {
