@@ -525,6 +525,25 @@ fi
 # picture. every other output gets $WALLPAPER, in the same pass, so nothing
 # fades twice
 declare -A WALL_RULES=()
+declare -A WALL_IMAGES=()
+# The settings UI stores images separately so paths keep their spaces and quotes.
+if [[ -f "$LUCID_DIR/wallpaper-displays.json" ]]; then
+    while IFS= read -r -d '' OUT && IFS= read -r -d '' IMAGE; do
+        [[ -f "$IMAGE" ]] && WALL_IMAGES["$OUT"]="$IMAGE"
+    done < <(python3 - "$LUCID_DIR/wallpaper-displays.json" <<'PY'
+import json
+import sys
+try:
+    with open(sys.argv[1]) as stream:
+        rules = json.load(stream)
+    for output, image in rules.items():
+        if isinstance(output, str) and isinstance(image, str) and '\0' not in output + image:
+            sys.stdout.buffer.write(output.encode() + b'\0' + image.encode() + b'\0')
+except (OSError, ValueError, AttributeError):
+    pass
+PY
+    )
+fi
 if [[ -f "$WALL_RULES_FILE" ]]; then
     while read -r RULE_OUT RULE_ARGS; do
         [[ -z "${RULE_OUT:-}" || "$RULE_OUT" == \#* ]] && continue
@@ -533,7 +552,7 @@ if [[ -f "$WALL_RULES_FILE" ]]; then
 fi
 
 OUTPUTS=()
-if [[ ${#WALL_RULES[@]} -gt 0 ]] && command -v hyprctl &>/dev/null; then
+if [[ $(( ${#WALL_RULES[@]} + ${#WALL_IMAGES[@]} )) -gt 0 ]] && command -v hyprctl &>/dev/null; then
     while read -r NAME; do
         [[ -n "$NAME" ]] && OUTPUTS+=("$NAME")
     done < <(hyprctl monitors | awk '/^Monitor /{print $2}')
@@ -553,6 +572,9 @@ else
                 OUT_ARGS+=("$ARG")
             fi
         done
+        if [[ -n "${WALL_IMAGES[$OUT]:-}" ]]; then
+            OUT_IMG="${WALL_IMAGES[$OUT]}"
+        fi
         set_output "$OUT_IMG" "$OUT" ${OUT_ARGS[@]+"${OUT_ARGS[@]}"}
     done
 fi

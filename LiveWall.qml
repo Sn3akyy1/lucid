@@ -48,7 +48,7 @@ Singleton {
                 still = still || windows > 0;
             else if (Prefs.livePauseUnder === "fullscreen")
                 still = still || (ws !== null && ws.hasFullscreen);
-            out[mons[i].name] = !still;
+            out[mons[i].name] = !still && !DesktopSettings.wallpapers[mons[i].name];
         }
         return out;
     }
@@ -63,6 +63,7 @@ Singleton {
     readonly property string state: JSON.stringify({
         "video": root.video,
         "picture": root.picture,
+        "excluded": Object.keys(DesktopSettings.wallpapers),
         "playing": root.playing,
         "duration": root.duration,
         "curve": root.curve,

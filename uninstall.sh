@@ -48,6 +48,9 @@ qs kill -p "$SHELL_DIR/print.qml" 2>/dev/null || true
 
 if [[ -d "$SHELL_DIR" ]]; then
     if ask "Move $SHELL_DIR to $SHELL_DIR.removed-$STAMP?"; then
+        if [[ -f "$SHELL_DIR/lucidprefs/agentnotify.py" ]]; then
+            python3 "$SHELL_DIR/lucidprefs/agentnotify.py" remove || warn "Could not remove agent notification hooks"
+        fi
         # file dialogs go back to gtk's or gnome's first: the portal would start lumen from there
         if [[ -x "$SHELL_DIR/lucidlumen/lumen" ]]; then
             "$SHELL_DIR/lucidlumen/lumen" --portal-off || true

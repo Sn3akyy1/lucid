@@ -18,6 +18,28 @@ def functions(path, receiver, names):
 
 @unittest.skipUnless(NODE, "Node is needed to test extracted QML functions")
 class RuntimeLogic(unittest.TestCase):
+    def test_desktop_requests_queue_while_process_start_is_pending(self):
+        code = '''const root={queue:[],working:false};const worker={running:false,command:[]};
+const Qt={resolvedUrl:()=>({toString:()=>'/helper.py'})};\n'''
+        code += functions("DesktopSettings.qml", "root", ("request", "next"))
+        code += '''root.request(['plugins','list']);worker.running=false;
+root.request(['wallpaper','list']);root.request(['applications','list']);
+const first=worker.command.slice();const queued=root.queue.slice();
+root.working=false;root.next();console.log(JSON.stringify({first,queued,second:worker.command}));'''
+        result = self.run_js(code)
+        self.assertEqual(result["first"][-2:], ["plugins", "list"])
+        self.assertEqual(result["queued"], [["wallpaper", "list"], ["applications", "list"]])
+        self.assertEqual(result["second"][-2:], ["wallpaper", "list"])
+
+    def test_idle_times_follow_power_source_without_replacing_battery_preferences(self):
+        code = '''const Prefs={idleAcDimAfter:300,idleAcLockAfter:1800,idleAcScreenOffAfter:3600,idleAcSuspendAfter:7200,
+idleDimAfter:60,idleLockAfter:120,idleScreenOffAfter:300,idleSuspendAfter:600};const root={mainsProfile:false};\n'''
+        code += functions("Idle.qml", "root", ("delay",))
+        code += '''const battery=['dim','lock','screen','suspend'].map(k=>root.delay(k));root.mainsProfile=true;
+const mains=['dim','lock','screen','suspend'].map(k=>root.delay(k));root.mainsProfile=false;
+console.log(JSON.stringify({battery,mains,restored:root.delay('lock')}));'''
+        self.assertEqual(self.run_js(code), {"battery": [60,120,300,600], "mains": [300,1800,3600,7200], "restored": 120})
+
     def run_js(self, code):
         result = subprocess.run([NODE, "-e", code], text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)

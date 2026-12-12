@@ -916,7 +916,7 @@ PanelWindow {
         "name": I18n.tr("Settings"),
         "desc": I18n.tr("Open Lucid's settings"),
         "glyph": DockIcons.settings
-    }]
+    }].concat(Extensions.commands, [{ "id": "replay-save", "name": I18n.tr("Save replay"), "desc": I18n.tr("Save the last moments of the screen"), "glyph": "replay" }])
     readonly property var searchEngines: ({
         "duckduckgo": {
             "name": "DuckDuckGo",
@@ -1935,6 +1935,16 @@ PanelWindow {
     }
 
     function runCommand(id) {
+        if (id.indexOf("plugin:") === 0) {
+            Extensions.run(id);
+            dockWindow.menuOpen = false;
+            return;
+        }
+        if (id === "replay-save") {
+            Replay.save();
+            dockWindow.menuOpen = false;
+            return;
+        }
         if (id === "wallpaper") {
             dockWindow.setSearchText(">wallpaper");
         } else if (id === "theme") {
