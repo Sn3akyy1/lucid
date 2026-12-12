@@ -1390,10 +1390,8 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         rm -f "$MATUGEN_CFG.lucid-tmp"
     fi
 
-    # firefox and zen keep their chrome css inside a generated profile dir, so
-    # the path has to be discovered rather than assumed. zen's comes from its
-    # installs.ini: an empty *.Default* folder it never opens often sorts first
-    FF_PROFILE=$(find "$HOME/.mozilla/firefox" -maxdepth 1 -type d -name '*.default-release' 2>/dev/null | head -1 || true)
+    # Use the same Firefox profile resolver as the settings catalog.
+    FF_PROFILE=$(python3 "$LUCID_DIR/templates.py" sync-firefox-profile 2>/dev/null | jq -r '.path // empty' 2>/dev/null || true)
     ZEN_PROFILE=$("$LUCID_DIR/setup-zen.sh" profile 2>/dev/null || true)
     # a zen that has never run has no profile, and on a fresh install that is
     # every one: nothing here would add its colours and nothing would later. one

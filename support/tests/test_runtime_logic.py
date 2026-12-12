@@ -140,6 +140,35 @@ console.log(JSON.stringify({stale,resolved:iconTheme.resolved,generation:iconThe
 """
         self.assertEqual(self.run_js(code), {"stale": {"resolved": {}, "queued": {"folder": True}, "generation": 1, "retries": 1}, "resolved": {"folder": "/new/folder.svg"}, "generation": 2})
 
+    def test_widget_fullscreen_suppression_follows_its_monitor_not_keyboard_focus(self):
+        code = """
+const monitors={first:{activeWorkspace:{id:1,hasFullscreen:true}},second:{activeWorkspace:{id:2,hasFullscreen:false}}};
+const Hyprland={monitorFor:screen=>monitors[screen]||null,workspaces:{values:[]},activeToplevel:{lastIpcObject:{fullscreen:2,monitor:0}}};const variants={};
+"""
+        code += functions("lucidwidgets/WidgetLayer.qml", "variants", ("fullscreenOnScreen",))
+        code += """
+const firstFocus=['first','second'].map(variants.fullscreenOnScreen);
+Hyprland.activeToplevel={lastIpcObject:{fullscreen:0,monitor:1}};
+const secondFocus=['first','second'].map(variants.fullscreenOnScreen);
+monitors.first.activeWorkspace={id:3,hasFullscreen:false};
+console.log(JSON.stringify({firstFocus,secondFocus,emptyWorkspace:variants.fullscreenOnScreen('first'),missing:variants.fullscreenOnScreen('unplugged')}));
+"""
+        self.assertEqual(self.run_js(code), {"firstFocus": [True, False], "secondFocus": [True, False], "emptyWorkspace": False, "missing": False})
+
+    def test_widget_fullscreen_suppression_includes_only_the_shown_special_workspace(self):
+        code = """
+const monitor={activeWorkspace:{id:2,hasFullscreen:false},lastIpcObject:{specialWorkspace:{id:-4}}};
+const Hyprland={monitorFor:()=>monitor,workspaces:{values:[{id:-4,hasFullscreen:true},{id:-5,hasFullscreen:false}]}};const variants={};
+"""
+        code += functions("lucidwidgets/WidgetLayer.qml", "variants", ("fullscreenOnScreen",))
+        code += """
+const shown=variants.fullscreenOnScreen('screen');
+monitor.lastIpcObject.specialWorkspace={id:0};const hidden=variants.fullscreenOnScreen('screen');
+monitor.lastIpcObject.specialWorkspace={id:-5};const different=variants.fullscreenOnScreen('screen');
+console.log(JSON.stringify({shown,hidden,different}));
+"""
+        self.assertEqual(self.run_js(code), {"shown": True, "hidden": False, "different": False})
+
     def test_alt_release_commits_but_other_keys_and_persistent_mode_do_not(self):
         code = "const Qt={Key_Alt:1,Key_Tab:2,Key_Shift:3,ControlModifier:4,MetaModifier:8}; const selected=[]; const sw={open:true,releaseToSwitch:true,index:2,commit:i=>selected.push(i)};\n"
         code += functions("lucidswitch/Switcher.qml", "sw", ("releaseKey",))
