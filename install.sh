@@ -682,24 +682,20 @@ seed blur.json             lucidbar/blur.json
 seed clock_reminders.json  lucidbar/clock_reminders.json
 seed mpris_shazam.json     lucidbar/mpris_shazam.json
 seed_pinned
-# a dock pinned before lumen has nautilus as its files app. that pin becomes
-# lumen, in the same place, unless lumen is pinned already
+# Replace legacy generic Files and Nautilus pins with Lumen; keep custom pins.
 migrate_files_pin() {
     local pins="$SHELL_DIR/luciddocks/pinned.json"
     local entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lumen.desktop"
     [[ -s "$pins" && -f "$entry" ]] || return 0
-    grep -qi 'nautilus' "$pins" || return 0
     python3 - "$pins" "$entry" <<'PY' || return 0
-import json, re, sys
+import json, re, shlex, sys
 pins, entry = sys.argv[1:3]
 d = json.load(open(pins, encoding="utf-8"))
 apps = d.get("pinnedApps", [])
-def is_nautilus(p):
+def is_legacy_files(p):
     ids = (p.get("appId", "") + " " + p.get("appKey", "")).lower()
-    return "nautilus" in ids or re.match(r"\s*nautilus\b", p.get("command", "")) is not None
-if any(p.get("appId") == "lucid.lumen" for p in apps):
-    sys.exit(1)
-at = next((i for i, p in enumerate(apps) if is_nautilus(p)), -1)
+    return (p.get("appId") == "files" and p.get("appKey") == "files") or "nautilus" in ids or re.match(r"\s*nautilus\b", p.get("command", "")) is not None
+at = next((i for i, p in enumerate(apps) if is_legacy_files(p)), -1)
 if at < 0:
     sys.exit(1)
 keys = {}
@@ -708,12 +704,17 @@ for line in open(entry, encoding="utf-8"):
         break
     k, _, v = line.rstrip("\n").partition("=")
     keys.setdefault(k, v)
-cmd = re.sub(r"\s*%[fFuUdDnNickvm]", "", keys.get("Exec", "")).strip()
-apps[at] = {"appId": "lucid.lumen", "appKey": "lucid.lumen", "command": cmd,
-            "iconName": keys.get("Icon", "lucid.lumen"), "name": keys.get("Name", "Lumen")}
+cmd = shlex.join([arg for arg in shlex.split(keys.get("Exec", "")) if not re.fullmatch(r"%[fFuUdDnNickvm]", arg)])
+if not cmd:
+    sys.exit(1)
+if any(p.get("appId") == "lucid.lumen" for p in apps):
+    d["pinnedApps"] = [p for p in apps if not is_legacy_files(p)]
+else:
+    apps[at] = {"appId": "lucid.lumen", "appKey": "lucid.lumen", "command": cmd,
+                "iconName": keys.get("Icon", "lucid.lumen"), "name": keys.get("Name", "Lumen")}
 json.dump(d, open(pins, "w", encoding="utf-8"), indent=4)
 PY
-    say "  the dock's files pin is lumen now (it was nautilus)"
+    say "  migrated legacy files pin to lumen"
 }
 migrate_files_pin
 seed usage.json            luciddocks/usage.json

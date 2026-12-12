@@ -93,6 +93,53 @@ console.log(JSON.stringify({open,fading,hidden}));
 """
         self.assertEqual(self.run_js(code), {"open": [1, 2], "fading": 1, "hidden": 0})
 
+    def test_filemanager_reveal_waits_for_listing_and_selects_multiple_items(self):
+        code = """
+const selected=[];const shown=[];
+const tab={loading:false,index:{},selectOnly:i=>selected.push(['only',i]),toggle:i=>selected.push(['toggle',i])};
+const win={tab,pendingReveal:['file:///a','file:///b']};const folderPane={show:i=>shown.push(i)};
+"""
+        code += functions("lucidlumen/LumenWindow.qml", "win", ("applyReveal",))
+        code += "win.applyReveal();const waiting=win.pendingReveal.slice();tab.loading=true;win.applyReveal();tab.loading=false;tab.index={'file:///a':1,'file:///b':3};win.applyReveal();console.log(JSON.stringify({waiting,selected,shown,pending:win.pendingReveal}));"
+        self.assertEqual(self.run_js(code), {"waiting": ["file:///a", "file:///b"], "selected": [["only", 1], ["toggle", 3]], "shown": [1], "pending": []})
+
+    def test_filemanager_show_items_opens_parent_and_sets_reveal_after_window_creation(self):
+        code = """
+const later=[],opened=[],windows={};
+const Qt={callLater:fn=>later.push(fn)};
+const app={stateReady:true,openPaths:path=>{const id=String(opened.length);opened.push(path);windows[id]={applyReveal(){this.applied=this.pendingReveal;}};return id;},windowById:id=>windows[id]};
+"""
+        code += functions("lucidlumen/Lumen.qml", "app", ("fileManagerRequest",))
+        code += """
+app.fileManagerRequest({method:'ShowItems',uris:['file:///Downloads/a'],groups:[{parent:'file:///Downloads',uris:['file:///Downloads/a']}]});
+const before=windows['0'].pendingReveal===undefined;later.forEach(fn=>fn());
+console.log(JSON.stringify({opened,before,selected:windows['0'].applied}));
+"""
+        self.assertEqual(self.run_js(code), {"opened": ["file:///Downloads"], "before": True, "selected": ["file:///Downloads/a"]})
+
+    def test_empty_trash_does_not_claim_success_after_a_backend_failure(self):
+        code = """
+const messages=[];let reply={ok:false,error:'Permission denied'};
+const I18n={tr:text=>text};const dialog={ask:(_data,callback)=>callback(true)};
+const win={app:{trashCount:1,call:(_op,_args,callback)=>callback(reply)},say:text=>messages.push(text)};
+"""
+        code += functions("lucidlumen/LumenWindow.qml", "win", ("emptyTrash",))
+        code += "win.emptyTrash();reply={ok:true};win.emptyTrash();console.log(JSON.stringify(messages));"
+        self.assertEqual(self.run_js(code), ["Permission denied", "Trash emptied"])
+
+    def test_icon_scan_finishing_after_a_theme_change_is_retried_not_cached(self):
+        code = """
+let retries=0;const iconTheme={themeName:'new',pendingThemeName:'old',pendingNames:['folder'],resolved:{},queued:{},generation:1,batch:{restart:()=>retries++}};
+"""
+        code += functions("luciddocks/IconTheme.qml", "iconTheme", ("finishBatch",))
+        code += """
+iconTheme.finishBatch('folder\\t/old/folder.svg\\n');
+const stale={resolved:Object.assign({},iconTheme.resolved),queued:Object.assign({},iconTheme.queued),generation:iconTheme.generation,retries};
+iconTheme.pendingThemeName='new';iconTheme.finishBatch('folder\\t/new/folder.svg\\n');
+console.log(JSON.stringify({stale,resolved:iconTheme.resolved,generation:iconTheme.generation}));
+"""
+        self.assertEqual(self.run_js(code), {"stale": {"resolved": {}, "queued": {"folder": True}, "generation": 1, "retries": 1}, "resolved": {"folder": "/new/folder.svg"}, "generation": 2})
+
     def test_alt_release_commits_but_other_keys_and_persistent_mode_do_not(self):
         code = "const Qt={Key_Alt:1,Key_Tab:2,Key_Shift:3,ControlModifier:4,MetaModifier:8}; const selected=[]; const sw={open:true,releaseToSwitch:true,index:2,commit:i=>selected.push(i)};\n"
         code += functions("lucidswitch/Switcher.qml", "sw", ("releaseKey",))

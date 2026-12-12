@@ -5372,5 +5372,8 @@
   "Tab to move  ·  Release Alt to switch  ·  Del to close  ·  Esc to cancel": "Tab para elegir  ·  Suelta Alt para cambiar  ·  Supr para cerrar  ·  Esc para cancelar",
   "%1 s timer": "Temporizador de %1 s",
   "%1 min timer": "Temporizador de %1 min",
-  "%1 h timer": "Temporizador de %1 h"
+  "%1 h timer": "Temporizador de %1 h",
+  "Could not empty the trash.": "No se pudo vaciar la papelera.",
+  "Counting…": "Contando…",
+  "%1 place": {"one": "%1 ubicación", "other": "%1 ubicaciones"}
 }

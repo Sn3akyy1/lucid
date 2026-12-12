@@ -5372,5 +5372,8 @@
   "Tab to move  ·  Release Alt to switch  ·  Del to close  ·  Esc to cancel": "Tab zum Auswählen  ·  Alt zum Wechseln loslassen  ·  Entf zum Schließen  ·  Esc zum Abbrechen",
   "%1 s timer": "%1-s-Timer",
   "%1 min timer": "%1-min-Timer",
-  "%1 h timer": "%1-h-Timer"
+  "%1 h timer": "%1-h-Timer",
+  "Could not empty the trash.": "Der Papierkorb konnte nicht geleert werden.",
+  "Counting…": "Wird gezählt…",
+  "%1 place": {"one": "%1 Ort", "other": "%1 Orte"}
 }

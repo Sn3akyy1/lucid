@@ -51,6 +51,7 @@ if [[ -d "$SHELL_DIR" ]]; then
         # file dialogs go back to gtk's or gnome's first: the portal would start lumen from there
         if [[ -x "$SHELL_DIR/lucidlumen/lumen" ]]; then
             "$SHELL_DIR/lucidlumen/lumen" --portal-off || true
+            "$SHELL_DIR/lucidlumen/lumen" --filemanager-off || true
         fi
         mv "$SHELL_DIR" "$SHELL_DIR.removed-$STAMP"
         # lumen's entry points into the folder that just moved

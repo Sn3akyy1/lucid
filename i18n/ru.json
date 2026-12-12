@@ -5400,5 +5400,8 @@
   "Tab to move  ·  Release Alt to switch  ·  Del to close  ·  Esc to cancel": "Tab — выбор  ·  Отпустите Alt для перехода  ·  Del — закрыть  ·  Esc — отмена",
   "%1 s timer": "Таймер на %1 с",
   "%1 min timer": "Таймер на %1 мин",
-  "%1 h timer": "Таймер на %1 ч"
+  "%1 h timer": "Таймер на %1 ч",
+  "Could not empty the trash.": "Не удалось очистить корзину.",
+  "Counting…": "Подсчёт…",
+  "%1 place": {"one": "%1 расположение", "few": "%1 расположения", "many": "%1 расположений", "other": "%1 расположения"}
 }

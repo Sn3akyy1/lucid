@@ -5372,5 +5372,8 @@
   "Tab to move  ·  Release Alt to switch  ·  Del to close  ·  Esc to cancel": "Tab ile seç  ·  Geçmek için Alt’ı bırak  ·  Del ile kapat  ·  Esc ile iptal",
   "%1 s timer": "%1 sn zamanlayıcı",
   "%1 min timer": "%1 dk zamanlayıcı",
-  "%1 h timer": "%1 sa zamanlayıcı"
+  "%1 h timer": "%1 sa zamanlayıcı",
+  "Could not empty the trash.": "Çöp kutusu boşaltılamadı.",
+  "Counting…": "Hesaplanıyor…",
+  "%1 place": {"one": "%1 konum", "other": "%1 konum"}
 }

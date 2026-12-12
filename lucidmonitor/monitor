@@ -7,6 +7,8 @@ export QS_APP_ID=lucid.monitor
 
 case "${1:-}" in
     --install)
+        desktop_exec="$here/monitor"
+        if [[ $desktop_exec == *[[:space:]]* ]]; then desktop_exec="\"$desktop_exec\""; fi
         apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
         mkdir -p "$apps"
         cat > "$apps/lucid.monitor.desktop" <<DESKTOP
@@ -21,7 +23,7 @@ GenericName=System Monitor
 GenericName[tr]=Sistem Monitörü
 Comment=Live resource usage and running processes
 Comment[tr]=Canlı kaynak kullanımı ve çalışan süreçler
-Exec="$here/monitor"
+Exec=$desktop_exec
 Icon=$here/monitor.svg
 Terminal=false
 Categories=System;Monitor;

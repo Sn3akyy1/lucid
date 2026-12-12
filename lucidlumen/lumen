@@ -43,6 +43,11 @@ install_entry() {
     # folders only once it is chosen: with no default set, a new entry that
     # claims inode/directory would quietly take over what opens them
     local mime=""
+    local desktop_exec="$here/lumen"
+    # Older xdg-open treats unnecessary quotes as part of the executable name.
+    if [[ $desktop_exec == *[[:space:]]* ]]; then
+        desktop_exec="\"$desktop_exec\""
+    fi
     # a reinstall keeps the claim an earlier --default made
     if [[ ${1:-} == default ]] || grep -qs '^MimeType=inode/directory' "$apps/lucid.lumen.desktop"; then
         mime=$'\nMimeType=inode/directory;'
@@ -53,7 +58,7 @@ Type=Application
 Name=Lumen
 GenericName=File Manager
 Comment=Browse and organise your files
-Exec="$here/lumen" %U
+Exec=$desktop_exec %U
 Icon=$here/lumen.svg
 Terminal=false
 Categories=System;FileTools;FileManager;
@@ -64,9 +69,36 @@ Actions=new-window;$mime
 
 [Desktop Action new-window]
 Name=New Window
-Exec="$here/lumen"
+Exec=$desktop_exec
 EOF
     update-desktop-database -q "$apps" 2>/dev/null || true
+    if [[ ${1:-} == default ]] || [[ $(xdg-mime query default inode/directory 2>/dev/null) == lucid.lumen.desktop ]]; then
+        filemanager_on
+    fi
+}
+
+filemanager_on() {
+    local service="$data/dbus-1/services/org.freedesktop.FileManager1.service"
+    mkdir -p "$(dirname "$service")"
+    if [[ -f $service ]] && ! grep -qF '# Managed by Lucid Lumen' "$service" && [[ ! -e $service.pre-lucid ]]; then
+        cp "$service" "$service.pre-lucid"
+    fi
+    cat > "$service" <<EOF
+# Managed by Lucid Lumen
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+Exec="$here/lumen" --background --filemanager-service
+EOF
+    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig &>/dev/null || true
+}
+
+filemanager_off() {
+    local service="$data/dbus-1/services/org.freedesktop.FileManager1.service"
+    if grep -qF '# Managed by Lucid Lumen' "$service" 2>/dev/null; then
+        rm -f "$service"
+        if [[ -f $service.pre-lucid ]]; then mv "$service.pre-lucid" "$service"; fi
+        busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig &>/dev/null || true
+    fi
 }
 
 # ini_pick file section key value: that one key, in that section; the rest of
@@ -137,10 +169,12 @@ portal_off() {
 }
 
 background=0
+filemanager_service=0
 paths=()
 for arg in "$@"; do
     case $arg in
         --background) background=1 ;;
+        --filemanager-service) filemanager_service=1 ;;
         --install) install_entry; exit 0 ;;
         --default)
             install_entry default
@@ -149,6 +183,7 @@ for arg in "$@"; do
             ;;
         --portal) portal_on; exit 0 ;;
         --portal-off) portal_off; exit 0 ;;
+        --filemanager-off) filemanager_off; exit 0 ;;
         --quit) exec qs kill -p "$entry" ;;
         --quit-if-idle)
             jobs=$(qs ipc -p "$entry" call -- lumen busy 2>/dev/null) || exit 0
@@ -173,6 +208,17 @@ for arg in "$@"; do
     esac
 done
 
+wait_filemanager() {
+    # D-Bus activation must not return before the requested interface owns its name.
+    for _ in $(seq 100); do
+        if busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.FileManager1 2>/dev/null | grep -q true; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+
 list=""
 if (( ${#paths[@]} > 0 )); then
     list=$(printf '%s\n' "${paths[@]}")
@@ -184,6 +230,7 @@ flock -w 10 9 || true
 
 if running; then
     if (( background )); then
+        if (( filemanager_service )); then wait_filemanager; exit $?; fi
         exit 0
     fi
     exec qs ipc -p "$entry" call -- lumen open "$list" 9>&- >/dev/null
@@ -201,7 +248,10 @@ fi
 
 # hold the lock until it answers, so a launch waiting on it finds it running
 for _ in $(seq 60); do
-    running && exit 0
+    if running; then
+        if (( filemanager_service )); then wait_filemanager; exit $?; fi
+        exit 0
+    fi
     sleep 0.1
 done
 exit 0

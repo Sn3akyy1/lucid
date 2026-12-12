@@ -2861,8 +2861,8 @@ PanelWindow {
             property var pinnedApps: [{
                 "appKey": "files",
                 "iconName": "system-file-manager",
-                "command": "xdg-open " + Quickshell.env("HOME"),
-                "appId": "files",
+                "command": "\"" + Quickshell.shellPath("lucidlumen/lumen") + "\"",
+                "appId": "lucid.lumen",
                 "name": "Files" // i18n-skip: DockItem shows it translated
             }, {
                 "appKey": "terminal",
