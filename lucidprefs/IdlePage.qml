@@ -23,6 +23,8 @@ Column {
     onVisibleChanged: Idle.watching = page.visible
     Component.onCompleted: Idle.watching = page.visible
 
+    IdlePowerProfiles { }
+
     IdleSequence {
         width: parent.width
     }

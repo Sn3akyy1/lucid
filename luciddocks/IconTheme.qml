@@ -77,12 +77,34 @@ QtObject {
             return;
 
         iconTheme.pendingNames = names;
+        iconTheme.pendingThemeName = iconTheme.themeName;
         iconTheme.queued = ({});
         iconTheme.resolver.command = ["sh", iconTheme.script, iconTheme.themeName].concat(names);
         iconTheme.resolver.running = true;
     }
 
     property var pendingNames: []
+    property string pendingThemeName: ""
+
+    function finishBatch(output) {
+        // A theme can change while the old resolver is still scanning.
+        if (iconTheme.pendingThemeName !== iconTheme.themeName) {
+            for (const name of iconTheme.pendingNames) iconTheme.queued[name] = true;
+            iconTheme.batch.restart();
+            return;
+        }
+        var out = iconTheme.resolved;
+        for (var i = 0; i < iconTheme.pendingNames.length; i++)
+            out[iconTheme.pendingNames[i]] = "";
+        var lines = output.split("\n");
+        for (var j = 0; j < lines.length; j++) {
+            var tab = lines[j].indexOf("\t");
+            if (tab > 0)
+                out[lines[j].substring(0, tab)] = lines[j].substring(tab + 1);
+        }
+        iconTheme.resolved = out;
+        iconTheme.generation++;
+    }
 
     // a theme change invalidates every path, so drop the cache and let the
     // bindings ask again - they re-queue themselves through pathFor
@@ -116,25 +138,7 @@ QtObject {
     property Process resolver: Process {
         stdout: StdioCollector {
             onStreamFinished: {
-                var out = iconTheme.resolved;
-                // seed every name asked for, so a miss is remembered as a miss
-                // and never re-queued on each repaint
-                for (var i = 0; i < iconTheme.pendingNames.length; i++)
-                    out[iconTheme.pendingNames[i]] = "";
-
-                var lines = text.split("\n");
-                for (var j = 0; j < lines.length; j++) {
-                    if (lines[j] === "")
-                        continue;
-
-                    var tab = lines[j].indexOf("\t");
-                    if (tab <= 0)
-                        continue;
-
-                    out[lines[j].substring(0, tab)] = lines[j].substring(tab + 1);
-                }
-                iconTheme.resolved = out;
-                iconTheme.generation++;
+                iconTheme.finishBatch(text);
             }
         }
     }

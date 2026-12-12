@@ -527,8 +527,15 @@ Item {
         return out;
     }
     property string modelSignature: ""
-    readonly property int trackInterval: 90
+    readonly property int trackInterval: root.dragging ? 90 : 250
     readonly property int trackEase: 130
+
+    // Keep one snapshot per tile; stream only the window under the pointer.
+    function previewMode(hovered) {
+        if (!expandedFace.visible)
+            return 0;
+        return root.expanded && hovered ? 2 : 1;
+    }
 
     function wsAt(index) {
         if (index >= root.slotCount)
@@ -2849,6 +2856,7 @@ Item {
                             readonly property var toplevel: root.tlByAddress[thumb.address] || null
                             readonly property string iconSource: root.iconFor(thumb.appClass)
                             readonly property bool hasPreview: thumb.everHadContent || preview.hasContent
+                            readonly property int captureMode: root.previewMode(thumbHover.hovered)
                             readonly property bool isSwapTarget: !dragHandler.active && root.swapTarget === thumb.address
                             property bool everHadContent: false
                             property real dragOriginX: 0
@@ -2964,8 +2972,8 @@ Item {
                                 anchors.centerIn: parent
                                 constraintSize.width: thumb.width
                                 constraintSize.height: thumb.height
-                                captureSource: root.everExpanded && thumb.toplevel ? thumb.toplevel.wayland : null
-                                live: root.expanded
+                                captureSource: thumb.captureMode !== 0 && thumb.toplevel ? thumb.toplevel.wayland : null
+                                live: thumb.captureMode === 2
                                 visible: thumb.everHadContent || hasContent
                                 onHasContentChanged: {
                                     if (hasContent)

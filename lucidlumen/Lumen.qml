@@ -138,6 +138,9 @@ Scope {
         case "choose":
             app.openChooser(m);
             break;
+        case "filemanager":
+            app.fileManagerRequest(m);
+            break;
         case "chooseClose":
             app.chooserClosed(m.id);
             break;
@@ -843,13 +846,58 @@ Scope {
         if (list.length === 0)
             list = [app.home];
 
+        var wid = "w" + (app._nextWin++);
         windows.append({
-            "wid": "w" + (app._nextWin++),
+            "wid": wid,
             "start": list[0],
             "more": list.slice(1).join("\n"),
             "chooser": "",
             "carry": ""
         });
+        return wid;
+    }
+
+    function fileManagerRequest(message) {
+        if (!app.stateReady) {
+            app.whenReady(function() { app.fileManagerRequest(message); });
+            return;
+        }
+        const uris = message.uris || [];
+        if (!uris.length)
+            return;
+        if (message.method === "ShowItems") {
+            for (const group of message.groups || []) {
+                const wid = app.openPaths(group.parent);
+                Qt.callLater(function() {
+                    const window = app.windowById(wid);
+                    if (window) {
+                        window.pendingReveal = group.uris;
+                        window.applyReveal();
+                    }
+                });
+            }
+        } else if (message.method === "ShowItemProperties") {
+            const wid = app.openPaths(uris[0]);
+            Qt.callLater(function() {
+                const window = app.windowById(wid);
+                if (!window)
+                    return;
+                if (uris.length === 1) {
+                    window.properties({"uri": uris[0]});
+                    return;
+                }
+                const items = [];
+                let left = uris.length;
+                for (const uri of uris) app.call("peek", {"uri": uri}, function(reply) {
+                    if (reply.ok)
+                        items.push({"uri": uri, "path": reply.path, "size": reply.size, "kind": reply.isDir ? "dir" : "file"});
+                    if (--left === 0 && window && items.length)
+                        window.summary(items);
+                });
+            });
+        } else {
+            app.openPaths(uris.join("\n"));
+        }
     }
 
     // an app's open or save dialog, as an lumen window of its own, starting where

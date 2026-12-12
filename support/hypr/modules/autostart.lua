@@ -18,5 +18,5 @@
    -- `test`, not `[`: hyprland reads a leading [...] as exec rules (as in
    -- "[workspace 2] kitty"), so with `[ -x ... ]` nothing after it ran
    local launcher = os.getenv("HOME") .. "/.config/lucid/launch-shell.sh"
-   hl.exec_cmd("test -x '" .. launcher .. "' && exec '" .. launcher .. "' || exec quickshell")
+   hl.exec_cmd("test -x '" .. launcher .. "' && exec '" .. launcher .. "' || exec env QT_QPA_PLATFORMTHEME= quickshell")
  end)

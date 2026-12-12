@@ -22,6 +22,7 @@ ShellRoot {
     property string picture: ""
     // output name -> false where the video holds still
     property var playing: ({})
+    property var excluded: []
     // the transition Settings -> Theme sets for wallpapers, in ms
     property int duration: 1000
     property var curve: [0.54, 0, 0.34, 0.99, 1, 1]
@@ -47,6 +48,7 @@ ShellRoot {
 
                 root.changed = Number(s.changed) || 0;
                 root.playing = s.playing || {};
+                root.excluded = Array.isArray(s.excluded) ? s.excluded : [];
                 root.picture = typeof s.picture === "string" ? s.picture : "";
                 root.video = typeof s.video === "string" ? s.video : "";
             } catch (e) {
@@ -55,7 +57,7 @@ ShellRoot {
     }
 
     Variants {
-        model: Quickshell.screens
+        model: Quickshell.screens.filter(screen => root.excluded.indexOf(screen.name) === -1)
 
         PanelWindow {
             id: win

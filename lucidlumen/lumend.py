@@ -24,6 +24,7 @@ import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
+from filemanager import FileManager
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,13 +110,14 @@ def flat_icon(path, px=256):
     black. anything else passes straight through"""
     if not path or not path.endswith(".svg") or GdkPixbuf is None:
         return path
-    hit = _flat.get((path, px))
-    if hit is not None:
-        return hit or path
     out = ""
     try:
         st = os.stat(path)
-        key = "%s:%d:%d" % (os.path.realpath(path), st.st_mtime_ns, px)
+        identity = (os.path.realpath(path), st.st_mtime_ns, st.st_size, px)
+        hit = _flat.get(identity)
+        if hit is not None:
+            return hit
+        key = "%s:%d:%d:%d" % identity
         out = os.path.join(ICON_CACHE, hashlib.sha1(key.encode()).hexdigest()[:20] + ".png")
         if not os.path.exists(out):
             os.makedirs(ICON_CACHE, exist_ok=True)
@@ -123,7 +125,8 @@ def flat_icon(path, px=256):
             os.replace(out + ".tmp", out)
     except (OSError, GLib.Error):
         out = ""
-    _flat[(path, px)] = out
+    if out:
+        _flat[identity] = out
     return out or path
 
 
@@ -1035,6 +1038,10 @@ class Lumen:
         return {"done": done, "failed": failed}
 
     def delete_tree(self, gf):
+        # GVfs deletes a trashed directory as one item; its children are read-only.
+        if gf.get_uri().startswith("trash:///"):
+            gf.delete(None)
+            return
         try:
             kind = gf.query_file_type(Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, None)
         except GLib.Error:
@@ -1046,13 +1053,17 @@ class Lumen:
 
     def op_emptyTrash(self, req):
         trash = Gio.File.new_for_uri("trash:///")
+        done, failed = [], []
         for info in trash.enumerate_children("standard::name", Gio.FileQueryInfoFlags.NONE, None):
+            item = trash.get_child(info.get_name())
             try:
-                self.delete_tree(trash.get_child(info.get_name()))
-            except GLib.Error:
-                pass
+                self.delete_tree(item)
+                done.append(item.get_uri())
+            except GLib.Error as error:
+                failed.append({"uri": item.get_uri(), "error": str(error)})
         self.later("trash", 200, self.emit_trash)
-        return {}
+        return {"ok": not failed, "done": done, "failed": failed,
+                "error": failed[0]["error"] if failed else ""}
 
     def trash_count(self):
         try:
@@ -1982,6 +1993,10 @@ def main():
     except OSError:
         pass
     lumen = Lumen()
+    try:
+        lumen.filemanager = FileManager(send)
+    except GLib.Error as e:
+        print("lumen: the file-manager interface did not start: %s" % e, file=sys.stderr)
     try:
         lumen.portal = Portal()
     except GLib.Error as e:

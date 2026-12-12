@@ -200,6 +200,20 @@ FloatingWindow {
     property var cutSet: ({})
     property int cutRev: 0
     property string pendingSelect: ""
+    property var pendingReveal: []
+
+    function applyReveal() {
+        const tab = win.tab;
+        if (!tab || tab.loading || !win.pendingReveal.length)
+            return;
+        const indices = win.pendingReveal.map(uri => tab.index[uri]).filter(i => i !== undefined);
+        if (!indices.length)
+            return;
+        win.pendingReveal = [];
+        tab.selectOnly(indices[0]);
+        for (let i = 1; i < indices.length; i++) tab.toggle(indices[i]);
+        folderPane.show(indices[0]);
+    }
     property var templates: []
     property alias contentRoot: root
     property alias pane: folderPane
@@ -902,8 +916,8 @@ FloatingWindow {
         }, function(ok) {
             if (ok)
                 win.app.call("emptyTrash", {
-            }, function() {
-                win.say(I18n.tr("Trash emptied"));
+            }, function(r) {
+                win.say(r.ok ? I18n.tr("Trash emptied") : (r.error || I18n.tr("Could not empty the trash.")));
             });
 
         });
@@ -1124,7 +1138,7 @@ FloatingWindow {
             }, {
                 "key": "size",
                 "label": I18n.tr("Size"),
-                "value": r.isDir ? "Counting…" : win.app.sizeText(r.size) + " (" + r.size.toLocaleString(I18n.locale, "f", 0) + " bytes)"
+                "value": r.isDir ? I18n.tr("Counting…") : win.app.sizeText(r.size) + " (" + I18n.tr("%1 bytes", r.size.toLocaleString(I18n.locale, "f", 0)) + ")"
             }, {
                 "key": "where",
                 "label": I18n.tr("Location"),
@@ -1215,7 +1229,7 @@ FloatingWindow {
         }, {
             "key": "where",
             "label": I18n.tr("Location"),
-            "value": n === 1 ? Object.keys(wheres)[0].replace(win.app.home, "~") : n + " places"
+            "value": n === 1 ? Object.keys(wheres)[0].replace(win.app.home, "~") : I18n.trn("%1 place", "%1 places", n)
         }];
         dialog.ask({
             "mode": "info",
@@ -2330,6 +2344,8 @@ FloatingWindow {
             }
 
             t.wantConnect = false;
+            if (t === win.tab)
+                win.applyReveal();
             if (t === win.tab && win.pendingSelect !== "") {
                 var i = t.selectByName(win.pendingSelect);
                 if (i >= 0) {

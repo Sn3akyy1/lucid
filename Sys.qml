@@ -1,7 +1,7 @@
+pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-pragma Singleton
 
 // one poller for every live system reading in the shell. nothing runs until a
 // card or panel holds it, and it stops again once the last one lets go
@@ -13,7 +13,8 @@ Singleton {
     readonly property bool active: Object.keys(root.holders).length > 0
     readonly property int intervalMs: {
         var ms = 5000;
-        for (var k in root.holders) ms = Math.min(ms, root.holders[k])
+        for (var k in root.holders)
+            ms = Math.min(ms, root.holders[k]);
         return Math.max(1000, ms);
     }
     readonly property int historyLength: 60
@@ -67,19 +68,20 @@ Singleton {
 
     function push(arr, v) {
         var next = arr.concat([v]);
-        while (next.length > root.historyLength) next.shift()
+        while (next.length > root.historyLength)
+            next.shift();
         return next;
     }
 
     // 1.2 MB/s, 340 KB/s
     function rate(bps) {
         if (bps >= 1048576)
-            return (bps / 1048576).toFixed(bps >= 10485760 ? 0 : 1) + " MB/s";
+            return Number(bps / 1048576).toLocaleString(I18n.locale, "f", bps >= 10485760 ? 0 : 1) + " " + I18n.tr("MB/s");
 
         if (bps >= 1024)
-            return Math.round(bps / 1024) + " KB/s";
+            return Number(bps / 1024).toLocaleString(I18n.locale, "f", 0) + " " + I18n.tr("KB/s");
 
-        return Math.round(bps) + " B/s";
+        return Number(bps).toLocaleString(I18n.locale, "f", 0) + " " + I18n.tr("B/s");
     }
 
     function duration(sec) {
@@ -89,7 +91,7 @@ Singleton {
         var d = Math.floor(sec / 86400);
         var h = Math.floor((sec % 86400) / 3600);
         var m = Math.floor((sec % 3600) / 60);
-        return d > 0 ? d + "d " + h + "h" : (h > 0 ? h + "h " + m + "m" : m + "m");
+        return d > 0 ? I18n.tr("%1 d %2 h", d, h) : (h > 0 ? I18n.tr("%1 h %2 min", h, m) : I18n.tr("%1 min", m));
     }
 
     function parse(text) {
@@ -113,7 +115,8 @@ Singleton {
                     continue;
 
                 var idle = parts[3] + parts[4];
-                var total = parts.reduce((a, b) => {
+                // guest times are already included in user/nice by the kernel.
+                var total = parts.slice(0, 8).reduce((a, b) => {
                     return a + b;
                 }, 0);
                 if (root._prevTotal >= 0 && total > root._prevTotal) {
@@ -126,12 +129,10 @@ Singleton {
                 var f = parseFloat(line);
                 if (!isNaN(f))
                     mhz.push(f);
-
             } else if (section === "mem") {
                 var m = /^(\w+):\s+(\d+)/.exec(line);
                 if (m)
                     mem[m[1]] = parseInt(m[2]);
-
             } else if (section === "disk") {
                 var d = line.trim().split(/\s+/).map(Number);
                 // the root reserve is neither used nor free, so the share is of used + avail, as df reports it
@@ -156,7 +157,7 @@ Singleton {
                     tx += parseInt(n[3]);
                 }
             } else if (section === "gpu") {
-                var g = line.split(",").map((s) => {
+                var g = line.split(",").map(s => {
                     return parseFloat(s);
                 });
                 if (!isNaN(g[0]))
@@ -164,13 +165,12 @@ Singleton {
 
                 if (g.length > 1 && !isNaN(g[1]))
                     root.gpuTemp = g[1];
-
             }
         }
         if (mhz.length)
             root.cpuMhz = mhz.reduce((a, b) => {
-            return a + b;
-        }, 0) / mhz.length;
+                return a + b;
+            }, 0) / mhz.length;
 
         if (mem.MemTotal > 0) {
             root.ramTotalGb = mem.MemTotal / 1048576;
@@ -182,6 +182,10 @@ Singleton {
             root.swapTotalGb = mem.SwapTotal / 1048576;
             root.swapUsedGb = (mem.SwapTotal - mem.SwapFree) / 1048576;
             root.swap = root.swapUsedGb / root.swapTotalGb;
+        } else if (mem.SwapTotal === 0) {
+            root.swapTotalGb = 0;
+            root.swapUsedGb = 0;
+            root.swap = 0;
         }
         var now = Date.now();
         if (root._prevRx >= 0 && now > root._prevAt) {
@@ -197,9 +201,13 @@ Singleton {
     }
 
     onActiveChanged: {
+        root._prevTotal = -1;
+        root._prevIdle = -1;
+        root._prevRx = -1;
+        root._prevTx = -1;
+        root._prevAt = 0;
         if (root.active && !root.info.os)
             root.refreshInfo();
-
     }
 
     Timer {
@@ -213,12 +221,11 @@ Singleton {
     Process {
         id: poll
 
-        command: ["sh", "-c", "echo @cpu; head -1 /proc/stat; echo @mhz; grep -m8 '^cpu MHz' /proc/cpuinfo | cut -d: -f2; echo @mem; grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo; echo @disk; df -B1 --output=size,used,avail / | tail -1; echo @up; cat /proc/uptime; echo @load; cat /proc/loadavg; echo @net; tail -n +3 /proc/net/dev; echo @temp; t=''; for want in coretemp k10temp zenpower cpu_thermal; do for h in /sys/class/hwmon/hwmon*; do n=$(cat \"$h/name\" 2>/dev/null); [ \"$n\" = \"$want\" ] || continue; [ -r \"$h/temp1_input\" ] && t=$(cat \"$h/temp1_input\") && break 2; done; done; if [ -z \"$t\" ]; then for h in /sys/class/hwmon/hwmon*; do n=$(cat \"$h/name\" 2>/dev/null); [ \"$n\" = acpitz ] || continue; [ -r \"$h/temp1_input\" ] && t=$(cat \"$h/temp1_input\") && break; done; fi; [ -z \"$t\" ] && [ -r /sys/class/thermal/thermal_zone0/temp ] && t=$(cat /sys/class/thermal/thermal_zone0/temp); echo \"$t\"; echo @gpu; for c in /sys/class/drm/card*/device/gpu_busy_percent; do [ -r \"$c\" ] && cat \"$c\" && exit 0; done; " + (root.info.nvidia ? "nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1" : "true")]
+        command: ["sh", "-c", "echo @cpu; head -1 /proc/stat; echo @mhz; grep '^cpu MHz' /proc/cpuinfo | cut -d: -f2; echo @mem; grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo; echo @disk; df -B1 --output=size,used,avail / | tail -1; echo @up; cat /proc/uptime; echo @load; cat /proc/loadavg; echo @net; tail -n +3 /proc/net/dev; echo @temp; t=''; for want in coretemp k10temp zenpower cpu_thermal; do for h in /sys/class/hwmon/hwmon*; do n=$(cat \"$h/name\" 2>/dev/null); [ \"$n\" = \"$want\" ] || continue; [ -r \"$h/temp1_input\" ] && t=$(cat \"$h/temp1_input\") && break 2; done; done; if [ -z \"$t\" ]; then for h in /sys/class/hwmon/hwmon*; do n=$(cat \"$h/name\" 2>/dev/null); [ \"$n\" = acpitz ] || continue; [ -r \"$h/temp1_input\" ] && t=$(cat \"$h/temp1_input\") && break; done; fi; [ -z \"$t\" ] && [ -r /sys/class/thermal/thermal_zone0/temp ] && t=$(cat /sys/class/thermal/thermal_zone0/temp); echo \"$t\"; echo @gpu; for c in /sys/class/drm/card*/device/gpu_busy_percent; do [ -r \"$c\" ] && cat \"$c\" && exit 0; done; " + (root.info.nvidia ? "nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1" : "true")]
 
         stdout: StdioCollector {
             onStreamFinished: root.parse(this.text)
         }
-
     }
 
     // the things that never change while the session runs, read once
@@ -235,14 +242,11 @@ Singleton {
                     var k = lines[i].indexOf("=");
                     if (k > 0)
                         out[lines[i].slice(0, k)] = lines[i].slice(k + 1).trim();
-
                 }
                 out.nvidia = out.nvidia === "1";
                 out.ready = true;
                 root.info = out;
             }
         }
-
     }
-
 }

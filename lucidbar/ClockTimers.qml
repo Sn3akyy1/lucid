@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.lucidui
+import "../lucidclock/ClockMath.js" as CM
 
 // countdowns and the pomodoro. the dial shows the timer in focus, or the
 // length a new one will have; the list on the right holds every timer running
@@ -135,7 +136,7 @@ Item {
             y: Theme.dp(18)
             role: "titleMedium"
             weight: 600
-            text: page.focused ? page.focused.label : I18n.tr("New timer")
+            text: page.focused ? CM.timerLabel(page.focused, I18n) : I18n.tr("New timer")
         }
 
         Item {
@@ -719,7 +720,7 @@ Item {
                             LText {
                                 role: "bodySmall"
                                 color: trow.isFocus ? Theme.alpha(Theme.fgSecondaryContainer, 0.75) : Theme.subtext
-                                text: trow.modelData.label + (trow.rem <= 0 ? I18n.tr(" · done") : (trow.modelData.running ? "" : I18n.tr(" · paused")))
+                                text: CM.timerLabel(trow.modelData, I18n) + (trow.rem <= 0 ? I18n.tr(" · done") : (trow.modelData.running ? "" : I18n.tr(" · paused")))
                             }
 
                         }

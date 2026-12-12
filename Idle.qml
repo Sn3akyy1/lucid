@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 pragma Singleton
 
 Singleton {
@@ -70,45 +71,58 @@ Singleton {
 
     function durationText(sec) {
         if (sec < 60)
-            return sec + " sec";
+            return I18n.tr("%1 s", sec);
 
         var m = Math.round(sec / 60);
         if (m < 60)
-            return m + (m === 1 ? " min" : " min");
+            return I18n.tr("%1 min", m);
 
         var h = m / 60;
-        return (h === Math.round(h) ? String(h) : h.toFixed(1)) + (h === 1 ? " hour" : " hours");
+        return I18n.tr("%1 h", Number(h).toLocaleString(I18n.locale, "f", h === Math.round(h) ? 0 : 1));
     }
 
     // the ladder, in the order it actually fires
+    readonly property bool mainsProfile: Prefs.idleSeparatePower && root.hasBattery && !UPower.onBattery
+
+    function delay(key) {
+        if (root.mainsProfile) {
+            const ac = { "dim": Prefs.idleAcDimAfter, "lock": Prefs.idleAcLockAfter,
+                "screen": Prefs.idleAcScreenOffAfter, "suspend": Prefs.idleAcSuspendAfter };
+            return ac[key];
+        }
+        const battery = { "dim": Prefs.idleDimAfter, "lock": Prefs.idleLockAfter,
+            "screen": Prefs.idleScreenOffAfter, "suspend": Prefs.idleSuspendAfter };
+        return battery[key];
+    }
+
     readonly property var stages: {
         var out = [];
         if (Prefs.idleDim && root.hasBacklight)
             out.push({
                 "key": "dim",
                 "name": I18n.tr("Dim"),
-                "after": Prefs.idleDimAfter
+                "after": root.delay("dim")
             });
 
         if (Prefs.idleLock)
             out.push({
                 "key": "lock",
-                "name": I18n.tr("Lock"),
-                "after": Prefs.idleLockAfter
+                "name": I18n.trc("verb", "Lock"),
+                "after": root.delay("lock")
             });
 
         if (Prefs.idleScreenOff)
             out.push({
                 "key": "screen",
                 "name": Aod.enabled ? I18n.tr("Always-on display") : I18n.tr("Screen off"),
-                "after": Prefs.idleScreenOffAfter
+                "after": root.delay("screen")
             });
 
         if (Prefs.idleSuspend)
             out.push({
                 "key": "suspend",
                 "name": I18n.tr("Suspend"),
-                "after": Prefs.idleSuspendAfter
+                "after": root.delay("suspend")
             });
 
         return out;
@@ -169,19 +183,19 @@ Singleton {
         out += "}\n";
         if (Prefs.idleDim && root.hasBacklight) {
             out += "\n";
-            out += root.listener(Prefs.idleDimAfter, root.guarded("brightnessctl -s set " + Prefs.idleDimLevel + "%", false), "brightnessctl -r");
+            out += root.listener(root.delay("dim"), root.guarded("brightnessctl -s set " + Prefs.idleDimLevel + "%", false), "brightnessctl -r");
             if (Prefs.idleDimKeyboard && root.hasKbdBacklight)
-                out += root.listener(Prefs.idleDimAfter, root.guarded("brightnessctl -sd " + root.kbdBacklight + " set 0", false), "brightnessctl -rd " + root.kbdBacklight);
+                out += root.listener(root.delay("dim"), root.guarded("brightnessctl -sd " + root.kbdBacklight + " set 0", false), "brightnessctl -rd " + root.kbdBacklight);
 
         }
         if (Prefs.idleLock)
-            out += "\n" + root.listener(Prefs.idleLockAfter, root.guarded(root.lockCmd, false), "");
+            out += "\n" + root.listener(root.delay("lock"), root.guarded(root.lockCmd, false), "");
 
         if (Prefs.idleScreenOff)
-            out += "\n" + root.listener(Prefs.idleScreenOffAfter, root.guarded(root.screenCmd, false), root.dpmsOn);
+            out += "\n" + root.listener(root.delay("screen"), root.guarded(root.screenCmd, false), root.dpmsOn);
 
         if (Prefs.idleSuspend)
-            out += "\n" + root.listener(Prefs.idleSuspendAfter, root.guarded("systemctl suspend", true), "");
+            out += "\n" + root.listener(root.delay("suspend"), root.guarded("systemctl suspend", true), "");
 
         return out;
     }

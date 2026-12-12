@@ -125,7 +125,7 @@ Scope {
             "printer": p.name,
             "title": I18n.tr("Lucid test page"),
             "paper": papers[p.media] || p.media,
-            "when": Qt.formatDateTime(new Date(), I18n.locale.dateTimeFormat(Locale.ShortFormat)),
+            "when": new Date().toLocaleString(I18n.locale, I18n.locale.dateTimeFormat(Locale.ShortFormat)),
             "theme": [[Theme.primary.toString(), I18n.tr("Primary")], [Theme.secondary.toString(), I18n.tr("Secondary")], [Theme.tertiary.toString(), I18n.tr("Tertiary")], [Theme.primaryContainer.toString(), I18n.tr("Container")], [Theme.error.toString(), I18n.tr("Error")]],
             "words": {
                 "title": I18n.tr("Your printer works"),

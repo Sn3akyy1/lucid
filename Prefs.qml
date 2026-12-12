@@ -854,6 +854,10 @@ Singleton {
     // BarStyleSample draws a sample of each look
     readonly property var barModules: [
     {
+        "id": "extensions", "icon": "extension", "key": "showExtensions", "home": "right",
+        "name": I18n.tr("Extensions"), "desc": I18n.tr("Bar items supplied by enabled plugins"), "page": "plugins"
+    },
+    {
         "id": "workspaces",
         "icon": "workspaces",
         "key": "showWorkspaces",
@@ -1062,7 +1066,7 @@ Singleton {
     readonly property var barLayoutGroups: root.parseBarLayout(root.barLayout)
     readonly property var widgetKeys: ["widgetsEnabled", "widgetSnap", "widgetLockAll", "widgetHideFullscreen", "widgetOnTop"]
     readonly property var lockKeys: ["lockPreset", "lockSlots", "lockWidgetOpts", "lockBlur", "lockDim", "lockTint", "lockDive", "lockIdleBack", "lockOtherScreens", "lockLoginWeather", "lockLoginSync"]
-    readonly property var idleKeys: ["idleDim", "idleDimAfter", "idleDimLevel", "idleDimKeyboard", "idleLock", "idleLockAfter", "idleScreenOff", "idleScreenOffAfter", "idleSuspend", "idleSuspendAfter", "idleSuspendOnAc", "idleLockBeforeSleep", "idleWakeAfterSleep", "idleRespectInhibitors", "idleWhileMedia", "aodEnabled"]
+    readonly property var idleKeys: ["idleSeparatePower", "idleAcDimAfter", "idleAcLockAfter", "idleAcScreenOffAfter", "idleAcSuspendAfter", "idleDim", "idleDimAfter", "idleDimLevel", "idleDimKeyboard", "idleLock", "idleLockAfter", "idleScreenOff", "idleScreenOffAfter", "idleSuspend", "idleSuspendAfter", "idleSuspendOnAc", "idleLockBeforeSleep", "idleWakeAfterSleep", "idleRespectInhibitors", "idleWhileMedia", "aodEnabled"]
     readonly property var envKeys: ["envCursorTheme", "envCursorSize", "envCursorShadow", "envLegacyCursor", "envCursorStyle", "envCursorSet", "envIconTheme", "envLegacyIcons", "envIconSet", "envGtkTheme", "envQtStyle", "envQtPlatformTheme", "envColorScheme", "envFontSync", "envAppFont", "envAppFontSize", "envDocumentFont", "envDocumentFontSize", "envMonoFont", "envMonoFontSize", "envApplyGtk", "envApplyQt", "envApplyHypr", "envAdopted"]
     readonly property var specialKeys: ["specialScratchpad", "specialMusic", "specialComms", "specialTodo", "specialSysmon", "specialMusicApps", "specialCommsApps", "specialTodoApps", "specialSysmonApps", "specialKeepApps", "specialHideOnSwitch", "specialDim", "specialBlur", "specialGaps"]
     readonly property var glassKeys: ["glassApps", "glassValues"]
@@ -1220,6 +1224,7 @@ Singleton {
     property alias showClock: s.showClock
     property alias showNotifications: s.showNotifications
     property alias showSystem: s.showSystem
+    property alias showExtensions: s.showExtensions
     property alias showPrivacy: s.showPrivacy
     property alias privacyWatch: s.privacyWatch
     property alias privacyToast: s.privacyToast
@@ -1439,6 +1444,14 @@ Singleton {
     property alias idleKeepAwake: s.idleKeepAwake
     // one-shot: the hand-written hypridle.conf is read into these keys once
     property alias idleAdopted: s.idleAdopted
+    property alias idleSeparatePower: s.idleSeparatePower
+    property alias idleAcDimAfter: s.idleAcDimAfter
+    property alias idleAcLockAfter: s.idleAcLockAfter
+    property alias idleAcScreenOffAfter: s.idleAcScreenOffAfter
+    property alias idleAcSuspendAfter: s.idleAcSuspendAfter
+    property alias replaySeconds: s.replaySeconds
+    property alias replayFps: s.replayFps
+    property alias replayAudio: s.replayAudio
     property alias idleDim: s.idleDim
     property alias idleDimAfter: s.idleDimAfter
     property alias idleDimLevel: s.idleDimLevel
@@ -1611,6 +1624,8 @@ Singleton {
         { "key": "network", "icon": "wifi", "keys": "wifi ethernet vpn dns ip proxy internet", "group": I18n.tr("Devices"), "label": I18n.tr("Network"), "title": I18n.tr("Network"), "blurb": I18n.tr("Wi-Fi, wired, VPN and how this machine gets its address") },
         { "key": "bluetooth", "icon": "bluetooth", "keys": "devices pair headphones", "group": I18n.tr("Devices"), "label": I18n.tr("Bluetooth"), "title": I18n.tr("Bluetooth and Devices"), "blurb": I18n.tr("The radio, what it is paired with, and the phone you connect to it") },
         { "key": "kdeconnect", "icon": "smartphone", "keys": "phone kde connect files notifications clipboard", "group": I18n.tr("Devices"), "label": I18n.tr("Phone"), "title": I18n.tr("Phone"), "blurb": I18n.tr("Your phone on this machine over KDE Connect: files, notifications, clipboard and a remote"), "toggle": "kdeConnectEnabled" },
+        { "key": "defaultapps", "icon": "apps", "keys": "default applications browser file manager mime pdf images video audio", "group": I18n.tr("System"), "label": I18n.tr("Default applications"), "title": I18n.tr("Default applications"), "blurb": I18n.tr("Choose which applications open links and files") },
+        { "key": "plugins", "icon": "extension", "keys": "plugins extensions addons commands", "group": I18n.tr("System"), "label": I18n.tr("Extensions"), "title": I18n.tr("Extensions"), "blurb": I18n.tr("Local plugins and their settings") },
         { "key": "startup", "icon": "start", "keys": "autostart login apps open at login run startup environment variables env xdg session", "group": I18n.tr("System"), "label": I18n.tr("Startup"), "title": I18n.tr("Startup"), "blurb": I18n.tr("Apps opened when you log in, system autostart and environment variables") },
         { "key": "language", "icon": "language", "keys": "language idioma translation translate locale import export json español spanish", "group": I18n.tr("System"), "label": I18n.tr("Language"), "title": I18n.tr("Language"), "blurb": I18n.tr("The language of the shell, and adding or sharing a translation") },
         { "key": "notifications", "icon": "notifications", "keys": "popups toasts do not disturb dnd quiet hours sound muted apps caps lock num lock microphone", "group": I18n.tr("System"), "label": I18n.tr("Notifications"), "title": I18n.tr("Notifications"), "blurb": I18n.tr("Popups, quiet hours, sound and which applications may interrupt you"), "toggle": "barNotifications" },
@@ -1785,6 +1800,7 @@ Singleton {
         "showClock": true,
         "showNotifications": true,
         "showSystem": true,
+        "showExtensions": true,
         "showPrivacy": false,
         "privacyWatch": "mic,camera,screen",
         "privacyToast": true,
@@ -1946,6 +1962,14 @@ Singleton {
         "idleAutostart": true,
         "idleKeepAwake": false,
         "idleAdopted": false,
+        "idleSeparatePower": false,
+        "idleAcDimAfter": 120,
+        "idleAcLockAfter": 600,
+        "idleAcScreenOffAfter": 900,
+        "idleAcSuspendAfter": 1800,
+        "replaySeconds": 60,
+        "replayFps": 30,
+        "replayAudio": true,
         "idleDim": true,
         "idleDimAfter": 120,
         "idleDimLevel": 10,
@@ -2591,6 +2615,7 @@ Singleton {
             property bool showClock: true
             property bool showNotifications: true
             property bool showSystem: true
+            property bool showExtensions: true
             property bool showPrivacy: false
             property string privacyWatch: "mic,camera,screen"
             property bool privacyToast: true
@@ -2755,6 +2780,14 @@ Singleton {
             property bool idleAutostart: true
             property bool idleKeepAwake: false
             property bool idleAdopted: false
+            property bool idleSeparatePower: false
+            property int idleAcDimAfter: 120
+            property int idleAcLockAfter: 600
+            property int idleAcScreenOffAfter: 900
+            property int idleAcSuspendAfter: 1800
+            property int replaySeconds: 60
+            property int replayFps: 30
+            property bool replayAudio: true
             property bool idleDim: true
             property int idleDimAfter: 120
             property int idleDimLevel: 10

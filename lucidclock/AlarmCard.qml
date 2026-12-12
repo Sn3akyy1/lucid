@@ -38,12 +38,12 @@ GroupRow {
     readonly property string when: {
         card.tick;
         if (!card.once)
-            return CM.daysText(card.a.days, card.app ? card.app.mondayFirst : true);
+            return CM.daysText(card.a.days, card.app ? card.app.mondayFirst : true, I18n);
 
         if (!card.on || !card.nextAt)
             return I18n.tr("Not scheduled");
 
-        return CM.dayWord(card.nextAt, card.app.nowMs());
+        return CM.dayLabel(card.nextAt, card.app.nowMs(), I18n);
     }
     // the one thing worth saying in a chip: ringing, snoozed, a skip
     readonly property string status: {
@@ -52,10 +52,10 @@ GroupRow {
             return I18n.tr("Ringing");
 
         if (card.snoozedTo > 0)
-            return I18n.tr("Snoozed until %1", CM.time(new Date(card.snoozedTo).getHours(), new Date(card.snoozedTo).getMinutes(), card.app.h24));
+            return I18n.tr("Snoozed until %1", CM.time(new Date(card.snoozedTo).getHours(), new Date(card.snoozedTo).getMinutes(), card.app.h24, I18n));
 
         if (card.on && card.a.skip && card.a.skip > card.app.nowMs()) {
-            const w = CM.dayWord(card.a.skip, card.app.nowMs());
+            const w = CM.dayWord(card.a.skip, card.app.nowMs(), I18n.locale);
             return I18n.tr("Skipping ") + (w === "Today" || w === "Tomorrow" ? I18n.tr(w).toLowerCase() : w) // i18n-dynamic;
         }
         return "";
@@ -347,7 +347,7 @@ GroupRow {
                                 role: "labelLarge"
                                 weight: 650
                                 color: parent.picked ? Theme.fgAccent : Theme.subtext
-                                text: CM.dayName(parent.modelData, I18n.tr("ddd")).charAt(0)
+                                text: CM.dayName(parent.modelData, I18n.tr("ddd"), I18n.locale).charAt(0)
                             }
 
                             StateLayer {
@@ -357,7 +357,7 @@ GroupRow {
                             }
 
                             Tip {
-                                text: CM.dayName(parent.modelData, I18n.tr("dddd"))
+                                text: CM.dayName(parent.modelData, I18n.tr("dddd"), I18n.locale)
                             }
 
                             Behavior on color {

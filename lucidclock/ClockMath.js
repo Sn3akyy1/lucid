@@ -7,8 +7,27 @@ function pad(n) {
     return (n < 10 ? "0" : "") + n;
 }
 
+// Generated names stay language-neutral in storage and are translated at display.
+// Older timers have no autoLabel flag; only their exact generated pattern matches.
+function timerLabel(timer, I18n) {
+    const label = timer ? String(timer.label || "") : "";
+    if (!I18n || !timer || timer.autoLabel === false)
+        return label;
+    const match = /^(\d+(?:\.\d+)?) (s|min|h) timer$/.exec(label);
+    if (!match)
+        return label;
+    const number = Number(match[1]).toLocaleString(I18n.locale, "f", match[1].indexOf(".") >= 0 ? 1 : 0);
+    if (match[2] === "s")
+        return I18n.tr("%1 s timer", number);
+    if (match[2] === "h")
+        return I18n.tr("%1 h timer", number);
+    return I18n.tr("%1 min timer", number);
+}
+
 // "7:05 AM" or "07:05", as Agenda writes reminder times
-function time(h, m, h24) {
+function time(h, m, h24, I18n) {
+    if (I18n)
+        return new Date(2000, 0, 1, h, m).toLocaleTimeString(I18n.locale, h24 ? I18n.tr("HH:mm") : I18n.tr("h:mm AP"));
     if (h24)
         return pad(h) + ":" + pad(m);
 
@@ -55,33 +74,35 @@ function weekOrder(mondayFirst) {
 }
 
 // a weekday's name, long or short, from the locale: a sunday in 2023 counts up
-function dayName(d, format) {
-    return new Date(2023, 0, 1 + d).toLocaleDateString(Qt.locale(), format || "ddd");
+function dayName(d, format, locale) {
+    return new Date(2023, 0, 1 + d).toLocaleDateString(locale || Qt.locale(), format || "ddd");
 }
 
 // "Every day", "Weekdays", "Weekends", "Mon, Wed, Fri"; "" for a one-off
-function daysText(days, mondayFirst) {
+function daysText(days, mondayFirst, I18n) {
     var d = sorted(days);
     if (d.length === 0)
         return "";
 
     if (d.length === 7)
-        return "Every day";
+        return I18n ? I18n.tr("Every day") : "Every day";
 
     if (sameDays(d, WEEKDAYS))
-        return "Weekdays";
+        return I18n ? I18n.tr("Weekdays") : "Weekdays";
 
     if (sameDays(d, WEEKEND))
-        return "Weekends";
+        return I18n ? I18n.tr("Weekends") : "Weekends";
 
-    if (d.length === 1)
-        return "Every " + dayName(d[0], "dddd");
+    if (d.length === 1) {
+        var name = dayName(d[0], "dddd", I18n ? I18n.locale : undefined);
+        return I18n ? I18n.tr("Every %1", name) : "Every " + name;
+    }
 
     var order = weekOrder(mondayFirst);
     return order.filter(function(x) {
         return d.indexOf(x) >= 0;
     }).map(function(x) {
-        return dayName(x, "ddd");
+        return dayName(x, "ddd", I18n ? I18n.locale : undefined);
     }).join(", ");
 }
 
@@ -120,7 +141,14 @@ function upcomingAt(a, now, snoozedUntil) {
 }
 
 // "in 8 h 12 min", "in 25 min", "in under a minute"
-function untilText(ms) {
+function untilText(ms, I18n) {
+    if (I18n) {
+        if (ms < 60000)
+            return I18n.tr("in less than a minute");
+        var hours = Math.floor(Math.round(ms / 60000) / 60);
+        var duration = hours < 24 ? span(ms, I18n) : I18n.tr("%1 d %2 h", Math.floor(hours / 24), hours % 24);
+        return I18n.trc("time", "in %1", duration);
+    }
     if (ms < 60000)
         return "in under a minute";
 
@@ -137,7 +165,7 @@ function untilText(ms) {
 }
 
 // "Today", "Tomorrow", "Thu", "Thu 21 Nov": how far off a day is, briefly
-function dayWord(at, now) {
+function dayWord(at, now, locale) {
     var a = new Date(at), n = new Date(now);
     var days = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
     if (days === 0)
@@ -147,9 +175,14 @@ function dayWord(at, now) {
         return "Tomorrow";
 
     if (days > 1 && days < 7)
-        return a.toLocaleDateString(Qt.locale(), "dddd");
+        return a.toLocaleDateString(locale || Qt.locale(), "dddd");
 
-    return a.toLocaleDateString(Qt.locale(), "ddd d MMM");
+    return a.toLocaleDateString(locale || Qt.locale(), "ddd d MMM");
+}
+
+function dayLabel(at, now, I18n) {
+    var word = dayWord(at, now, I18n.locale);
+    return word === "Today" ? I18n.tr("Today") : word === "Tomorrow" ? I18n.tr("Tomorrow") : word; // i18n-skip: dayWord returns stable keys for these two days
 }
 
 // ---- spans
@@ -174,8 +207,16 @@ function countdown(ms) {
 }
 
 // "1 h 15 min", "50 min", "45 s"
-function span(ms) {
+function span(ms, I18n) {
     var s = Math.round(ms / 1000);
+    if (I18n) {
+        var minutes = Math.round(s / 60);
+        if (s < 60)
+            return I18n.tr("%1 s", s);
+        if (minutes < 60)
+            return I18n.tr("%1 min", minutes);
+        return minutes % 60 ? I18n.tr("%1 h %2 min", Math.floor(minutes / 60), minutes % 60) : I18n.tr("%1 h", Math.floor(minutes / 60));
+    }
     if (s < 60)
         return s + " s";
 

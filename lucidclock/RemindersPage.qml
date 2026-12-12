@@ -77,7 +77,7 @@ Item {
 
     function dayTitle() {
         const d = new Date(page.selected.year, page.selected.month, page.selected.day);
-        const w = CM.dayWord(d.getTime(), page.today.getTime());
+        const w = CM.dayWord(d.getTime(), page.today.getTime(), I18n.locale);
         return w === "Today" || w === "Tomorrow" ? I18n.tr(w) : // i18n-dynamic
              d.toLocaleDateString(I18n.locale, "dddd");
     }
@@ -358,7 +358,7 @@ Item {
                         width: Theme.dp(170)
                         role: "labelLarge"
                         color: Theme.primary
-                        text: CM.dayWord(up.modelData.at.getTime(), page.today.getTime()) + (up.modelData.item.allDay ? "" : ", " + page.app.time(up.modelData.at.getHours(), up.modelData.at.getMinutes()))
+                        text: CM.dayLabel(up.modelData.at.getTime(), page.today.getTime(), I18n) + (up.modelData.item.allDay ? "" : ", " + page.app.time(up.modelData.at.getHours(), up.modelData.at.getMinutes()))
                     }
 
                     LText {

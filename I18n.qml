@@ -1,8 +1,8 @@
+pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "I18nCore.js" as Core
-pragma Singleton
 
 // what every label goes through. the catalogues are i18n/<code>.json keyed by
 // the English text, and English itself has none: it is the text in the code.
@@ -15,14 +15,16 @@ Singleton {
     readonly property string pref: Prefs.language || "auto"
     // [{ code, name, locale }] read from the catalogues' _meta, English first
     property var catalogues: []
-    readonly property var available: root.catalogues.map((c) => {
+    readonly property var available: root.catalogues.map(c => {
         return c.code;
     })
     readonly property string language: Core.resolve(root.pref, root.envCode, root.available)
-    readonly property var languages: [{
-        "code": "en",
-        "name": "English"
-    }].concat(root.catalogues.map((c) => {
+    readonly property var languages: [
+        {
+            "code": "en",
+            "name": "English"
+        }
+    ].concat(root.catalogues.map(c => {
         return {
             "code": c.code,
             "name": c.name
@@ -33,7 +35,7 @@ Singleton {
     property var meta: ({})
     // the environment's own region when it speaks the same language (es_MX for
     // es, picked or automatic), else the catalogue's; dates and numbers follow it
-    readonly property var locale: Qt.locale(root.envCode !== "" && root.envCode.split("_")[0] === root.language.split("_")[0] ? root.envCode : (root.language === "en" ? "en_US" : (root.meta.locale || root.language)))
+    readonly property var locale: Qt.locale(root.envCode !== "" && root.envCode.replace(/-/g, "_").split("_")[0] === root.language.replace(/-/g, "_").split("_")[0] ? root.envCode : (root.language === "en" ? "en_US" : (root.meta.locale || root.language)))
 
     function tr(text, ...args) {
         return Core.tr(root.strings, text, args);
@@ -48,24 +50,23 @@ Singleton {
     }
 
     function nameOf(code) {
-        var l = root.languages.find((x) => {
+        var l = root.languages.find(x => {
             return x.code === code;
         });
         return l ? l.name : code;
     }
 
     function pathOf(code) {
-        const c = root.catalogues.find((x) => {
+        const c = root.catalogues.find(x => {
             return x.code === code;
         });
         return c ? c.path : "";
     }
 
     onLanguageChanged: {
-        if (root.language === "en") {
-            root.strings = {};
-            root.meta = {};
-        }
+        // A pending or invalid next file must not keep the previous language.
+        root.strings = {};
+        root.meta = {};
     }
 
     // languages the user added; a file here wins over a shipped one of the same code
@@ -81,13 +82,13 @@ Singleton {
 
     // copy a translation file in after checking it is one; code is its file name
     function importFile(path) {
-        run.command = ["python3", "-c", "import json,os,sys,shutil\ntry:\n    p=os.path.expanduser(sys.argv[1]);d=json.load(open(p,encoding='utf-8'))\n    assert isinstance(d,dict) and isinstance(d.get('_meta'),dict) and d['_meta'].get('name'),'it needs a _meta with a name'\n    assert all(isinstance(v,(str,dict)) for k,v in d.items() if k!='_meta'),'values must be text'\n    c=os.path.basename(p)[:-5] if p.endswith('.json') else os.path.basename(p)\n    assert c.replace('_','').replace('-','').isalnum() and c!='en','the file name must be a language code, like de.json'\n    os.makedirs(sys.argv[2],exist_ok=True);shutil.copy(p,os.path.join(sys.argv[2],c+'.json'));print('ok '+d['_meta']['name'])\nexcept Exception as e:\n    print('no '+str(e))", path, root.userDir];
+        run.command = ["python3", Quickshell.shellPath("i18n/catalog.py"), "import", path, root.userDir];
         run.running = true;
     }
 
     // write a catalogue to the home folder: a language as it is, or "template", every text empty
     function exportCatalogue(code) {
-        run.command = ["python3", "-c", "import json,os,sys\nsrc,user,code,out=sys.argv[1:5]\nf=os.path.join(user,code+'.json')\nif not os.path.exists(f): f=os.path.join(src,code if code!='template' else 'es')+'.json'\nd=json.load(open(f,encoding='utf-8'))\nif code=='template':\n    d={'_meta':{'name':'','locale':''},**{k:({'one':'','other':''} if isinstance(v,dict) else '') for k,v in d.items() if k!='_meta'}}\nt=os.path.join(out,'lucid-'+code+'.json')\njson.dump(d,open(t,'w',encoding='utf-8'),ensure_ascii=False,indent=2)\nprint('ok '+t)", Quickshell.shellPath("i18n"), root.userDir, code, Quickshell.env("HOME")];
+        run.command = ["python3", Quickshell.shellPath("i18n/catalog.py"), "export", Quickshell.shellPath("i18n"), root.userDir, code, Quickshell.env("HOME")];
         run.running = true;
     }
 
@@ -95,7 +96,7 @@ Singleton {
         id: scan
 
         running: true
-        command: ["python3", "-c", "import json,glob,os,sys\nout={}\nfor d in sys.argv[1:]:\n    for f in sorted(glob.glob(os.path.join(d,'*.json'))):\n        try: m=json.load(open(f,encoding='utf-8')).get('_meta',{})\n        except Exception: continue\n        c=os.path.basename(f)[:-5]\n        out[c]={'code':c,'name':m.get('name',c),'locale':m.get('locale',c),'path':f,'user':d==sys.argv[2]}\nprint(json.dumps(sorted(out.values(),key=lambda x:x['code'])))", Quickshell.shellPath("i18n"), root.userDir]
+        command: ["python3", Quickshell.shellPath("i18n/catalog.py"), "scan", Quickshell.shellPath("i18n"), root.userDir]
 
         stdout: StdioCollector {
             onStreamFinished: {
@@ -106,7 +107,6 @@ Singleton {
                 }
             }
         }
-
     }
 
     Process {
@@ -114,13 +114,24 @@ Singleton {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                const t = this.text.trim();
-                root.reportBad = t.indexOf("ok ") !== 0;
-                root.report = root.reportBad ? t.replace(/^no /, "") : t.slice(3);
+                const errors = {
+                    "invalid": I18n.tr("Invalid translation file."),
+                    "name": I18n.tr("The translation needs a language name."),
+                    "code": I18n.tr("Use a language code such as tr or de_DE as the file name."),
+                    "placeholders": I18n.tr("Translation placeholders do not match the English source."),
+                    "io": I18n.tr("Could not read or write the translation file.")
+                };
+                try {
+                    const reply = JSON.parse(this.text);
+                    root.reportBad = reply.ok !== true;
+                    root.report = root.reportBad ? (errors[reply.error] || errors.invalid) : reply.value;
+                } catch (e) {
+                    root.reportBad = true;
+                    root.report = errors.invalid;
+                }
                 root.rescan();
             }
         }
-
     }
 
     FileView {
@@ -130,6 +141,9 @@ Singleton {
         onLoaded: {
             try {
                 var d = JSON.parse(text());
+                if (!d || Array.isArray(d) || typeof d._meta !== "object" || !d._meta || Array.isArray(d._meta)
+                    || typeof d._meta.name !== "string" || (d._meta.locale !== undefined && typeof d._meta.locale !== "string"))
+                    throw new Error("Invalid translation metadata");
                 root.meta = d._meta || {};
                 delete d._meta;
                 root.strings = d;
@@ -139,5 +153,4 @@ Singleton {
             }
         }
     }
-
 }

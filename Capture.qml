@@ -80,6 +80,10 @@ Singleton {
 
     // opts: { output, region, mic, system, countdown }
     function arm(opts) {
+        if (Replay.active) {
+            root.failed(I18n.tr("Stop replay recording before starting a screen recording."));
+            return;
+        }
         if (root.active)
             return ;
 

@@ -179,7 +179,7 @@ Column {
                     return I18n.tr("Off: another app, Blueman say, has to answer bluez, or codes to confirm go unanswered.");
 
                 if (BtAgent.status === "missing")
-                    return "bluetoothd isn't running.";
+                    return I18n.tr("bluetoothd is not running.");
 
                 if (BtAgent.status === "error")
                     return BtAgent.detail !== "" ? BtAgent.detail : I18n.tr("Something went wrong starting the agent.");

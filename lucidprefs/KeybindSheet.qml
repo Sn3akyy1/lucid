@@ -50,10 +50,10 @@ PanelWindow {
     }
     readonly property string problem: {
         if (Keybinds.parseError !== "")
-            return "keybinds.json does not parse: " + Keybinds.parseError;
+            return I18n.tr("Could not parse keybinds.json: %1", Keybinds.parseError);
 
         if (Keybinds.emergency)
-            return I18n.tr("Emergency binds active — ") + (Keybinds.status.error || "keybinds.json could not be used");
+            return I18n.tr("Emergency binds active — ") + (Keybinds.status.error || I18n.tr("keybinds.json could not be used"));
 
         var n = Object.keys(Keybinds.failed).length;
         return n > 0 ? n + (n === 1 ? I18n.tr(" keybind") : I18n.tr(" keybinds")) + I18n.tr(" did not apply — shown in red") : "";

@@ -51,6 +51,10 @@ Column {
 
     spacing: Theme.dp(26)
 
+    DisplayWallpapers {
+        visible: !page.inSheet
+    }
+
     onWallpaperDirChanged: wallpaperScan.restart()
 
     Process {
