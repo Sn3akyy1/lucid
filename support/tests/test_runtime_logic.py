@@ -71,6 +71,28 @@ console.log(JSON.stringify(answers));
 """
         self.assertEqual(self.run_js(code), [True, True, False, False, False, False, False])
 
+    def test_switcher_captures_only_visible_tiles_and_streams_only_the_selection(self):
+        code = "const view={contentY:200,height:400};const sw={open:true,visible:true};\n"
+        code += functions("lucidswitch/Switcher.qml", "sw", ("previewMode",))
+        code += """
+const open=[sw.previewMode(0,200,true),sw.previewMode(200,150,false),sw.previewMode(350,150,true),sw.previewMode(600,150,true)];
+sw.open=false;const fading=sw.previewMode(350,150,true);
+sw.visible=false;const hidden=sw.previewMode(350,150,true);
+console.log(JSON.stringify({open,fading,hidden}));
+"""
+        self.assertEqual(self.run_js(code), {"open": [0, 1, 2, 0], "fading": 1, "hidden": 0})
+
+    def test_workspace_previews_stop_hidden_and_stream_only_hovered_windows(self):
+        code = "const root={expanded:true};const expandedFace={visible:true};\n"
+        code += functions("lucidbar/Workspaces.qml", "root", ("previewMode",))
+        code += """
+const open=[root.previewMode(false),root.previewMode(true)];
+root.expanded=false;const fading=root.previewMode(true);
+expandedFace.visible=false;const hidden=root.previewMode(true);
+console.log(JSON.stringify({open,fading,hidden}));
+"""
+        self.assertEqual(self.run_js(code), {"open": [1, 2], "fading": 1, "hidden": 0})
+
     def test_alt_release_commits_but_other_keys_and_persistent_mode_do_not(self):
         code = "const Qt={Key_Alt:1,Key_Tab:2,Key_Shift:3,ControlModifier:4,MetaModifier:8}; const selected=[]; const sw={open:true,releaseToSwitch:true,index:2,commit:i=>selected.push(i)};\n"
         code += functions("lucidswitch/Switcher.qml", "sw", ("releaseKey",))

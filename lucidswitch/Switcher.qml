@@ -71,6 +71,13 @@ PanelWindow {
         return sw.thumbHeight(w) + Theme.dp(8) + Theme.dp(20);
     }
 
+    // Off-screen tiles need no capture; only the selected tile streams frames.
+    function previewMode(y, height, selected) {
+        if (!sw.visible || y + height <= view.contentY || y >= view.contentY + view.height)
+            return 0;
+        return sw.open && selected ? 2 : 1;
+    }
+
     // the last line sits centred under the full ones
     function cellX(i) {
         const f = sw.fit;
@@ -647,6 +654,7 @@ PanelWindow {
                             readonly property bool special: tile.wsName.indexOf("special:") === 0
                             readonly property bool here: tile.ws !== null && tile.ws === Hyprland.focusedWorkspace
                             readonly property bool isSelected: sw.index === tile.index
+                            readonly property int captureMode: sw.previewMode(tile.y, tile.height, tile.isSelected)
                             readonly property real aspect: {
                                 const s = tile.info.size;
                                 return s && s.length === 2 && s[0] > 0 && s[1] > 0 ? s[0] / s[1] : 1.6;
@@ -725,8 +733,8 @@ PanelWindow {
                                         x: Math.round((shot.width - preview.width) / 2)
                                         width: Math.ceil(shot.wide ? shot.height * tile.aspect : shot.width)
                                         height: Math.ceil(shot.wide ? shot.height : shot.width / tile.aspect)
-                                        captureSource: sw.visible && tile.toplevel ? tile.toplevel.wayland : null
-                                        live: sw.open
+                                        captureSource: tile.captureMode !== 0 && tile.toplevel ? tile.toplevel.wayland : null
+                                        live: tile.captureMode === 2
                                         visible: preview.seen || preview.hasContent
                                         onHasContentChanged: {
                                             if (preview.hasContent)
