@@ -532,7 +532,7 @@ Item {
 
     // Keep one snapshot per tile; stream only the window under the pointer.
     function previewMode(hovered) {
-        if (!expandedFace.visible)
+        if (!root.expanded || !expandedFace.visible)
             return 0;
         return root.expanded && hovered ? 2 : 1;
     }
@@ -2855,10 +2855,9 @@ Item {
                             readonly property real restH: Math.max(Theme.dp(2), thumb.clampedH - thumb.thumbGap)
                             readonly property var toplevel: root.tlByAddress[thumb.address] || null
                             readonly property string iconSource: root.iconFor(thumb.appClass)
-                            readonly property bool hasPreview: thumb.everHadContent || preview.hasContent
+                            readonly property bool hasPreview: preview.hasContent
                             readonly property int captureMode: root.previewMode(thumbHover.hovered)
                             readonly property bool isSwapTarget: !dragHandler.active && root.swapTarget === thumb.address
-                            property bool everHadContent: false
                             property real dragOriginX: 0
                             property real dragOriginY: 0
                             property int dragOriginSlot: 0
@@ -2966,20 +2965,16 @@ Item {
                                 }
                             }
 
-                            ScreencopyView {
+                            WindowPreview {
                                 id: preview
 
                                 anchors.centerIn: parent
                                 constraintSize.width: thumb.width
                                 constraintSize.height: thumb.height
-                                captureSource: thumb.captureMode !== 0 && thumb.toplevel ? thumb.toplevel.wayland : null
+                                toplevel: thumb.toplevel
+                                capturing: thumb.captureMode !== 0
                                 live: thumb.captureMode === 2
-                                visible: thumb.everHadContent || hasContent
-                                onHasContentChanged: {
-                                    if (hasContent)
-                                        thumb.everHadContent = true;
-
-                                }
+                                visible: preview.hasContent
 
                                 transform: Scale {
                                     id: fitScale

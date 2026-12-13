@@ -73,7 +73,7 @@ PanelWindow {
 
     // Off-screen tiles need no capture; only the selected tile streams frames.
     function previewMode(y, height, selected) {
-        if (!sw.visible || y + height <= view.contentY || y >= view.contentY + view.height)
+        if (!sw.open || !sw.visible || y + height <= view.contentY || y >= view.contentY + view.height)
             return 0;
         return sw.open && selected ? 2 : 1;
     }
@@ -103,6 +103,8 @@ PanelWindow {
     }
 
     function toplevelOf(a) {
+        if (PreviewSources.isClosed(a))
+            return null;
         return Monitors.windows.find((t) => {
             return sw.addr(t) === a;
         }) || null;
@@ -117,7 +119,7 @@ PanelWindow {
     // quickshell can keep a toplevel hyprland has forgotten; it has no workspace
     function ranked() {
         const list = Monitors.windows.filter((t) => {
-            return t && t.workspace && sw.addr(t) !== "" && !(t.lastIpcObject && t.lastIpcObject.mapped === false);
+            return t && t.workspace && sw.addr(t) !== "" && !PreviewSources.isClosed(sw.addr(t)) && !(t.lastIpcObject && t.lastIpcObject.mapped === false);
         });
         list.sort((x, y) => {
             const sx = sw.stamps[sw.addr(x)] || 0;
@@ -285,6 +287,18 @@ PanelWindow {
         Hyprland.dispatch("hl.dsp.window.close({ window = \"address:" + rows.get(i).address + "\" })");
     }
 
+    function windowClosed(address) {
+        const closed = sw.norm(address);
+        PreviewSources.close(closed);
+        delete sw.stamps[closed];
+        if (focusLater.address === closed) {
+            focusLater.stop();
+            focusLater.address = "";
+        }
+        // Detach capture bindings now; prune delegates after this event returns.
+        Qt.callLater(sw.prune);
+    }
+
     // the order the refresh brings back, moved into place without rebuilding
     function reorder() {
         const have = [];
@@ -311,7 +325,11 @@ PanelWindow {
     function prune() {
         const live = {};
         const all = Monitors.windows;
-        for (let i = 0; i < all.length; i++) live[sw.addr(all[i])] = true
+        for (let i = 0; i < all.length; i++) {
+            const address = sw.addr(all[i]);
+            if (!PreviewSources.isClosed(address))
+                live[address] = true;
+        }
         const keep = sw.selected();
         let gone = false;
         for (let i = rows.count - 1; i >= 0; i--) {
@@ -374,6 +392,10 @@ PanelWindow {
     }
 
     onIndexChanged: sw.ensureVisible()
+    onVisibleChanged: {
+        if (!sw.visible && !sw.open)
+            rows.clear();
+    }
     screen: sw.onScreen
     visible: (sw.open || sw.reveal > 0.01) && Monitors.surfacesUp
     color: "transparent"
@@ -426,7 +448,7 @@ PanelWindow {
                     sw.stamps[a] = sw.tick;
                 }
             } else if (event.name === "closewindow") {
-                delete sw.stamps[sw.norm(event.data)];
+                sw.windowClosed(event.data);
             }
         }
 
@@ -435,8 +457,7 @@ PanelWindow {
 
     Connections {
         function onValuesChanged() {
-            if (sw.visible)
-                sw.prune();
+            sw.prune();
 
         }
 
@@ -725,22 +746,16 @@ PanelWindow {
                                     border.width: tile.isSelected ? 2 : 1
                                     border.color: tile.isSelected ? Theme.accent : Theme.alpha(Theme.text, 0.25)
 
-                                    ScreencopyView {
+                                    WindowPreview {
                                         id: preview
-
-                                        property bool seen: false
 
                                         x: Math.round((shot.width - preview.width) / 2)
                                         width: Math.ceil(shot.wide ? shot.height * tile.aspect : shot.width)
                                         height: Math.ceil(shot.wide ? shot.height : shot.width / tile.aspect)
-                                        captureSource: tile.captureMode !== 0 && tile.toplevel ? tile.toplevel.wayland : null
+                                        toplevel: tile.toplevel
+                                        capturing: tile.captureMode !== 0
                                         live: tile.captureMode === 2
-                                        visible: preview.seen || preview.hasContent
-                                        onHasContentChanged: {
-                                            if (preview.hasContent)
-                                                preview.seen = true;
-
-                                        }
+                                        visible: preview.hasContent
                                     }
 
                                     IconImage {

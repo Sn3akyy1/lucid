@@ -102,7 +102,7 @@ sw.open=false;const fading=sw.previewMode(350,150,true);
 sw.visible=false;const hidden=sw.previewMode(350,150,true);
 console.log(JSON.stringify({open,fading,hidden}));
 """
-        self.assertEqual(self.run_js(code), {"open": [0, 1, 2, 0], "fading": 1, "hidden": 0})
+        self.assertEqual(self.run_js(code), {"open": [0, 1, 2, 0], "fading": 0, "hidden": 0})
 
     def test_workspace_previews_stop_hidden_and_stream_only_hovered_windows(self):
         code = "const root={expanded:true};const expandedFace={visible:true};\n"
@@ -113,7 +113,7 @@ root.expanded=false;const fading=root.previewMode(true);
 expandedFace.visible=false;const hidden=root.previewMode(true);
 console.log(JSON.stringify({open,fading,hidden}));
 """
-        self.assertEqual(self.run_js(code), {"open": [1, 2], "fading": 1, "hidden": 0})
+        self.assertEqual(self.run_js(code), {"open": [1, 2], "fading": 0, "hidden": 0})
 
     def test_filemanager_reveal_waits_for_listing_and_selects_multiple_items(self):
         code = """
