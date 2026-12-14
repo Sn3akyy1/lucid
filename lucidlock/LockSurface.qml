@@ -259,7 +259,7 @@ Item {
                 anchors.fill: parent
                 // encoded, or a wallpaper with a space in its name never loads.
                 // a lock waits for its screen's size, or it decodes the original
-                source: surface.preview || surface.paperSize.width > 0 ? "file://" + encodeURI(Lockscreen.wallpaper) : ""
+                source: surface.preview || surface.paperSize.width > 0 ? "file://" + encodeURI(Lockscreen.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
                 sourceSize: surface.paperSize.width > 0 ? surface.paperSize : undefined
                 fillMode: Image.PreserveAspectCrop
                 // never in the first frame: Lockscreen has it decoded already, and
