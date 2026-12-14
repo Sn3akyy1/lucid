@@ -2153,8 +2153,12 @@ PanelWindow {
         dockWindow.syncRunningApps();
     }
 
+    // run later through sh -c: the class is the window's own, so it is
+    // escaped as a lua string, and the whole chunk quoted for the shell
     function focusCommand(cls) {
-        return "hyprctl eval 'local w=nil for i,win in pairs(hl.get_windows()) do if win.class==\"" + cls + "\" then w=win end end if w then hl.dispatch(hl.dsp.focus({window=w})) end'";
+        var lua = "\"" + String(cls).replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n").replace(/\r/g, "\\r") + "\"";
+        var chunk = "local w=nil for i,win in pairs(hl.get_windows()) do if win.class==" + lua + " then w=win end end if w then hl.dispatch(hl.dsp.focus({window=w})) end";
+        return "hyprctl eval '" + chunk.replace(/'/g, "'\\''") + "'";
     }
 
     function pinRunningApp(cls, index) {
@@ -2163,9 +2167,14 @@ PanelWindow {
             dockWindow.addPinned(cls, entry.iconName, entry.command, entry.name, index);
             return;
         }
+        // the class is the window's own and goes in as $1, so nothing in it is
+        // run; one with a slash would name a file outside these folders
+        if (cls.indexOf("/") !== -1)
+            return;
+
         pinLookup.pendingClass = cls;
         pinLookup.pendingIndex = index === undefined ? -1 : index;
-        pinLookup.command = ["sh", "-c", "dirs=\"$HOME/.local/share/applications /usr/share/applications /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications\"; " + "f=''; " + "for d in $dirs; do m=$(grep -lis \"StartupWMClass=" + cls + "\" \"$d\"/*.desktop 2>/dev/null | head -n1); [ -n \"$m\" ] && f=\"$m\" && break; done; " + "if [ -z \"$f\" ]; then for d in $dirs; do [ -f \"$d/" + cls + ".desktop\" ] && f=\"$d/" + cls + ".desktop\" && break; done; fi; " + "if [ -f \"$f\" ]; then grep '^Exec=' \"$f\" | head -n1 | cut -d= -f2- | sed 's/ %[a-zA-Z]//g'; fi"];
+        pinLookup.command = ["sh", "-c", "dirs=\"$HOME/.local/share/applications /usr/share/applications /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications\"; " + "f=''; " + "for d in $dirs; do m=$(grep -lisF \"StartupWMClass=$1\" \"$d\"/*.desktop 2>/dev/null | head -n1); [ -n \"$m\" ] && f=\"$m\" && break; done; " + "if [ -z \"$f\" ]; then for d in $dirs; do [ -f \"$d/$1.desktop\" ] && f=\"$d/$1.desktop\" && break; done; fi; " + "if [ -f \"$f\" ]; then grep '^Exec=' \"$f\" | head -n1 | cut -d= -f2- | sed 's/ %[a-zA-Z]//g'; fi", "sh", cls];
         pinLookup.running = true;
     }
 
