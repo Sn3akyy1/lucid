@@ -68,11 +68,12 @@ Item {
         card.appName = n.appName || I18n.tr("Unknown");
         card.summary = n.summary;
         // StyledText fetches an <img> from wherever its src points, and the
-        // server says it takes no images: a tag goes, and one made of the
-        // leftovers is shown as text. Qt counts more characters as space
-        // than JavaScript's \s does (U+0085), so anything but a letter
-        // between "<" and "img" is caught
-        card.body = String(n.body || "").replace(/<[^A-Za-z>]*img\b[^>]*>/gi, "").replace(/<(?=[^A-Za-z>]*img\b)/gi, "&lt;");
+        // server says it takes no images: a tag goes, quoted ">" and all, and
+        // one made of the leftovers is shown as text. Qt counts more
+        // characters as space than JavaScript's \s does (U+0085), so anything
+        // but a letter between "<" and "img" is caught. No part may run past
+        // the next "<", which keeps a body of thousands of them linear
+        card.body = String(n.body || "").replace(/<[^A-Za-z<>]*img\b(?:[^<>"']|"[^"<]*"|'[^'<]*')*>/gi, "").replace(/<(?=[^A-Za-z<>]*img\b)/gi, "&lt;");
         card.urgency = n.urgency;
         card.progress = Notifs.hasProgress(n) ? Notifs.progressOf(n) : -1;
         var out = [];
