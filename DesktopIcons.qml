@@ -361,7 +361,7 @@ Singleton {
             return "";
 
         var d = new Date(secs * 1000);
-        var t = Qt.formatTime(d, Prefs.clock24h ? "HH:mm" : "h:mm AP");
+        var t = d.toLocaleTimeString(I18n.locale, Prefs.clock24h ? I18n.tr("HH:mm") : I18n.tr("h:mm AP"));
         var now = new Date();
         var day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
         if (d.getTime() >= day)
@@ -370,7 +370,7 @@ Singleton {
         if (d.getTime() >= day - 86400000)
             return I18n.tr("Yesterday, %1", t);
 
-        return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy") + ", " + t;
+        return d.toLocaleDateString(I18n.locale, d.getFullYear() === now.getFullYear() ? I18n.tr("d MMM") : I18n.tr("d MMM yyyy")) + ", " + t;
     }
 
     // ---- where everything sits -------------------------------------------------

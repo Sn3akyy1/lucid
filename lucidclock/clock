@@ -33,6 +33,8 @@ running() {
 }
 
 install_entry() {
+    local desktop_exec="$here/clock"
+    if [[ $desktop_exec == *[[:space:]]* ]]; then desktop_exec="\"$desktop_exec\""; fi
     mkdir -p "$apps"
     cat > "$apps/lucid.clock.desktop" <<DESKTOP
 [Desktop Entry]
@@ -40,7 +42,7 @@ Type=Application
 Name=Clock
 GenericName=Clock
 Comment=Alarms, the time around the world, timers, a stopwatch, focus sessions and reminders
-Exec="$here/clock"
+Exec=$desktop_exec
 Icon=$here/clock.svg
 Terminal=false
 Categories=Utility;Clock;
@@ -51,19 +53,19 @@ Actions=alarms;timer;stopwatch;reminders;
 
 [Desktop Action alarms]
 Name=Alarms
-Exec="$here/clock" alarms
+Exec=$desktop_exec alarms
 
 [Desktop Action timer]
 Name=Timer
-Exec="$here/clock" timer
+Exec=$desktop_exec timer
 
 [Desktop Action stopwatch]
 Name=Stopwatch
-Exec="$here/clock" stopwatch
+Exec=$desktop_exec stopwatch
 
 [Desktop Action reminders]
 Name=Reminders
-Exec="$here/clock" reminders
+Exec=$desktop_exec reminders
 DESKTOP
     update-desktop-database -q "$apps" 2>/dev/null || true
 }

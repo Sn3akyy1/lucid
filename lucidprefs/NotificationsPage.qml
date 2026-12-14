@@ -42,6 +42,8 @@ Column {
         onTriggered: page.tick++
     }
 
+    AgentNotifications { }
+
     SettingCard {
         title: I18n.tr("POPUPS")
 

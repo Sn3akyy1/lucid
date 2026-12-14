@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "name": "System information",
+  "description": "An example bar item and launcher command",
+  "bar": "Bar.qml",
+  "commands": [
+    {
+      "id": "system-info",
+      "name": "System information",
+      "description": "Open system information",
+      "icon": "computer",
+      "argv": ["qs", "ipc", "call", "settings", "show", "systeminfo"]
+    }
+  ]
+}

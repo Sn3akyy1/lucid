@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import "../I18nCore.js" as Core
 
 // what Settings search looks through: every page's rows, read out of the page
 // files themselves so a row added to a page is found without anyone listing it.
@@ -141,7 +142,7 @@ Item {
 
     // lower case; "wi-fi" and "wifi" read the same, and so do "colour" and "color"
     function norm(s) {
-        return s.toLowerCase().replace(/[-_.·'’]/g, "").replace(/colour/g, "color").replace(/behaviour/g, "behavior").replace(/favourite/g, "favorite").replace(/centre/g, "center").replace(/grey/g, "gray");
+        return Core.searchKey(s).replace(/[-_.·'’]/g, "").replace(/colour/g, "color").replace(/behaviour/g, "behavior").replace(/favourite/g, "favorite").replace(/centre/g, "center").replace(/grey/g, "gray");
     }
 
     // how well one field answers one word: a word that starts there beats one
@@ -149,6 +150,13 @@ Item {
     function hit(field, word) {
         var f = index.norm(field);
         var at = f.indexOf(word);
+        // Turkish suffixes soften k to ğ/g: ışık -> ışığı, renk -> rengi.
+        if (at === -1 && I18n.language.indexOf("tr") === 0 && word.endsWith("k")) {
+            var softened = word.slice(0, -1) + "g";
+            var candidate = f.indexOf(softened);
+            if (candidate >= 0 && /[aeiou]/.test(f.charAt(candidate + softened.length)))
+                at = candidate;
+        }
         if (at === -1)
             return 0;
 
@@ -295,7 +303,7 @@ Item {
 
     // a card's title the way SettingCard prints it
     function pretty(title) {
-        if (title === "" || title !== title.toUpperCase())
+        if (title === "" || title !== Core.upper(title, I18n.language))
             return title;
 
         var keep = {
@@ -313,8 +321,8 @@ Item {
             if (keep[w] !== undefined)
                 return keep[w];
 
-            var lower = w.toLowerCase();
-            return i === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+            var lower = Core.lower(w, I18n.language);
+            return i === 0 ? Core.upper(lower.charAt(0), I18n.language) + lower.slice(1) : lower;
         }).join(" ");
     }
 

@@ -107,7 +107,7 @@ Scope {
     }
 
     function time(h, m) {
-        return CM.time(h, m, app.h24);
+        return CM.time(h, m, app.h24, I18n);
     }
 
     // ---- the line to the shell

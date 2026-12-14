@@ -1,7 +1,8 @@
+pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-pragma Singleton
+import "lucidclock/ClockMath.js" as CM
 
 // the shell's timekeeping: countdown timers, one stopwatch and a pomodoro
 // cycle. every running thing is stored as the moment it ends or started, so it
@@ -75,7 +76,7 @@ Singleton {
 
             var r = root.remaining(t);
             if (best === null || r < best.left)
-                best = { "kind": "timer", "left": r, "total": t.total, "running": true, "label": t.label };
+                best = { "kind": "timer", "left": r, "total": t.total, "running": true, "label": CM.timerLabel(t, I18n) };
         }
         if (best !== null)
             return best;
@@ -86,7 +87,7 @@ Singleton {
         for (var j = 0; j < root.timers.length; j++) {
             var p = root.timers[j];
             if (p.left > 0 && p.left < p.total)
-                return { "kind": "timer", "left": p.left, "total": p.total, "running": false, "label": p.label };
+                return { "kind": "timer", "left": p.left, "total": p.total, "running": false, "label": CM.timerLabel(p, I18n) };
 
         }
         if (root.swActive)
@@ -139,7 +140,7 @@ Singleton {
     }
 
     function label(sec) {
-        return sec >= 3600 ? Math.round(sec / 360) / 10 + " h timer" : Math.round(sec / 60) + " min timer";
+        return sec < 60 ? Math.round(sec) + " s timer" : (sec >= 3600 ? Math.round(sec / 360) / 10 + " h timer" : Math.round(sec / 60) + " min timer");
     }
 
     function update(id, fn) {
@@ -160,6 +161,7 @@ Singleton {
         root.timers = root.timers.concat([{
             "id": root.uid(),
             "label": name || root.label(sec),
+            "autoLabel": !name,
             "total": ms,
             "left": ms,
             "endsAt": root.now + ms,
@@ -229,6 +231,7 @@ Singleton {
     function rename(id, label) {
         root.update(id, (t) => {
             t.label = label !== "" ? label : root.label(t.total / 1000);
+            t.autoLabel = label === "";
         });
     }
 
@@ -447,7 +450,7 @@ Singleton {
                 x.left = 0;
                 x.running = false;
             });
-            root.finished(I18n.tr("Time's up"), t2 ? t2.label : I18n.tr("Timer"));
+            root.finished(I18n.tr("Time's up"), t2 ? CM.timerLabel(t2, I18n) : I18n.tr("Timer"));
         }
         if (root.pomoRunning && root.pomoEndsAt <= root.now)
             root.pomoAdvance(true);

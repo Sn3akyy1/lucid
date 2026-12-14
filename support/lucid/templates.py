@@ -6,6 +6,8 @@
     templates.py add <name> <input> <output> [--hook <command>]
     templates.py remove <name>
     templates.py try <input>                render a template with the last colours
+    templates.py firefox-profile [root]     report Firefox's selected profile
+    templates.py sync-firefox-profile [root] repair a legacy generated output path
 
 Everything answers in json on stdout. ~/.config/matugen/config.toml stays the
 user's own file and is edited as text, so comments, order and anything else in
@@ -17,6 +19,7 @@ An input given as an http(s) url is downloaded into ~/.config/matugen/templates
 first. Templates are text; nothing downloaded is ever run.
 """
 
+import configparser
 import json
 import os
 import re
@@ -40,13 +43,79 @@ HEADER = re.compile(r"^\s*\[\[?\s*([^\]]*?)\s*\]\]?\s*(#.*)?$")
 TPL = "~/.config/matugen/templates"
 
 
-def profile(base, pattern):
-    """firefox and zen keep their css inside a generated profile dir"""
-    root = HOME / base
+def _profile_ini(path):
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            parser.read_file(stream)
+    except (OSError, UnicodeError, configparser.Error):
+        return configparser.ConfigParser(interpolation=None, strict=False)
+    return parser
+
+
+def _firefox_running(profile):
+    try:
+        target = os.readlink(profile / "lock")
+        pid = int(target.rsplit("+", 1)[-1])
+        if pid <= 1:
+            return False
+        os.kill(pid, 0)
+        return "firefox" in Path("/proc", str(pid), "comm").read_text().lower()
+    except (OSError, ValueError):
+        return False
+
+
+def firefox_profile(root=None):
+    """Prefer a running profile, then Firefox's defaults; never guess among peers."""
+    root = Path(root) if root is not None else HOME / ".mozilla/firefox"
     if not root.is_dir():
         return None
-    found = sorted(p for p in root.glob(pattern) if p.is_dir())
-    return found[0] if found else None
+
+    def resolve(value, relative=None):
+        if not value:
+            return None
+        try:
+            path = Path(value).expanduser()
+            if not path.is_absolute():
+                if relative == "0":
+                    return None
+                path = root / path
+            return path.resolve() if path.is_dir() else None
+        except (OSError, RuntimeError, ValueError):
+            return None
+
+    def unique(paths):
+        return list(dict.fromkeys(path for path in paths if path is not None))
+
+    registry = _profile_ini(root / "profiles.ini")
+    registered, marked = [], []
+    for section in registry.sections():
+        if not re.fullmatch(r"Profile\d+", section, re.I):
+            continue
+        path = resolve(registry.get(section, "Path", fallback=""), registry.get(section, "IsRelative", fallback="1"))
+        registered.append(path)
+        if registry.get(section, "Default", fallback="0") == "1":
+            marked.append(path)
+    installs = _profile_ini(root / "installs.ini")
+    defaults = unique(resolve(installs.get(section, "Default", fallback="")) for section in installs.sections())
+    if not defaults:
+        defaults = unique(resolve(registry.get(section, "Default", fallback=""))
+                          for section in registry.sections() if section.startswith("Install"))
+    fallback = unique(path.resolve() for path in root.glob("*.default-release") if path.is_dir())
+    running = [path for path in unique(registered + defaults + fallback) if _firefox_running(path)]
+    if len(running) == 1:
+        return running[0]
+    marked = unique(marked)
+    for choices in (defaults, marked):
+        if len(choices) == 1:
+            return choices[0]
+        if len(choices) > 1:
+            preferred = [path for path in marked if path in choices]
+            return preferred[0] if len(preferred) == 1 else None
+    registered = unique(registered)
+    if registered:
+        return registered[0] if len(registered) == 1 else None
+    return fallback[0] if len(fallback) == 1 else None
 
 
 def zen_profile():
@@ -87,7 +156,7 @@ def unwire(name, blocks):
 def catalog():
     """what the installer can wire, with the same guards: each entry is only
     offered while its app is there. keep in step with install.sh"""
-    ff = profile(".mozilla/firefox", "*.default-release")
+    ff = firefox_profile()
     zen = zen_profile()
     starship_hook = 'for sh in fish bash zsh; do pkill -WINCH -x "$sh" 2>/dev/null; done; true'
     # spicetify copies the colours into Spotify's folder, where Lucid's theme
@@ -279,6 +348,49 @@ def block_lines(blocks, name):
     return ranges
 
 
+def retarget_firefox_output(lines, blocks, selected, root=None):
+    """Repair only the old bundled template's generated default-release target."""
+    if selected is None:
+        return False
+    root = Path(root) if root is not None else HOME / ".mozilla/firefox"
+    matching = [item for item in templates(blocks) if item["name"] == "firefox-website-colors"]
+    ranges = block_lines(blocks, "firefox-website-colors")
+    if len(matching) != 1 or len(ranges) != 1:
+        return False
+    item = matching[0]
+    if not item["input_path"] or not item["output_path"]:
+        return False
+    if expand(item["input_path"]).resolve() != (TEMPLATE_DIR / "firefox-colors.css").resolve():
+        return False
+    previous = expand(item["output_path"])
+    if previous.name != "colors.css" or previous.parent.name != "chrome":
+        return False
+    profile = previous.parent.parent
+    if profile.parent.resolve() != root.resolve() or not profile.name.endswith(".default-release"):
+        return False
+    wanted = selected / "chrome/colors.css"
+    if previous.resolve() == wanted.resolve():
+        return False
+    start, end = ranges[0]
+    for i in range(start, end):
+        prefix = OFF if lines[i].startswith(OFF) else ""
+        raw = lines[i][len(prefix):]
+        match = re.match(r"^(\s*output_path\s*=\s*)(['\"])(.*?)\2(.*)$", raw)
+        if match:
+            lines[i] = prefix + match[1] + toml_str(str(wanted)) + match[4]
+            return True
+    return False
+
+
+def cmd_sync_firefox_profile(root=None):
+    selected = firefox_profile(root)
+    lines, blocks = read()
+    changed = retarget_firefox_output(lines, blocks, selected, root)
+    if changed:
+        write(lines)
+    done(path=str(selected) if selected is not None else "", changed=changed)
+
+
 def cmd_set(name, state):
     if state not in ("on", "off"):
         fail("state must be on or off")
@@ -297,6 +409,8 @@ def cmd_set(name, state):
                 lines[i] = OFF + lines[i]
             elif state == "on" and lines[i].startswith(OFF):
                 lines[i] = lines[i][len(OFF):]
+    if state == "on" and name == "firefox-website-colors":
+        retarget_firefox_output(lines, blocks, firefox_profile())
     write(lines)
     if state == "on":
         wire(name)
@@ -445,6 +559,11 @@ def main(argv):
     cmd, args = argv[0], argv[1:]
     if cmd == "list" and not args:
         cmd_list()
+    elif cmd == "firefox-profile" and len(args) <= 1:
+        path = firefox_profile(args[0] if args else None)
+        done(path=str(path) if path is not None else "")
+    elif cmd == "sync-firefox-profile" and len(args) <= 1:
+        cmd_sync_firefox_profile(args[0] if args else None)
     elif cmd == "set" and len(args) == 2:
         cmd_set(args[0], args[1])
     elif cmd == "add" and len(args) in (3, 5) and (len(args) == 3 or args[3] == "--hook"):

@@ -90,7 +90,7 @@ Item {
                 readonly property var shown: Prefs.prefList(modelData.layout.systemBlocks, Prefs.systemBlockCatalog)
 
                 title: modelData.name
-                blurb: I18n.tr("Saved %1", Qt.formatDate(new Date(Number(modelData.saved) || 0), I18n.tr("d MMMM yyyy")))
+                blurb: I18n.tr("Saved %1", new Date(Number(modelData.saved) || 0).toLocaleDateString(I18n.locale, I18n.tr("d MMMM yyyy")))
                 keys: shown
                 place: Prefs.systemGridPlace(shown, layouts.needsFor(grid), grid)
                 current: Prefs.systemLayoutSame(Prefs.systemLayoutNow(), modelData.layout)

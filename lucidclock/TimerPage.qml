@@ -112,10 +112,10 @@ Item {
 
     function lengthText(sec) {
         if (sec % 3600 === 0)
-            return sec / 3600 + " h";
+            return I18n.tr("%1 h", sec / 3600);
 
         if (sec >= 3600)
-            return Math.floor(sec / 3600) + " h " + Math.round((sec % 3600) / 60) + " min";
+            return CM.span(sec * 1000, I18n);
 
         if (sec % 60 === 0)
             return I18n.tr("%1 min", sec / 60);
@@ -425,10 +425,10 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.typeSize("titleMedium")
                 font.weight: 600
-                text: card.t.label || ""
+                text: CM.timerLabel(card.t, I18n)
                 onAccepted: nameInput.focus = false
                 onActiveFocusChanged: {
-                    if (!activeFocus && nameInput.text.trim() !== (card.t.label || ""))
+                    if (!activeFocus && nameInput.text.trim() !== (CM.timerLabel(card.t, I18n)))
                         page.app.send("timer.rename", {
                         "id": card.t.id,
                         "name": nameInput.text.trim()
@@ -436,7 +436,7 @@ Item {
 
                 }
                 Keys.onEscapePressed: {
-                    nameInput.text = card.t.label || "";
+                    nameInput.text = CM.timerLabel(card.t, I18n);
                     nameInput.focus = false;
                 }
             }

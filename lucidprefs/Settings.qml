@@ -1311,6 +1311,10 @@ FloatingWindow {
                                 return "MonitorsPage.qml";
                             case "input":
                                 return "InputPage.qml";
+                            case "defaultapps":
+                                return "DefaultAppsPage.qml";
+                            case "plugins":
+                                return "PluginsPage.qml";
                             case "startup":
                                 return "StartupPage.qml";
                             case "language":

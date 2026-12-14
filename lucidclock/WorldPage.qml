@@ -283,7 +283,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     role: "titleMedium"
                     color: page.scrub === 0 ? Theme.subtext : Theme.primary
-                    text: page.scrub === 0 ? page.here.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM")) : (page.scrub > 0 ? "+" : "−") + CM.span(Math.abs(page.scrub) * 60000) + (page.scrub > 0 ? I18n.tr(" from now") : I18n.tr(" ago")) + "  ·  " + page.here.toLocaleDateString(I18n.locale, I18n.tr("ddd d MMM"))
+                    text: page.scrub === 0 ? page.here.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM")) : (page.scrub > 0 ? "+" : "−") + CM.span(Math.abs(page.scrub) * 60000, I18n) + (page.scrub > 0 ? I18n.tr(" from now") : I18n.tr(" ago")) + "  ·  " + page.here.toLocaleDateString(I18n.locale, I18n.tr("ddd d MMM"))
                 }
 
             }
@@ -391,7 +391,7 @@ Item {
                             weight: 480
                             rounded: 60
                             tabular: true
-                            text: row.there ? CM.hourText(row.there.getHours(), page.app.h24) + ":" + CM.pad(row.there.getMinutes()) : "–:––"
+                            text: row.there ? CM.hourText(row.there.getHours(), page.app.h24, I18n) + ":" + CM.pad(row.there.getMinutes()) : "–:––"
                         }
 
                         LText {
@@ -522,7 +522,7 @@ Item {
                             role: "bodySmall"
                             color: Theme.subtext
                             elide: Text.ElideRight
-                            text: CM.regionOf(hit.modelData) + (hit.off !== undefined ? "  ·  " + CM.utcText(hit.off) + "  ·  " + CM.time(CM.zoneTime(page.nowMs, hit.off).getHours(), CM.zoneTime(page.nowMs, hit.off).getMinutes(), page.app.h24) : "")
+                            text: CM.regionOf(hit.modelData) + (hit.off !== undefined ? "  ·  " + CM.utcText(hit.off) + "  ·  " + CM.time(CM.zoneTime(page.nowMs, hit.off).getHours(), CM.zoneTime(page.nowMs, hit.off).getMinutes(), page.app.h24, I18n) : "")
                         }
 
                     }
@@ -585,7 +585,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 role: "labelLarge"
                                 color: page.scrub === 0 ? Theme.subtext : Theme.primary
-                                text: page.scrub === 0 ? I18n.tr("Now") : (page.scrub > 0 ? "+" : "−") + CM.span(Math.abs(page.scrub) * 60000)
+                                text: page.scrub === 0 ? I18n.tr("Now") : (page.scrub > 0 ? "+" : "−") + CM.span(Math.abs(page.scrub) * 60000, I18n)
                             }
 
                             IconButton {

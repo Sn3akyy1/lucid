@@ -68,7 +68,7 @@ Singleton {
     function securityLabel(sec) {
         switch (sec) {
         case WifiSecurityType.Open:
-            return I18n.tr("Open");
+            return I18n.trc("network", "Open");
         case WifiSecurityType.Owe:
             return I18n.tr("Open (encrypted)");
         case WifiSecurityType.StaticWep:

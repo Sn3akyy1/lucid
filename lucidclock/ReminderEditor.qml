@@ -90,7 +90,7 @@ Item {
         });
         else
             ed.app.send("rem.add", f);
-        ed.win.toast(ed.item ? I18n.tr("Reminder changed") : I18n.tr("Reminder set for %1, %2", I18n.tr(CM.dayWord(ed.when.getTime(), ed.app.nowMs())).toLowerCase(), ed.app.time(ed.hour, ed.minute))); // i18n-dynamic
+        ed.win.toast(ed.item ? I18n.tr("Reminder changed") : I18n.tr("Reminder set for %1, %2", I18n.tr(CM.dayWord(ed.when.getTime(), ed.app.nowMs(), I18n.locale)).toLowerCase(), ed.app.time(ed.hour, ed.minute))); // i18n-dynamic
         ed.close();
     }
 
@@ -180,7 +180,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         role: "bodyLarge"
                         text: {
-                            const w = ed.app ? CM.dayWord(new Date(ed.year, ed.month, ed.day).getTime(), ed.app.nowMs()) : "";
+                            const w = ed.app ? CM.dayWord(new Date(ed.year, ed.month, ed.day).getTime(), ed.app.nowMs(), I18n.locale) : "";
                             const full = new Date(ed.year, ed.month, ed.day).toLocaleDateString(I18n.locale, "ddd d MMMM yyyy");
                             return w === "Today" || w === "Tomorrow" ? I18n.tr(w) + ", " + new Date(ed.year, ed.month, ed.day).toLocaleDateString(I18n.locale, "d MMMM") : full; // i18n-dynamic
                         }

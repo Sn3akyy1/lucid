@@ -63,6 +63,8 @@ ShellRoot {
         void Startup.moduleProbed;
         void Updates.current;
         void Notifs.count;
+        void Extensions.commands;
+        void Replay.state;
         void Clip.probed;
         void Users.probed;
         void Polkit.registered;
@@ -873,11 +875,12 @@ ShellRoot {
                 "power": powerMod,
                 "window": windowMod,
                 "start": startMod,
-                "apps": appsMod
+                "apps": appsMod,
+                "extensions": extensionsMod
             })
             // what BarPill looks itself up in, for a right click to its card
             readonly property var moduleById: bar.pillFor
-            readonly property var modules: [workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
+            readonly property var modules: [extensionsMod, workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
 
             // which modules switched on have left the bar for now, for the Bar
             // page's arrangement
@@ -1369,6 +1372,15 @@ ShellRoot {
 
                 }
 
+            }
+
+            ExtensionsPill {
+                id: extensionsMod
+                hostWindow: bar
+                anchors.top: parent.top
+                anchors.topMargin: bar.rowY + bar.liftOf("extensions")
+                x: bar.xOf("extensions")
+                editLifted: bar.dragKey === "extensions"
             }
 
             Clock {

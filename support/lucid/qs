@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lucid qs launcher: isolate the Qt platform theme.
+# All arguments, including -d and IPC commands, go to the packaged binary.
+export QT_QPA_PLATFORMTHEME=
+exec /usr/bin/qs "$@"

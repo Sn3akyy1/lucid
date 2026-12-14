@@ -10,6 +10,18 @@ Variants {
 
     model: Quickshell.screens
 
+    function fullscreenOnScreen(screen) {
+        if (!screen)
+            return false;
+        const monitor = Hyprland.monitorFor(screen);
+        if (!monitor)
+            return false;
+        if (monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
+            return true;
+        const special = monitor.lastIpcObject && monitor.lastIpcObject.specialWorkspace;
+        return !!special && special.id !== 0 && Hyprland.workspaces.values.some(ws => ws.id === special.id && ws.hasFullscreen);
+    }
+
     Scope {
         id: unit
 
@@ -43,13 +55,7 @@ Variants {
 
             // what can cover a pointer drawn here (HeldPointer): windows, unless lifted
             readonly property int pointerSurface: deck.panelLive ? WlrLayer.Overlay : WlrLayer.Bottom
-            readonly property bool fullscreenUp: {
-                var t = Hyprland.activeToplevel;
-                if (!t || !t.lastIpcObject)
-                    return false;
-
-                return (t.lastIpcObject.fullscreen || 0) > 0;
-            }
+            readonly property bool fullscreenUp: variants.fullscreenOnScreen(layer.screen)
 
             screen: unit.modelData
             visible: Prefs.loaded && Widgets.loaded && (deck.panelLive || ((Prefs.widgetsEnabled || deck.stowing) && Widgets.count > 0 && !layer.suppressed))

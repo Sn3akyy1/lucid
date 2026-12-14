@@ -14,7 +14,7 @@ BarPill {
     // own recorder is the Capture singleton
     property var recorder: null
     property var toast: null
-    readonly property bool recording: Capture.live
+    readonly property bool recording: Capture.live || Replay.active
     // material symbols, as NotifIcon draws them
     readonly property var icons: ({
         "mic": "mic",
@@ -447,6 +447,7 @@ BarPill {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 Capture.stop();
+                                Replay.stop();
 
                             }
                         }
