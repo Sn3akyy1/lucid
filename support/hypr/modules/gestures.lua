@@ -6,9 +6,16 @@
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 
--- Pre-create workspaces 1-5 so gesture swipes can always live-track to them
+-- Pre-create workspaces 1-5 so gesture swipes can always live-track to them.
+-- A persistent rule with no monitor puts its workspace on the focused display
+-- every time the config is read, and a wallpaper change reloads it, so one that
+-- already exists is pinned to the display it is on now
+local current_monitor = {}
+for _, ws in ipairs((select(2, pcall(hl.get_workspaces))) or {}) do
+    if ws.monitor then current_monitor[ws.id] = ws.monitor.name end
+end
 for i = 1, 6 do
-    hl.workspace_rule({ workspace = tostring(i), persistent = true })
+    hl.workspace_rule({ workspace = tostring(i), persistent = true, monitor = current_monitor[i] })
 end
 
 -- local function minimize_all()
