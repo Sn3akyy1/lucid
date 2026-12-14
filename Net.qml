@@ -153,12 +153,16 @@ Singleton {
         detailProc.running = true;
     }
 
-    // every write goes through nmcli; the module cannot express any of these
-    function run(args) {
+    // every write goes through nmcli; the module cannot express any of these.
+    // a password goes to nmcli's own prompt through stdin (--ask), so it
+    // never shows on a command line, where any account could read it
+    function run(args, secret) {
         root.busy = true;
         root.lastError = "";
         actionProc.running = false;
-        actionProc.command = ["nmcli"].concat(args);
+        actionProc.secret = secret || "";
+        actionProc.command = ["nmcli"].concat(actionProc.secret !== "" ? ["--ask"] : [], args);
+        actionProc.stdinEnabled = actionProc.secret !== "";
         actionProc.running = true;
     }
 
@@ -199,8 +203,7 @@ Singleton {
     }
 
     function connectHidden(ssid, psk) {
-        const args = ["device", "wifi", "connect", ssid, "hidden", "yes"];
-        root.run(psk === "" ? args : args.concat(["password", psk]));
+        root.run(["device", "wifi", "connect", ssid, "hidden", "yes"], psk);
     }
 
     function startHotspot(ssid, psk) {
@@ -343,6 +346,16 @@ Singleton {
     Process {
         id: actionProc
 
+        property string secret: ""
+
+        onStarted: {
+            if (actionProc.secret === "")
+                return ;
+
+            write(actionProc.secret + "\n");
+            actionProc.secret = "";
+            secretCloser.restart();
+        }
         onExited: (code) => {
             root.busy = false;
             if (code !== 0) {
@@ -356,6 +369,15 @@ Singleton {
             id: actionErr
         }
 
+    }
+
+    // the write needs a moment to reach nmcli before the pipe closes; closed,
+    // a second prompt (a wrong password) reads nothing and nmcli gives up
+    Timer {
+        id: secretCloser
+
+        interval: 100
+        onTriggered: actionProc.stdinEnabled = false
     }
 
     // NetworkManager tells us the moment anything moves, so no fast polling
