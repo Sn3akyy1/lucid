@@ -2085,8 +2085,13 @@ PanelWindow {
             dockWindow.menuOpen = false;
             return ;
         }
+        // an id comes from a theme's own meta.json and ends up in paths and
+        // commands: one that is not a plain folder name is left alone
+        if (!/^[A-Za-z0-9._-]+$/.test(id) || id === "." || id === "..")
+            return ;
+
         themeSwitchProbe.pendingId = id;
-        themeSwitchProbe.command = ["sh", "-c", "d=\"" + Prefs.wallpaperDirFor(id) + "\"; " + "[ -d \"$d\" ] && find \"$d\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort | head -n1; true"];
+        themeSwitchProbe.command = ["sh", "-c", "d=\"$1\"; " + "[ -d \"$d\" ] && find \"$d\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort | head -n1; true", "sh", Prefs.wallpaperDirFor(id)];
         themeSwitchProbe.running = true;
         dockWindow.menuOpen = false;
     }
@@ -2153,8 +2158,12 @@ PanelWindow {
         dockWindow.syncRunningApps();
     }
 
+    // run later through sh -c: the class is the window's own, so it is
+    // escaped as a lua string, and the whole chunk quoted for the shell
     function focusCommand(cls) {
-        return "hyprctl eval 'local w=nil for i,win in pairs(hl.get_windows()) do if win.class==\"" + cls + "\" then w=win end end if w then hl.dispatch(hl.dsp.focus({window=w})) end'";
+        var lua = "\"" + String(cls).replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n").replace(/\r/g, "\\r") + "\"";
+        var chunk = "local w=nil for i,win in pairs(hl.get_windows()) do if win.class==" + lua + " then w=win end end if w then hl.dispatch(hl.dsp.focus({window=w})) end";
+        return "hyprctl eval '" + chunk.replace(/'/g, "'\\''") + "'";
     }
 
     function pinRunningApp(cls, index) {
@@ -2163,9 +2172,14 @@ PanelWindow {
             dockWindow.addPinned(cls, entry.iconName, entry.command, entry.name, index);
             return;
         }
+        // the class is the window's own and goes in as $1, so nothing in it is
+        // run; one with a slash would name a file outside these folders
+        if (cls.indexOf("/") !== -1)
+            return;
+
         pinLookup.pendingClass = cls;
         pinLookup.pendingIndex = index === undefined ? -1 : index;
-        pinLookup.command = ["sh", "-c", "dirs=\"$HOME/.local/share/applications /usr/share/applications /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications\"; " + "f=''; " + "for d in $dirs; do m=$(grep -lis \"StartupWMClass=" + cls + "\" \"$d\"/*.desktop 2>/dev/null | head -n1); [ -n \"$m\" ] && f=\"$m\" && break; done; " + "if [ -z \"$f\" ]; then for d in $dirs; do [ -f \"$d/" + cls + ".desktop\" ] && f=\"$d/" + cls + ".desktop\" && break; done; fi; " + "if [ -f \"$f\" ]; then grep '^Exec=' \"$f\" | head -n1 | cut -d= -f2- | sed 's/ %[a-zA-Z]//g'; fi"];
+        pinLookup.command = ["sh", "-c", "dirs=\"$HOME/.local/share/applications /usr/share/applications /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications\"; " + "f=''; " + "for d in $dirs; do m=$(grep -lisF \"StartupWMClass=$1\" \"$d\"/*.desktop 2>/dev/null | head -n1); [ -n \"$m\" ] && f=\"$m\" && break; done; " + "if [ -z \"$f\" ]; then for d in $dirs; do [ -f \"$d/$1.desktop\" ] && f=\"$d/$1.desktop\" && break; done; fi; " + "if [ -f \"$f\" ]; then grep '^Exec=' \"$f\" | head -n1 | cut -d= -f2- | sed 's/ %[a-zA-Z]//g'; fi", "sh", cls];
         pinLookup.running = true;
     }
 
@@ -3031,9 +3045,9 @@ PanelWindow {
                 // it: bailing out here used to leave the palette on the old theme
                 var home = Quickshell.env("HOME");
                 if (id === "matugen" || id === "pywal") {
-                    Quickshell.execDetached(["sh", "-c", "echo " + id + " > " + home + "/.cache/current_theme"]);
+                    Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2/.cache/current_theme\"", "sh", id, home]);
                 } else {
-                    Quickshell.execDetached(["sh", "-c", "echo " + id + " > " + home + "/.cache/current_theme && " + home + "/.config/lucid/apply-theme.sh " + id]);
+                    Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2/.cache/current_theme\" && \"$2/.config/lucid/apply-theme.sh\" \"$1\"", "sh", id, home]);
                 }
                 dockWindow.applyWallpaper(wallpaper);
             }
