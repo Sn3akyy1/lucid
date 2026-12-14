@@ -759,7 +759,9 @@ Singleton {
         id: monitor
 
         running: true
-        command: ["pactl", "subscribe"]
+        // a killed shell leaves a plain pactl holding a pipewire-pulse client
+        // slot for good, so the subscription watches its parent
+        command: ["sh", "-c", "P=$PPID; pactl subscribe & sub=$!; ( while kill -0 $P 2>/dev/null; do sleep 5; done; kill $sub 2>/dev/null ) & wait $sub"]
         // pipewire-pulse going down takes the subscription with it; come back
         // on a delay so a machine without pactl does not spin
         onExited: respawn.restart()
