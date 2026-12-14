@@ -38,7 +38,7 @@ Item {
 
     Image {
         anchors.fill: parent
-        source: backdrop.path !== "" ? "file://" + backdrop.path : ""
+        source: backdrop.path !== "" ? "file://" + encodeURI(backdrop.path).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true

@@ -269,7 +269,7 @@ Item {
                     anchors.fill: parent
                     // a video has no picture of its own until its thumbnail is cut; asked of
                     // the file, since the model can change tab a moment before strip.live does
-                    source: slot.thumb !== "" ? "file://" + slot.thumb : /\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "" : "file://" + slot.path
+                    source: slot.thumb !== "" ? "file://" + slot.thumb : /\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "" : "file://" + encodeURI(slot.path).replace(/#/g, "%23").replace(/\?/g, "%3F")
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: slot.thumb === ""
                     cache: true

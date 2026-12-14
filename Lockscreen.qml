@@ -965,7 +965,7 @@ Singleton {
         id: paperSettle
 
         interval: 1500
-        onTriggered: root.paperUrl = "file://" + encodeURI(root.wallpaper)
+        onTriggered: root.paperUrl = "file://" + encodeURI(root.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F")
     }
 
     Variants {

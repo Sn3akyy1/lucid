@@ -64,7 +64,7 @@ Item {
 
         Image {
             anchors.fill: parent
-            source: "file://" + encodeURI(Lockscreen.wallpaper)
+            source: "file://" + encodeURI(Lockscreen.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F")
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 320
             asynchronous: true

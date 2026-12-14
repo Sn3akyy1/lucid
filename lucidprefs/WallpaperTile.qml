@@ -34,7 +34,7 @@ Rectangle {
             id: image
 
             anchors.fill: parent
-            source: tile.thumb !== "" ? "file://" + tile.thumb : (tile.live ? "" : "file://" + tile.path)
+            source: tile.thumb !== "" ? "file://" + tile.thumb : (tile.live ? "" : "file://" + encodeURI(tile.path).replace(/#/g, "%23").replace(/\?/g, "%3F"))
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

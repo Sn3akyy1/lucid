@@ -270,7 +270,7 @@ Item {
 
         Image {
             anchors.fill: parent
-            source: "file://" + encodeURI(Lockscreen.wallpaper)
+            source: "file://" + encodeURI(Lockscreen.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F")
             fillMode: Image.PreserveAspectCrop
             // it is blurred to nothing: a small decode is plenty
             sourceSize.width: 960
