@@ -532,6 +532,10 @@ FloatingWindow {
         }
     }
 
+    FingerprintDialog {
+        z: 100
+    }
+
     NewUserDialog {
         id: newUserDialog
 
