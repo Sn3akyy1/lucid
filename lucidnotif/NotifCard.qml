@@ -67,7 +67,10 @@ Item {
 
         card.appName = n.appName || I18n.tr("Unknown");
         card.summary = n.summary;
-        card.body = n.body;
+        // StyledText fetches an <img> from wherever its src points, and the
+        // server says it takes no images: a tag goes, and one made of the
+        // leftovers is shown as text
+        card.body = String(n.body || "").replace(/<\s*img\b[^>]*>/gi, "").replace(/<(?=\s*img\b)/gi, "&lt;");
         card.urgency = n.urgency;
         card.progress = Notifs.hasProgress(n) ? Notifs.progressOf(n) : -1;
         var out = [];
