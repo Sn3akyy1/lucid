@@ -854,13 +854,13 @@ Item {
             return ;
 
         root.hiddenFailed = false;
-        let cmd = ["nmcli", "device", "wifi", "connect", ssid];
-        if (root.hiddenPsk.length > 0)
-            cmd = cmd.concat(["password", root.hiddenPsk]);
-
-        cmd = cmd.concat(["hidden", "yes"]);
+        // the password goes to nmcli's own prompt through stdin (--ask), so it
+        // never shows on a command line, where any account could read it
+        const psk = root.hiddenPsk;
         hiddenConnectProc.running = false;
-        hiddenConnectProc.command = cmd;
+        hiddenConnectProc.secret = psk;
+        hiddenConnectProc.command = ["nmcli"].concat(psk.length > 0 ? ["--ask"] : [], ["device", "wifi", "connect", ssid, "hidden", "yes"]);
+        hiddenConnectProc.stdinEnabled = psk.length > 0;
         hiddenConnectProc.running = true;
     }
 
@@ -944,6 +944,17 @@ Item {
     Process {
         id: hiddenConnectProc
 
+        property string secret: ""
+
+        onStarted: {
+            if (hiddenConnectProc.secret === "")
+                return ;
+
+            write(hiddenConnectProc.secret + "\n");
+            hiddenConnectProc.secret = "";
+            hiddenSecretCloser.restart();
+        }
+
         stderr: StdioCollector {
             id: hiddenStderr
         }
@@ -956,6 +967,15 @@ Item {
                 root.hiddenPsk = "";
             }
         }
+    }
+
+    // the write needs a moment to reach nmcli before the pipe closes; closed,
+    // a second prompt (a wrong password) reads nothing and nmcli gives up
+    Timer {
+        id: hiddenSecretCloser
+
+        interval: 100
+        onTriggered: hiddenConnectProc.stdinEnabled = false
     }
 
     Connections {
