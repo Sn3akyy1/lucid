@@ -18,7 +18,7 @@ Item {
     property bool wanted: false
     // words people search for that a page never uses itself
     property var keywords: ({
-        "users": "password avatar picture login sign in",
+        "users": "password avatar picture login sign in fingerprint finger reader enroll fprint",
         "general": "accent animation motion jelly wobble wobbly bounce bouncy springy elastic squish rounding corners size scale zoom smaller bigger larger compact density desktop icons files folders trash recycle bin drives osd pop-up popup caps lock num lock on-screen display",
         "glass": "blur transparency transparent opacity translucent frosted",
         "theme": "palette wallpaper background dark light matugen",

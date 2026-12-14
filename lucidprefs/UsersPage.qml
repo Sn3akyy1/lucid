@@ -693,6 +693,89 @@ Column {
 
     }
 
+    // fprintd enrols only for the account asking, so this is your own
+    SettingCard {
+        id: fingerprintsCard
+
+        title: I18n.tr("FINGERPRINTS")
+        // the finger picked last, while it is still free to enrol; the index
+        // finger, else the first free one, until then
+        property string picked: ""
+        readonly property string finger: Fingerprints.free.indexOf(fingerprintsCard.picked) >= 0 ? fingerprintsCard.picked : (Fingerprints.free.indexOf("right-index-finger") >= 0 ? "right-index-finger" : (Fingerprints.free[0] || ""))
+
+        visible: page.isMe && Fingerprints.available
+
+        Repeater {
+            model: Fingerprints.enrolled
+            onItemAdded: fingerprintsCard.regroupLater()
+            onItemRemoved: fingerprintsCard.regroupLater()
+
+            delegate: SettingRow {
+                required property string modelData
+
+                title: Fingerprints.fingerName(modelData)
+                description: I18n.tr("Press Test to check that it's recognised.")
+
+                Row {
+                    spacing: Theme.dp(8)
+
+                    M3Button {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("Test")
+                        variant: "text"
+                        enabled: !Fingerprints.busy
+                        onClicked: Fingerprints.test(modelData)
+                    }
+
+                    M3IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconPath: "delete"
+                        destructive: true
+                        enabled: !Fingerprints.busy
+                        onClicked: Fingerprints.remove(modelData)
+                    }
+
+                }
+
+            }
+
+        }
+
+        SettingRow {
+            title: I18n.tr("Add a fingerprint")
+            description: I18n.tr("Unlock the screen with a finger instead of a password.")
+            warning: Fingerprints.lastError
+
+            Row {
+                spacing: Theme.dp(8)
+
+                M3Dropdown {
+                    current: fingerprintsCard.finger
+                    enabled: Fingerprints.free.length > 0 && !Fingerprints.busy
+                    options: Fingerprints.free.map((f) => {
+                        return {
+                            "key": f,
+                            "label": Fingerprints.fingerName(f)
+                        };
+                    })
+                    onChosen: (key) => {
+                        fingerprintsCard.picked = key;
+                    }
+                }
+
+                M3Button {
+                    text: I18n.tr("Add")
+                    iconPath: "add"
+                    enabled: fingerprintsCard.finger !== "" && !Fingerprints.busy
+                    onClicked: Fingerprints.enroll(fingerprintsCard.finger)
+                }
+
+            }
+
+        }
+
+    }
+
     SettingCard {
         title: I18n.tr("GROUPS")
         subtitle: I18n.tr("What this account is allowed to reach beyond its own files — sound devices, printers, virtual machines and the like. Administrator rights are set by the account type above, not here.")
