@@ -67,7 +67,7 @@ class Locale(unittest.TestCase):
         self.assertEqual(left, [])
 
 
-class LanguagePicker(unittest.TestCase):
+class LanguageButton(unittest.TestCase):
     def test_automatic_button_stays_short(self):
         # with Settings tiled to half the screen the segment has no room for the language name
         self.assertNotIn('I18n.tr("Automatic (%1)"', read("lucidprefs/GeneralPage.qml"))
