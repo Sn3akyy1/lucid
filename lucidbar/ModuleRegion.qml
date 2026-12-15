@@ -7,10 +7,11 @@ Region {
     property var mod: null
     property bool blur: false
 
+    readonly property bool modActive: !!reg.mod && reg.mod.visible && reg.mod.opacity > 0.05 && reg.mod.covered !== true
     readonly property real inset: reg.blur ? 1 : 0
     readonly property real bx: reg.mod ? reg.mod.x + (reg.mod.surfaceX !== undefined ? reg.mod.surfaceX : 0) : 0
-    readonly property real bw: reg.mod ? (reg.mod.surfaceWidth !== undefined ? reg.mod.surfaceWidth : reg.mod.width) : 0
-    readonly property real bh: reg.mod ? (reg.mod.surfaceHeight !== undefined ? reg.mod.surfaceHeight : reg.mod.height) : 0
+    readonly property real bw: (!reg.blur || reg.modActive) && reg.mod ? (reg.mod.surfaceWidth !== undefined ? reg.mod.surfaceWidth : reg.mod.width) : 0
+    readonly property real bh: (!reg.blur || reg.modActive) && reg.mod ? (reg.mod.surfaceHeight !== undefined ? reg.mod.surfaceHeight : reg.mod.height) : 0
     // a bottom bar is the top one mirrored, so its regions are too; the window
     // works in its own coordinates and does not see the mirror
     readonly property bool mirrored: Prefs.barBottom && !!reg.mod && !!reg.mod.hostWindow
@@ -165,7 +166,7 @@ Region {
     // on the blur only, the concave corners the bar draws beside the module: where
     // its open panel meets the full bar's strip, or its notch meets the top edge
     readonly property var host: reg.mod ? reg.mod.hostWindow : null
-    readonly property bool flaring: reg.blur && !!reg.host && !!reg.host.notchFlareOf
+    readonly property bool flaring: reg.blur && reg.modActive && !!reg.host && !!reg.host.notchFlareOf
     readonly property int panelLeft: reg.flaring ? reg.host.panelFlareSize(reg.mod, true) : 0
     readonly property int panelRight: reg.flaring ? reg.host.panelFlareSize(reg.mod, false) : 0
     readonly property int notchLeft: reg.flaring ? reg.host.notchFlareOf(reg.mod, true) : 0
