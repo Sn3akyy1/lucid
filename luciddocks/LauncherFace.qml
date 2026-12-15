@@ -113,6 +113,13 @@ Item {
     property string displayMode: "apps"
     // the Pictures / Live switch beside the picker, as wide as the dock makes room for
     property int kindRailWidth: 0
+    // the wallpaper folder's subfolders, a tab each over the picker: [{ key, name, count }],
+    // empty when there are none. "" is the folder itself
+    property var folders: []
+    property string folderShown: ""
+    // a search lists every folder's matches, so no tab is lit
+    property bool folderSearching: false
+    property int folderBarHeight: 0
     // pictures and videos share the picker, a tab each
     readonly property bool pickerMode: face.displayMode === "wallpaper" || face.displayMode === "live"
     readonly property bool listVisible: !face.pickerMode
@@ -141,6 +148,8 @@ Item {
     signal closeRequested()
     // "wallpaper" or "live", from the switch beside the picker
     signal pickerKindRequested(string kind)
+    signal folderRequested(string key)
+    signal folderStepRequested(int delta)
     signal wallpaperChosen(string path)
     signal wallpaperPreviewed(string path)
     signal backRequested()
@@ -150,6 +159,89 @@ Item {
     signal clearRequested()
     // the old mode is out of sight: the dock fills in the new one's rows now
     signal swapped()
+
+    // a folder tab: the m3 filter chip's look, with the folder's count beside its name
+    component FolderChip: Item {
+        id: fc
+
+        property string name: ""
+        // -1 hides it
+        property int count: 0
+        property string icon: "folder"
+        property bool on: false
+        // past it the name is cut short
+        property real maxWidth: 100000
+        readonly property color content: fc.on ? Theme.fgSecondaryContainer : Theme.text
+
+        signal clicked()
+
+        implicitHeight: Theme.dp(32)
+        implicitWidth: fcRow.implicitWidth + Theme.dp(26)
+        width: implicitWidth
+        height: implicitHeight
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.rad(8)
+            color: fc.on ? Theme.secondaryContainer : "transparent"
+            border.width: fc.on ? 0 : 1
+            border.color: Theme.outline
+
+            Behavior on color {
+                enabled: !Theme.paletteSwap
+
+                ColorAnimation {
+                    duration: Theme.durDefaultEffects
+                }
+
+            }
+
+            StateLayer {
+                radius: Theme.rad(8)
+                tint: fc.content
+                onClicked: fc.clicked()
+            }
+
+        }
+
+        Row {
+            id: fcRow
+
+            anchors.centerIn: parent
+            spacing: Theme.dp(6)
+
+            Icon {
+                id: fcIcon
+
+                anchors.verticalCenter: parent.verticalCenter
+                name: fc.on && fc.icon === "folder" ? "folder_open" : fc.icon
+                size: Theme.dp(17)
+                fill: fc.on ? 1 : 0
+                color: fc.on ? Theme.fgSecondaryContainer : Theme.primary
+            }
+
+            LText {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(Theme.dp(24), Math.min(implicitWidth, Theme.dp(170), fc.maxWidth - Theme.dp(26) - fcIcon.width - fcCount.implicitWidth - 2 * fcRow.spacing))
+                role: "labelLarge"
+                text: fc.name
+                color: fc.content
+                elide: Text.ElideRight
+            }
+
+            LText {
+                id: fcCount
+
+                anchors.verticalCenter: parent.verticalCenter
+                visible: fc.count >= 0
+                role: "labelMedium"
+                text: fc.count
+                color: fc.on ? Theme.fgSecondaryContainer : Theme.subtext
+            }
+
+        }
+
+    }
 
     Component.onCompleted: face.pickerStyle = Prefs.wallpaperPickerStyle
 
@@ -566,11 +658,231 @@ Item {
 
         }
 
+        // the subfolders over the picker. what does not fit waits behind More,
+        // except the open tab, which always keeps its place in the row
+        Item {
+            id: folderBar
+
+            readonly property bool shown: face.pickerMode && face.folders.length > 1
+            readonly property real gap: Theme.dp(6)
+            property bool moreOpen: false
+            // bumped as the measuring chips come and go, so the fit is worked out again
+            property int measured: 0
+            readonly property var fit: {
+                var _ = folderBar.measured;
+                var n = face.folders.length;
+                var ws = [];
+                for (var i = 0; i < n; i++) {
+                    var m = measureRep.itemAt(i);
+                    ws.push(m ? m.implicitWidth : 0);
+                }
+                var all = [];
+                var total = -folderBar.gap;
+                for (var j = 0; j < n; j++) {
+                    all.push(j);
+                    total += ws[j] + folderBar.gap;
+                }
+                if (total <= folderBar.width)
+                    return ({
+                        "shown": all,
+                        "rest": [],
+                        "open": -1,
+                        "cap": 100000
+                    });
+
+                var open = -1;
+                for (var k = 0; k < n; k++) {
+                    if (!face.folderSearching && face.folders[k].key === face.folderShown)
+                        open = k;
+
+                }
+                var room = folderBar.width - moreMeasure.implicitWidth - folderBar.gap;
+                // the open tab stays even when its name has to be cut to leave More room
+                var used = open >= 0 ? Math.min(ws[open], room) + folderBar.gap : 0;
+                var shown = [];
+                var rest = [];
+                var full = false;
+                for (var q = 0; q < n; q++) {
+                    if (q === open) {
+                        shown.push(q);
+                        continue;
+                    }
+                    if (!full && used + ws[q] <= room) {
+                        shown.push(q);
+                        used += ws[q] + folderBar.gap;
+                    } else {
+                        full = true;
+                        rest.push(q);
+                    }
+                }
+                return ({
+                    "shown": shown,
+                    "rest": rest,
+                    "open": open,
+                    "cap": room
+                });
+            }
+
+            anchors.left: parent.left
+            anchors.leftMargin: kindRail.visible ? face.kindRailWidth : 0
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: Theme.dp(32)
+            visible: folderBar.shown
+            z: 5
+            onShownChanged: folderBar.moreOpen = false
+
+            Connections {
+                function onFoldersChanged() {
+                    folderBar.moreOpen = false;
+                }
+
+                function onFolderShownChanged() {
+                    folderBar.moreOpen = false;
+                }
+
+                target: face
+            }
+
+            // every chip at its natural width, never drawn, to know how many fit
+            Row {
+                visible: false
+                spacing: folderBar.gap
+
+                Repeater {
+                    id: measureRep
+
+                    model: face.folders
+                    onItemAdded: folderBar.measured++
+                    onItemRemoved: folderBar.measured++
+
+                    FolderChip {
+                        required property var modelData
+
+                        name: modelData.name
+                        count: modelData.count
+                    }
+
+                }
+
+                FolderChip {
+                    id: moreMeasure
+
+                    name: I18n.tr("More")
+                    // as many digits as it can ever show
+                    count: face.folders.length
+                    icon: "expand_more"
+                }
+
+            }
+
+            Row {
+                spacing: folderBar.gap
+
+                Repeater {
+                    model: folderBar.fit.shown
+
+                    FolderChip {
+                        required property var modelData
+                        readonly property var folder: face.folders[modelData] || ({
+                            "key": "",
+                            "name": "",
+                            "count": 0
+                        })
+
+                        name: folder.name
+                        count: folder.count
+                        maxWidth: modelData === folderBar.fit.open ? folderBar.fit.cap : 100000
+                        on: !face.folderSearching && folder.key === face.folderShown
+                        onClicked: {
+                            // the chip may be gone once the row is fitted again, so the keys go back first
+                            searchInput.forceActiveFocus();
+                            face.folderRequested(folder.key);
+                        }
+                    }
+
+                }
+
+                FolderChip {
+                    visible: folderBar.fit.rest.length > 0
+                    name: I18n.tr("More")
+                    count: folderBar.fit.rest.length
+                    icon: folderBar.moreOpen ? "expand_less" : "expand_more"
+                    onClicked: {
+                        folderBar.moreOpen = !folderBar.moreOpen;
+                        searchInput.forceActiveFocus();
+                    }
+                }
+
+            }
+
+        }
+
+        // the folders behind More, laid over the picker until one is picked
+        Rectangle {
+            anchors.left: folderBar.left
+            anchors.right: folderBar.right
+            anchors.top: folderBar.bottom
+            anchors.topMargin: Theme.dp(8)
+            height: Math.min(parent.height - y, moreFlow.implicitHeight + Theme.dp(24))
+            radius: Theme.shapeXl
+            color: Theme.surfaceHigh
+            z: 6
+            opacity: folderBar.moreOpen && folderBar.shown ? 1 : 0
+            visible: opacity > 0.01
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.durFastEffects
+                }
+
+            }
+
+            // a click between the chips puts it away
+            MouseArea {
+                anchors.fill: parent
+                onClicked: folderBar.moreOpen = false
+            }
+
+            Flow {
+                id: moreFlow
+
+                anchors.fill: parent
+                anchors.margins: Theme.dp(12)
+                spacing: folderBar.gap
+
+                Repeater {
+                    model: folderBar.fit.rest
+
+                    FolderChip {
+                        required property var modelData
+                        readonly property var folder: face.folders[modelData] || ({
+                            "key": "",
+                            "name": "",
+                            "count": 0
+                        })
+
+                        name: folder.name
+                        count: folder.count
+                        onClicked: {
+                            // the chip may be gone once the row is fitted again, so the keys go back first
+                            searchInput.forceActiveFocus();
+                            face.folderRequested(folder.key);
+                        }
+                    }
+
+                }
+
+            }
+
+        }
+
         Loader {
             id: pickerLoader
 
             anchors.fill: parent
             anchors.leftMargin: kindRail.visible ? face.kindRailWidth : 0
+            anchors.topMargin: folderBar.shown ? face.folderBarHeight : 0
             visible: face.pickerMode
             source: face.pickerFiles[face.pickerStyle] || face.pickerFiles.strip
             onLoaded: pickerRestore.restart()
@@ -623,7 +935,8 @@ Item {
         Binding { target: pickerLoader.item; property: "itemGap"; value: face.wallCardGap; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "appliedPath"; value: face.appliedWallpaper; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "live"; value: face.displayMode === "live"; when: pickerLoader.item !== null }
-        Binding { target: pickerLoader.item; property: "stableHeight"; value: face.stableContentHeight; when: pickerLoader.item !== null }
+        Binding { target: pickerLoader.item; property: "searching"; value: face.folderSearching; when: pickerLoader.item !== null }
+        Binding { target: pickerLoader.item; property: "stableHeight"; value: face.stableContentHeight - (folderBar.shown ? face.folderBarHeight : 0); when: pickerLoader.item !== null }
 
         Connections {
             function onChosen(path) {
@@ -784,11 +1097,22 @@ Item {
                 }
             }
             Keys.onTabPressed: (event) => {
-                face.cycleMode(event.modifiers & Qt.ShiftModifier ? -1 : 1);
+                // Tab alone walks the modes, so the folders take Ctrl+Tab (and the page keys below)
+                if ((event.modifiers & Qt.ControlModifier) && face.pickerMode && face.folders.length > 1)
+                    face.folderStepRequested(event.modifiers & Qt.ShiftModifier ? -1 : 1);
+                else
+                    face.cycleMode(event.modifiers & Qt.ShiftModifier ? -1 : 1);
                 event.accepted = true;
             }
             // Ctrl and a digit jumps straight to a mode, in the order the head shows them
             Keys.onPressed: (event) => {
+                // Ctrl+Shift+Tab comes as Backtab, which has no handler of its own
+                var folderKey = event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown || ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (event.modifiers & Qt.ControlModifier));
+                if (folderKey && face.pickerMode && face.folders.length > 1) {
+                    face.folderStepRequested(event.key === Qt.Key_PageUp || event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
+                    event.accepted = true;
+                    return ;
+                }
                 if (!(event.modifiers & Qt.ControlModifier) || event.key < Qt.Key_1 || event.key > Qt.Key_9) {
                     event.accepted = false;
                     return ;
@@ -799,7 +1123,12 @@ Item {
 
                 event.accepted = true;
             }
-            Keys.onEscapePressed: face.closeRequested()
+            Keys.onEscapePressed: {
+                if (folderBar.moreOpen)
+                    folderBar.moreOpen = false;
+                else
+                    face.closeRequested();
+            }
             Keys.onReturnPressed: face.submit()
             Keys.onEnterPressed: face.submit()
 
