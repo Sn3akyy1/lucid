@@ -23,6 +23,15 @@ STAMP="$DIR/$NAME.abi"
 say()  { printf '%s\n' "$*"; }
 die()  { printf 'cursor-plugin: %s\n' "$*" >&2; exit 1; }
 
+# how to get the build tools and Hyprland's headers on this system
+deps_hint() {
+    if command -v dnf >/dev/null 2>&1; then
+        printf 'sudo dnf install make gcc-c++ pkgconf-pkg-config git hyprland-devel'
+    else
+        printf 'sudo pacman -S --needed base-devel git'
+    fi
+}
+
 # the hyprland package's own version.h, found through its pkg-config entry
 version_h() {
     local flag d f
@@ -74,8 +83,8 @@ build() {
     for c in git make g++ pkg-config; do
         command -v "$c" >/dev/null 2>&1 || missing+=("$c")
     done
-    (( ${#missing[@]} == 0 )) || die "needs ${missing[*]} (pacman -S --needed base-devel git)"
-    version_h >/dev/null || die "Hyprland's headers are not installed (no pkg-config entry for hyprland)"
+    (( ${#missing[@]} == 0 )) || die "needs ${missing[*]} ($(deps_hint))"
+    version_h >/dev/null || die "Hyprland's headers are not installed (no pkg-config entry for hyprland; $(deps_hint))"
 
     # not a local: the trap runs after this function has returned
     local commit pin
