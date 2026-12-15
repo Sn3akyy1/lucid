@@ -1021,9 +1021,10 @@ Singleton {
 
     function runPower(id) {
         var cmds = {
-            // uwsm only stops a session it started, so fall back to hyprland; a lua
-            // config reads a dispatch as lua, where a bare "exit" is no dispatcher
-            "logout": ["sh", "-c", "uwsm stop 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit"],
+            // uwsm only stops a session it started, and exits 0 on one it did not, so
+            // it is asked first whether it runs this compositor, else hyprland exits;
+            // a lua config reads a dispatch as lua, where a bare "exit" is no dispatcher
+            "logout": ["sh", "-c", "{ uwsm check is-active compositor-only 2>/dev/null && uwsm stop; } || hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit"],
             "suspend": ["systemctl", "suspend"],
             "shutdown": ["systemctl", "poweroff"],
             "hibernate": ["systemctl", "hibernate"],

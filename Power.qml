@@ -32,9 +32,11 @@ Singleton {
             return ;
         }
         if (id === "logout") {
-            // uwsm only stops a session it started; a lua config reads a dispatch as
+            // uwsm only stops a session it started, and exits 0 on one it did not, so
+            // it is asked first whether it runs this compositor (graphical-session.target
+            // alone is no proof); a lua config reads a dispatch as
             // lua, where a bare "exit" is no dispatcher, and a hyprlang one wants it bare
-            Quickshell.execDetached(["sh", "-c", "uwsm stop 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit"]);
+            Quickshell.execDetached(["sh", "-c", "{ uwsm check is-active compositor-only 2>/dev/null && uwsm stop; } || hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit"]);
             return ;
         }
         var cmds = {
