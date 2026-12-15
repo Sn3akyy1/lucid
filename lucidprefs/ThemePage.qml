@@ -226,7 +226,7 @@ Column {
                 return;
 
             wallpaperDelete.running = false;
-            wallpaperDelete.command = ["sh", "-c", "gio trash \"" + path + "\" 2>/dev/null || rm -f \"" + path + "\"; echo done"];
+            wallpaperDelete.command = ["sh", "-c", "gio trash -- \"$1\" 2>/dev/null || rm -f -- \"$1\"; echo done", "sh", path];
             wallpaperDelete.running = true;
         }
 
@@ -670,7 +670,7 @@ Column {
 
                     M3Button {
                         text: I18n.tr("Open folder")
-                        onClicked: Quickshell.execDetached(["sh", "-c", "xdg-open '" + page.wallpaperDir + "'"])
+                        onClicked: Quickshell.execDetached(["xdg-open", page.wallpaperDir])
                     }
 
                     M3Button {
