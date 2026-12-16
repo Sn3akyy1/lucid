@@ -1447,6 +1447,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     add_template wlogout        "$TPL/colors.css"              '~/.config/wlogout/colors.css'  "dir:$HOME/.config/wlogout"
     add_template ags            "$TPL/ags-colors.scss"         '~/.config/ags/style/_colors.scss' "dir:$HOME/.config/ags"
     add_template vesktop        "$TPL/midnight-discord.css"    '~/.config/vesktop/themes/midnight-discord.css' "dir:$HOME/.config/vesktop"
+    add_template feishin        "$TPL/feishin-lucid.json"     '~/.config/feishin/Themes/lucid.json' "dir:$HOME/.config/feishin"
     add_template pywalfox       "$TPL/pywalfox-colors.json"    '~/.cache/wal/colors.json'      "cmd:pywalfox" 'pywalfox update'
     add_template steam-material "$TPL/steam-material.css"      '~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css' \
                                 "dir:$HOME/.local/share/Steam/millennium/themes/Material-Theme"
