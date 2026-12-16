@@ -487,7 +487,7 @@ Column {
         SettingRow {
             title: I18n.tr("Interface font")
             resetKey: "fontFamily"
-            description: I18n.tr("Applied everywhere the shell draws text. Chosen from the fonts installed on this machine.")
+            description: I18n.tr("Applied everywhere the shell draws text. Fonts already on the machine are listed, and the picker can add one from a file.")
 
             M3Button {
                 text: Prefs.fontFamily

@@ -274,11 +274,11 @@ FloatingWindow {
         else if (kind === "qtStyle")
             envPicker.open(I18n.tr("Qt style"), I18n.tr("Qt styles"), Env.qtStyles, Prefs.envQtStyle, false);
         else if (kind === "appFont")
-            envPicker.open(I18n.tr("Application font"), "fonts", Qt.fontFamilies(), Env.appFont, false);
+            envPicker.open(I18n.tr("Application font"), "fonts", UserFonts.all(), Env.appFont, false);
         else if (kind === "docFont")
-            envPicker.open(I18n.tr("Document font"), "fonts", Qt.fontFamilies(), Prefs.envDocumentFont, false);
+            envPicker.open(I18n.tr("Document font"), "fonts", UserFonts.all(), Prefs.envDocumentFont, false);
         else if (kind === "monoFont")
-            envPicker.open(I18n.tr("Monospace font"), "fonts", Qt.fontFamilies(), Prefs.envMonoFont, false);
+            envPicker.open(I18n.tr("Monospace font"), "fonts", UserFonts.all(), Prefs.envMonoFont, false);
     }
 
     // a rescan can finish while a list is open; keep it showing what is installed
