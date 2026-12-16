@@ -1,6 +1,8 @@
 import QtMultimedia
 import QtQuick
 import QtQuick.Pdf
+import Quickshell
+import Quickshell.Io
 import qs
 import qs.lucidicons
 import qs.lucidui
@@ -59,6 +61,13 @@ Item {
         if (m === "application/pdf")
             return "pdf";
 
+        // fontconfig calls these font/ttf and up, older desks application/x-font-*
+        if (m.indexOf("font/") === 0 || m === "application/x-font-ttf" || m === "application/x-font-opentype" || m === "application/vnd.ms-opentype")
+            return "font";
+
+        if (/\.(ttf|otf|ttc|otc)$/i.test(prev.one.name))
+            return "font";
+
         if (prev.infoFits && prev.info.text !== undefined)
             return "text";
 
@@ -67,6 +76,7 @@ Item {
     // filled in by whichever view is showing
     property int pages: 0
     property real duration: 0
+    property bool installing: false
 
     function when(t) {
         return t > 0 ? new Date(t * 1000).toLocaleString(I18n.locale, "d MMMM yyyy, hh:mm") : "";
@@ -125,12 +135,58 @@ Item {
         return out;
     }
 
+    function installFont() {
+        var it = prev.one;
+        // a file only this machine's gio can reach comes with a private copy made for the preview
+        var src = !it ? "" : (it.path !== "" ? it.path : (prev.infoFits && prev.info.local ? prev.info.local : ""));
+        if (src === "") {
+            prev.win.say(I18n.tr("Copy it to this machine first, then install it from here."));
+            return ;
+        }
+        prev.installing = true;
+        put.command = ["python3", Quickshell.shellPath("lucidprefs/fonttool.py"), "install", src];
+        put.running = true;
+    }
+
+    function installed(text) {
+        prev.installing = false;
+        var d = {
+        };
+        try {
+            d = JSON.parse(text.trim() || "{}");
+        } catch (e) {
+            prev.win.say(I18n.tr("Could not read what happened. The font was not added."));
+            return ;
+        }
+        var failed = d.failed || [];
+        var added = d.added || [];
+        if (failed.length > 0) {
+            var f = failed[0];
+            var why = f.why === "format" ? I18n.tr("this desktop installs .ttf, .otf and .ttc files") : (f.why === "unreadable" ? I18n.tr("there is no font inside it") : (f.why === "missing" ? I18n.tr("the file is gone") : (f.detail || I18n.tr("could not copy it"))));
+            prev.win.say(String(f.path).split("/").pop() + ": " + why);
+            return ;
+        }
+        if (added.length > 0) {
+            prev.win.say(I18n.tr("Added %1. Pick it in Settings, under Interface font.").arg(added[0].family));
+            return ;
+        }
+        prev.win.say(I18n.tr("Already installed."));
+    }
+
     onSubjectChanged: {
         prev.pages = 0;
         prev.duration = 0;
         ask.restart();
     }
     Component.onCompleted: ask.restart()
+
+    // the picked font, loaded once: the pane draws with it and the button above
+    // knows whether there is a face to install at all
+    FontLoader {
+        id: fontFace
+
+        source: prev.kind === "font" ? prev.media : ""
+    }
 
     // a moment's wait, so running through a folder with the keys asks once
     Timer {
@@ -220,6 +276,8 @@ Item {
                                 return pdfView;
                             case "text":
                                 return textView;
+                            case "font":
+                                return fontView;
                             case "many":
                                 return manyView;
                             case "none":
@@ -323,6 +381,16 @@ Item {
                     spacing: Theme.dp(6)
 
                     Button {
+                        visible: prev.kind === "font"
+                        variant: "filled"
+                        text: prev.installing ? I18n.tr("Adding…") : I18n.tr("Install")
+                        icon: "download"
+                        disabled: prev.installing || fontFace.status !== FontLoader.Ready
+                        onClicked: prev.installFont()
+                    }
+
+                    Button {
+                        visible: prev.kind !== "font"
                         variant: "tonal"
                         text: I18n.tr("Open")
                         icon: "open_in_new"
@@ -516,6 +584,59 @@ Item {
 
     }
 
+    // a font file: its own face, drawn before anything is installed
+    Component {
+        id: fontView
+
+        Item {
+            readonly property bool ready: fontFace.status === FontLoader.Ready
+
+            Column {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: Theme.dp(16)
+                spacing: Theme.dp(2)
+                visible: parent.ready
+
+                Text {
+                    width: parent.width
+                    text: "Aa" // i18n-skip: a specimen, the same in every language
+                    color: Theme.text
+                    font.family: fontFace.name
+                    font.pixelSize: Theme.dp(44)
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    width: parent.width
+                    text: "ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789" // i18n-skip: the glyphs themselves
+                    color: Theme.text
+                    opacity: 0.8
+                    font.family: fontFace.name
+                    font.pixelSize: Theme.dp(11)
+                    lineHeight: 1.25
+                }
+
+            }
+
+            Text {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: Theme.dp(16)
+                text: parent.ready ? fontFace.name : I18n.tr("No preview of this file here")
+                color: parent.ready ? Theme.subtext : Theme.subtextDim
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBodySm
+                font.variableAxes: Theme.axes(Theme.fontBodySm, 420, 0)
+                elide: Text.ElideRight
+            }
+
+        }
+
+    }
+
     // several picked: the first few, fanned
     Component {
         id: manyView
@@ -678,6 +799,27 @@ Item {
                         sound.item.play();
                 }
             }
+
+        }
+
+    }
+
+    Process {
+        id: put
+
+        command: []
+
+        stdout: StdioCollector {
+            onStreamFinished: prev.installed(this.text)
+        }
+
+        stderr: SplitParser {
+            onRead: (line) => console.warn("fonttool: " + line)
+        }
+
+        onExited: (code) => {
+            if (code !== 0)
+                prev.installing = false;
 
         }
 

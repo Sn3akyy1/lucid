@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import Quickshell
+import Quickshell.Io
 import qs
 import qs.lucidui
 
@@ -8,8 +10,13 @@ Item {
 
     readonly property int wheelStep: 190
     property bool shown: false
-    readonly property var families: Qt.fontFamilies()
+    // what qt lists plus the files added here, which qt has not read yet
+    readonly property var families: UserFonts.all()
     property string filter: ""
+    property string note: ""
+    // the family to bring into view once its file has loaded
+    property string reveal: ""
+    readonly property bool busy: addProc.running || pick.running
     readonly property var matches: {
         var q = picker.filter.trim().toLowerCase();
         if (q === "")
@@ -26,10 +33,13 @@ Item {
 
     function open() {
         picker.filter = "";
+        picker.note = "";
         picker.shown = true;
         searchInput.forceActiveFocus();
         var idx = picker.matches.indexOf(Theme.fontFamily);
         list.positionViewAtIndex(idx < 0 ? 0 : idx, ListView.Center);
+        // a font dropped in while the shell was running shows up here too
+        UserFonts.refresh();
     }
 
     function dismiss() {
@@ -39,6 +49,77 @@ Item {
     function choose(family) {
         Prefs.fontFamily = family;
         picker.dismiss();
+    }
+
+    function addFonts() {
+        picker.note = I18n.tr("Choosing files…");
+        picker.pick.command = ["python3", Qt.resolvedUrl("pickfile.py").toString().replace("file://", ""), "--multiple", "--title", I18n.tr("Add fonts"), "--filter", "Fonts=font/ttf,font/otf,font/collection"];
+        picker.pick.running = true;
+    }
+
+    function install(paths) {
+        if (paths.length === 0) {
+            picker.note = "";
+            return ;
+        }
+        picker.note = I18n.tr("Adding…");
+        addProc.command = ["python3", Quickshell.shellPath("lucidprefs/fonttool.py"), "install"].concat(paths);
+        addProc.running = true;
+    }
+
+    function reason(why, detail) {
+        if (why === "missing")
+            return I18n.tr("the file is gone");
+
+        if (why === "format")
+            return I18n.tr("this desktop installs .ttf, .otf and .ttc files");
+
+        if (why === "unreadable")
+            return I18n.tr("there is no font inside it");
+
+        return detail !== "" ? detail : I18n.tr("could not copy it");
+    }
+
+    function report(text) {
+        var d = {
+        };
+        try {
+            d = JSON.parse(text.trim() || "{}");
+        } catch (e) {
+            picker.note = I18n.tr("Could not read what happened. The font was not added.");
+            return ;
+        }
+        var failed = d.failed || [];
+        var added = d.added || [];
+        if (failed.length > 0) {
+            var f = failed[0];
+            var name = String(f.path).split("/").pop();
+            picker.note = I18n.tr("Could not add %1: %2").arg(name).arg(picker.reason(f.why, f.detail || ""));
+            return ;
+        }
+        if (added.length > 0) {
+            var names = [];
+            for (var i = 0; i < added.length; i++) names.push(added[i].family);
+
+            searchInput.text = "";
+            picker.reveal = names[0];
+            picker.note = I18n.tr("Added") + ": " + names.join(", ");
+            UserFonts.refresh();
+            return ;
+        }
+        picker.note = I18n.tr("Already installed.");
+    }
+
+    onFamiliesChanged: {
+        if (picker.reveal === "")
+            return ;
+
+        var idx = picker.matches.indexOf(picker.reveal);
+        if (idx < 0)
+            return ;
+
+        list.positionViewAtIndex(idx, ListView.Center);
+        picker.reveal = "";
     }
 
     anchors.fill: parent
@@ -152,9 +233,10 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: searchBox.bottom
-            anchors.bottom: parent.bottom
+            anchors.bottom: footer.top
             anchors.margins: Theme.dp(12)
             anchors.topMargin: Theme.dp(10)
+            anchors.bottomMargin: Theme.dp(8)
             clip: true
             model: picker.matches
             boundsBehavior: Flickable.StopAtBounds
@@ -256,6 +338,61 @@ Item {
 
         }
 
+        Rectangle {
+            id: footer
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: Theme.dp(58)
+            color: "transparent"
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(16)
+                height: 1
+                color: Theme.alpha(Theme.text, 0.08)
+            }
+
+            Row {
+                id: footerRow
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: Theme.dp(6)
+                anchors.rightMargin: Theme.dp(16)
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.dp(4)
+
+                M3Button {
+                    id: addButton
+
+                    text: I18n.tr("Add fonts…")
+                    iconPath: "add"
+                    variant: "text"
+                    enabled: !picker.busy
+                    onClicked: picker.addFonts()
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, footerRow.width - addButton.width - footerRow.spacing)
+                    text: picker.note
+                    visible: text !== ""
+                    color: Theme.subtext
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBodySm
+                    font.variableAxes: Theme.axes(Theme.fontBodySm, 420, 0)
+                    elide: Text.ElideRight
+                }
+
+            }
+
+        }
+
         Behavior on scale {
             NumberAnimation {
                 duration: Theme.durMedium
@@ -271,6 +408,39 @@ Item {
         NumberAnimation {
             duration: Theme.durShort
             easing.type: Theme.easeStandard
+        }
+
+    }
+
+    Process {
+        id: pick
+
+        command: []
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var paths = this.text.split("\n").map(function (line) {
+                    return line.trim();
+                }).filter(function (line) {
+                    return line !== "";
+                });
+                picker.install(paths);
+            }
+        }
+
+    }
+
+    Process {
+        id: addProc
+
+        command: []
+
+        stdout: StdioCollector {
+            onStreamFinished: picker.report(this.text)
+        }
+
+        stderr: SplitParser {
+            onRead: (line) => console.warn("fonttool: " + line)
         }
 
     }
