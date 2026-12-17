@@ -68,16 +68,20 @@ local function roams(app)
     return false
 end
 
+-- a window its key launched can take a moment to map (a splash first, say), so
+-- it is followed into its workspace for a minute. one list, since a workspace
+-- can hold more than one app
 local launches = {}
 
 hl.on("window.open", function(w)
     if not w then return end
     local now = os.time()
-    for name, l in pairs(launches) do
+    for i = #launches, 1, -1 do
+        local l = launches[i]
         if now - l.at > 60 then
-            launches[name] = nil
-        elseif owns(l.app, w) and not (w.workspace and w.workspace.name == "special:" .. name) then
-            hl.dispatch(hl.dsp.window.move({ window = w, workspace = "special:" .. name, follow = false }))
+            table.remove(launches, i)
+        elseif owns(l.app, w) and not (w.workspace and w.workspace.name == "special:" .. l.name) then
+            hl.dispatch(hl.dsp.window.move({ window = w, workspace = "special:" .. l.name, follow = false }))
         end
     end
 end)
@@ -155,14 +159,14 @@ function M.toggle(name)
             for _, w in ipairs(wins) do
                 if owns(app, w) then
                     running = true
-                    if cfg.keep ~= false and not (w.workspace and w.workspace.name == target) then
+                    if not (w.workspace and w.workspace.name == target) then
                         hl.dispatch(hl.dsp.window.move({ window = w, workspace = target, follow = false }))
                         pulled = pulled or w
                     end
                 end
             end
             if not running and type(app.cmd) == "string" and app.cmd ~= "" then
-                if roams(app) then launches[name] = { app = app, at = os.time() } end
+                launches[#launches + 1] = { name = name, app = app, at = os.time() }
                 hl.dispatch(hl.dsp.exec_cmd(app.cmd, { workspace = target }))
             end
         end
