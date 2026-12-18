@@ -133,6 +133,21 @@ Variants {
                 property bool stowing: false
                 readonly property int stowStep: Math.round(30 * Theme.motionScale)
                 readonly property int wakeStep: Math.round(55 * Theme.motionScale)
+                // a workspace switch is frequent, so its cards trade places quicker than a wake
+                readonly property int swapStep: Math.round(18 * Theme.motionScale)
+                readonly property var hyprMonitor: Hyprland.monitorFor(layer.screen)
+                readonly property string openWorkspace: deck.hyprMonitor && deck.hyprMonitor.activeWorkspace ? deck.hyprMonitor.activeWorkspace.name : ""
+                // the regular workspace under any special one, so opening the
+                // scratchpad leaves the cards behind it as they were
+                property string workspaceName: ""
+
+                function readWorkspace() {
+                    if (deck.openWorkspace !== "" && !deck.openWorkspace.startsWith("special:"))
+                        deck.workspaceName = deck.openWorkspace;
+
+                }
+
+                onOpenWorkspaceChanged: deck.readWorkspace()
 
                 // the order the cards go and come back in: down the screen, then across
                 function orderOf(f) {
@@ -237,7 +252,10 @@ Variants {
                 }
                 onWidthChanged: deck.report()
                 onHeightChanged: deck.report()
-                Component.onCompleted: deck.report()
+                Component.onCompleted: {
+                    deck.report();
+                    deck.readWorkspace();
+                }
 
                 function report() {
                     if (deck.isPrimary && deck.width > 0) {

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 pragma Singleton
 
@@ -1645,13 +1646,37 @@ Singleton {
         root.liveUid = uid;
     }
 
-    // a card with no screen of its own follows the main one
+    // a card kept to one workspace goes wherever that workspace is open. a card
+    // with no screen of its own follows the main one
     function isOnScreen(e, name) {
+        var held = root.workspaceScreen(e.workspace);
+        if (held !== "")
+            return held === name;
+
         if (e.screenName !== "")
             return e.screenName === name;
 
         var scr = root.primaryScreen();
         return scr !== null && scr.name === name;
+    }
+
+    // the output a workspace is open on, "" when it is not open anywhere
+    function workspaceScreen(name) {
+        if (!name)
+            return "";
+
+        var all = Hyprland.workspaces.values;
+        for (var i = 0; i < all.length; i++) {
+            if (all[i].name === name)
+                return all[i].monitor ? all[i].monitor.name : "";
+
+        }
+        return "";
+    }
+
+    function showWorkspace(name) {
+        var target = /^\d+$/.test(name) ? name : "'name:" + String(name).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+        Hyprland.dispatch("hl.dsp.focus({workspace=" + target + "})");
     }
 
     // where a card dragged to nx, ny settles: the screen's edges and centre lines and
@@ -1775,6 +1800,7 @@ Singleton {
             "zoom": 1,
             "zOrder": root.topZ,
             "screenName": screenName || "",
+            "workspace": "",
             "optsJson": JSON.stringify(root.defaultOptions(typeId)),
             "closing": false,
             "born": true
@@ -1982,6 +2008,17 @@ Singleton {
         root.save();
     }
 
+    // "" puts the card on every workspace again
+    function setWorkspace(uid, name) {
+        var i = root.indexOf(uid);
+        if (i < 0 || instances.get(i).workspace === name)
+            return ;
+
+        instances.setProperty(i, "workspace", name);
+        root.edited();
+        root.save();
+    }
+
     function setOption(uid, key, value) {
         var i = root.indexOf(uid);
         if (i < 0)
@@ -2077,17 +2114,26 @@ Singleton {
         return Monitors.mainScreen;
     }
 
-    // presets only ever arrange the primary screen; cards on the others are left alone
     function onPrimary(e) {
         var scr = root.primaryScreen();
+        var held = root.workspaceScreen(e.workspace);
+        if (held !== "")
+            return scr !== null && held === scr.name;
+
         return e.screenName === "" || (scr !== null && e.screenName === scr.name);
+    }
+
+    // presets only ever arrange the cards every workspace shares on the primary
+    // screen; the other screens' and the ones kept to one workspace are left alone
+    function inLayout(e) {
+        return !e.workspace && root.onPrimary(e);
     }
 
     function liveCount() {
         var n = 0;
         for (var i = 0; i < instances.count; i++) {
             var e = instances.get(i);
-            if (!e.closing && root.onPrimary(e))
+            if (!e.closing && root.inLayout(e))
                 n++;
 
         }
@@ -2108,6 +2154,7 @@ Singleton {
             "zoom": e.zoom,
             "zOrder": e.zOrder,
             "screenName": e.screenName,
+            "workspace": e.workspace,
             "opts": JSON.parse(e.optsJson)
         });
     }
@@ -2116,7 +2163,7 @@ Singleton {
         var out = [];
         for (var i = 0; i < instances.count; i++) {
             var e = instances.get(i);
-            if (!e.closing && (primaryOnly !== true || root.onPrimary(e)))
+            if (!e.closing && (primaryOnly !== true || root.inLayout(e)))
                 out.push(root.entryOf(e));
 
         }
@@ -2578,7 +2625,7 @@ Singleton {
         var live = [];
         for (var i = 0; i < instances.count; i++) {
             var r = instances.get(i);
-            if (!r.closing && root.onPrimary(r))
+            if (!r.closing && root.inLayout(r))
                 live.push({
                 "uid": r.uid,
                 "wtype": r.wtype,
@@ -2665,7 +2712,8 @@ Singleton {
                 "pinned": e.pinned === true,
                 "zoom": e.zoom || 1,
                 "zOrder": ++root.topZ,
-                "screenName": e.screenName || ""
+                "screenName": e.screenName || "",
+                "workspace": e.workspace || ""
             };
             if (got !== null && got.live) {
                 var k = root.indexOf(got.uid);
@@ -2797,6 +2845,7 @@ Singleton {
                 "zoom": e.zoom || 1,
                 "zOrder": e.zOrder || 1,
                 "screenName": e.screenName || "",
+                "workspace": typeof e.workspace === "string" ? e.workspace : "",
                 "optsJson": JSON.stringify(opts),
                 "closing": false,
                 "born": false

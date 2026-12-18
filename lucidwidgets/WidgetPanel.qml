@@ -206,9 +206,20 @@ Item {
 
     function openCardMenu(uid) {
         var f = wp.board ? wp.board.frameFor(uid) : null;
-        if (f && f.visible && !f.menuOpen)
-            f.toggleMenu();
+        if (!f || f.menuOpen)
+            return ;
 
+        if (f.visible) {
+            f.toggleMenu();
+            return ;
+        }
+        // kept to a workspace this screen is not showing: go there, then open it
+        if (f.offWorkspace && f.onThisScreen) {
+            Widgets.showWorkspace(f.workspace);
+            menuLater.uid = uid;
+            menuLater.tries = 0;
+            menuLater.restart();
+        }
     }
 
     function cardsHere() {
@@ -379,6 +390,28 @@ Item {
             if (Widgets.spotUid === flashTimer.uid)
                 Widgets.spotUid = "";
 
+        }
+    }
+
+    // waits for a card to come in with its workspace before opening its sheet
+    Timer {
+        id: menuLater
+
+        property string uid: ""
+        property int tries: 0
+
+        interval: 60
+        repeat: true
+        onTriggered: {
+            var f = wp.board ? wp.board.frameFor(menuLater.uid) : null;
+            if (f && f.visible && !f.offWorkspace) {
+                menuLater.stop();
+                if (!f.menuOpen)
+                    f.toggleMenu();
+
+            } else if (++menuLater.tries > 15) {
+                menuLater.stop();
+            }
         }
     }
 
