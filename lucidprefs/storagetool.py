@@ -714,6 +714,53 @@ def pacman_cache():
     return {"id": "pacman", "size": reclaim, "total": total, "count": old + gone, "old": old, "gone": gone, "root": True}
 
 
+def apt_cache():
+    # apt keeps every downloaded .deb in /var/cache/apt/archives; clean
+    # empties it and touches nothing installed
+    if not have("apt-get"):
+        return None
+    d = "/var/cache/apt/archives"
+    total = 0
+    count = 0
+    try:
+        for e in os.scandir(d):
+            try:
+                st = e.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and e.name.endswith(".deb"):
+                total += st.st_blocks * 512
+                count += 1
+    except OSError:
+        return None
+    return {"id": "apt", "size": total, "total": total, "count": count, "root": True}
+
+
+def apt_orphans():
+    # what apt-get autoremove would take, from its own dry run
+    if not have("apt-get"):
+        return None
+    r = run(["apt-get", "-s", "autoremove"], timeout=60)
+    if not r or r.returncode != 0:
+        return None
+    names = []
+    for line in r.stdout.splitlines():
+        m = re.match(r"^Remv (\S+)", line)
+        if m:
+            names.append(m.group(1))
+    if not names:
+        return {"id": "apt-orphans", "size": 0, "count": 0, "names": [], "root": True}
+    q = run(["dpkg-query", "-W", "-f=${Package}\t${Installed-Size}\n"] + names, timeout=30)
+    sizes = {}
+    if q and q.returncode == 0:
+        for line in q.stdout.splitlines():
+            p = line.split("\t")
+            if len(p) == 2:
+                sizes[p[0]] = int(p[1]) * 1024
+    items = sorted(({"n": n, "s": sizes.get(n, 0)} for n in names), key=lambda x: -x["s"])
+    return {"id": "apt-orphans", "size": sum(sizes.values()), "count": len(names), "names": items, "root": True}
+
+
 SIZE_UNITS = {"B": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30, "T": 1 << 40}
 
 
@@ -901,7 +948,7 @@ def cleanup():
     top = sorted(((os.path.basename(p), s) for p, s in cache_top.items() if p not in curated_paths), key=lambda x: -x[1])[:4]
     items.append({"id": "othercaches", "size": other, "path": CACHE, "top": [{"n": n_, "s": s_} for n_, s_ in top]})
 
-    for fn in (pacman_cache, orphans, journal, coredumps, flatpak_unused, downloads):
+    for fn in (pacman_cache, apt_cache, orphans, apt_orphans, journal, coredumps, flatpak_unused, downloads):
         try:
             r = fn()
         except Exception:
@@ -952,7 +999,7 @@ def pk(args):
 
 
 def clean(cid):
-    where = "/" if cid in ("pacman", "orphans", "journal", "coredumps") else HOME
+    where = "/" if cid in ("pacman", "apt", "orphans", "apt-orphans", "journal", "coredumps") else HOME
     before = statvfs(where) or {"avail": 0}
     ok, err = True, ""
     if cid == "trash":
@@ -972,11 +1019,15 @@ def clean(cid):
                     empty_dir(path)
     elif cid == "pacman":
         ok, err = pk(["pacman", "-Sc", "--noconfirm"])
+    elif cid == "apt":
+        ok, err = pk(["apt-get", "clean"])
     elif cid == "orphans":
         r = run(["pacman", "-Qdtq"])
         names = r.stdout.split() if r else []
         if names:
             ok, err = pk(["pacman", "-Rns", "--noconfirm"] + names)
+    elif cid == "apt-orphans":
+        ok, err = pk(["apt-get", "-y", "--purge", "autoremove"])
     elif cid == "journal":
         ok, err = pk(["journalctl", "--vacuum-size=%dM" % (JOURNAL_KEEP // MIB)])
     elif cid == "coredumps":

@@ -320,7 +320,7 @@ Column {
         SettingRow {
             visible: HyprConfig.liveRead && !HyprConfig.cursorPlugin && HyprConfig.pluginScriptFound
             title: I18n.tr("Cursor plugin")
-            description: HyprConfig.pluginBuilding ? I18n.tr("Building it for the Hyprland on this machine… this takes about a minute.") : I18n.tr("Tilting and finding the pointer come from hypr-dynamic-cursors, a Hyprland plugin Lucid builds here for the exact Hyprland you have. It needs git and base-devel, and no password.")
+            description: HyprConfig.pluginBuilding ? I18n.tr("Building it for the Hyprland on this machine… this takes about a minute.") : I18n.tr("Tilting and finding the pointer come from hypr-dynamic-cursors, a Hyprland plugin Lucid builds here for the exact Hyprland you have. It needs git and a C++ build toolchain, and no password.")
             warning: HyprConfig.pluginError
             showDivider: false
 

@@ -60,8 +60,10 @@ hl.config({
     },
     blur = {
       enabled        = true,
-      size           = 9,
-      passes         = 3,
+      -- on vmware's software renderer the full blur is a slideshow;
+      -- env.lua flags those machines and they get the cheap version
+      size           = LUCID_VMWARE and 3 or 9,
+      passes         = LUCID_VMWARE and 1 or 3,
       vibrancy       = 0,
       noise          = 0,
       ignore_opacity = true,

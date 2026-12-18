@@ -38,7 +38,7 @@ WidgetBody {
         add("computer", "OS", i.os);
         add("deployed_code", I18n.tr("Kernel"), i.kernel);
         add("schedule", I18n.tr("Uptime"), Sys.duration(w.up));
-        add("inventory_2", I18n.tr("Packages"), i.packages ? I18n.tr("%1 (pacman)", i.packages) : "");
+        add("inventory_2", I18n.tr("Packages"), i.packages ? (i.pkgmanager ? I18n.tr("%1 (%2)", i.packages, i.pkgmanager) : i.packages) : "");
         add("terminal", I18n.tr("Shell"), i.shell);
         add("dashboard", "WM", I18n.tr("Hyprland"));
         add("memory", "CPU", i.cpuModel ? i.cpuModel + (i.cores ? " ×" + i.cores : "") : "");

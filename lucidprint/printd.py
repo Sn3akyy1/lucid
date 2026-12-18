@@ -9,6 +9,7 @@ import importlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -746,18 +747,47 @@ def op_drivers(req):
     return {"drivers": drivers_for(req.get("deviceId", ""), req.get("model", ""))}
 
 
-# what the window offers to install. cups comes with pycups, which this reads
-# it through, and cups-pk-helper, which asks polkit for the admin side
-PACKAGES = {"gutenprint": ["gutenprint"], "sane": ["sane"], "cups": ["cups", "python-pycups", "cups-pk-helper"]}
+# what the window offers to install, per package manager: the pkexec
+# command prefix, then the package names each driver maps to — cups comes
+# with pycups, which this reads it through, and cups-pk-helper, which asks
+# polkit for the admin side
+PKG_BACKENDS = {
+    "pacman": {
+        "cmd": ["pkexec", "pacman", "-S", "--needed", "--noconfirm"],
+        "pkgs": {"gutenprint": ["gutenprint"], "sane": ["sane"],
+                 "cups": ["cups", "python-pycups", "cups-pk-helper"]},
+    },
+    "apt": {
+        "cmd": ["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y"],
+        "pkgs": {"gutenprint": ["printer-driver-gutenprint"], "sane": ["sane-utils"],
+                 "cups": ["cups", "python3-cups", "cups-pk-helper"]},
+    },
+}
+_PKG_BACKEND = None
+
+
+def _pkg_backend():
+    # probed once — the which calls are subprocesses
+    global _PKG_BACKEND
+    if _PKG_BACKEND is None:
+        if os.path.exists("/etc/arch-release") or shutil.which("pacman"):
+            _PKG_BACKEND = "pacman"
+        elif shutil.which("apt-get"):
+            _PKG_BACKEND = "apt"
+        else:
+            _PKG_BACKEND = ""
+    return _PKG_BACKEND or None
 
 
 def op_install_driver(req):
-    # shortcut: arch only (lucid's installer is pacman too); other package
-    # managers would need their own line here
-    pkgs = PACKAGES.get(req.get("package", "gutenprint"))
+    kind = req.get("package", "gutenprint")
+    backend = PKG_BACKENDS.get(_pkg_backend() or "")
+    if backend is None:
+        raise RuntimeError("no supported package manager")
+    pkgs = backend["pkgs"].get(kind)
     if not pkgs:
         raise ValueError("package")
-    r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", *pkgs], capture_output=True, text=True)
+    r = subprocess.run(backend["cmd"] + pkgs, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("install:" + (r.stderr.strip().splitlines() or [""])[-1])
     return {}

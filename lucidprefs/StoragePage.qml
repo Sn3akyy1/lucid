@@ -114,7 +114,7 @@ Column {
     })
     readonly property var items: Storage.cleanup ? Storage.cleanup.items : []
     readonly property var systemItems: page.items.filter((it) => {
-        return ["pacman", "orphans", "journal", "coredumps", "flatpak"].indexOf(it.id) >= 0 && it.size >= 1048576;
+        return ["pacman", "apt", "orphans", "apt-orphans", "journal", "coredumps", "flatpak"].indexOf(it.id) >= 0 && it.size >= 1048576;
     }).sort((a, b) => {
         return b.size - a.size;
     })
@@ -235,6 +235,28 @@ Column {
             "ask": I18n.tr("Clean the package cache?"),
             "askBody": I18n.tr("pacman -Sc runs as root and keeps only the packages you have installed. Downgrading to an older version would mean downloading it again.")
         };
+
+        if (it.id === "apt")
+            return {
+            "title": I18n.tr("Package downloads"),
+            "body": I18n.tr("apt keeps every package it downloads in /var/cache/apt/archives. %1 across %2. Software you have installed is not touched. Asks for your password.", Storage.size(it.size), page.count(it.count, I18n.tr("download"), I18n.tr("downloads"))),
+            "verb": I18n.tr("Clean"),
+            "ask": I18n.tr("Clean the package cache?"),
+            "askBody": I18n.tr("apt-get clean empties /var/cache/apt/archives. Installed software is not touched; a package needed again is simply downloaded once more.")
+        };
+
+        if (it.id === "apt-orphans") {
+            var names = (it.names || []).map((x) => {
+                return x.n;
+            });
+            return {
+                "title": I18n.tr("Unused dependencies"),
+                "body": I18n.tr("%1 installed for something that is gone: %2. Asks for your password.", page.count(it.count, I18n.tr("package was"), I18n.tr("packages were")), page.listOf(names, 3)),
+                "verb": I18n.tr("Remove"),
+                "ask": I18n.tr("Remove %1?", page.count(it.count, "package", "packages")),
+                "askBody": I18n.tr("apt-get --purge autoremove removes %1. Each was pulled in by something no longer installed. If you use one of them directly, install it on purpose first.", page.listOf(names, 24))
+            };
+        }
 
         if (it.id === "orphans") {
             var names = (it.names || []).map((x) => {

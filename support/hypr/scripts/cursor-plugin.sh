@@ -74,7 +74,7 @@ build() {
     for c in git make g++ pkg-config; do
         command -v "$c" >/dev/null 2>&1 || missing+=("$c")
     done
-    (( ${#missing[@]} == 0 )) || die "needs ${missing[*]} (pacman -S --needed base-devel git)"
+    (( ${#missing[@]} == 0 )) || die "needs ${missing[*]} (arch: pacman -S --needed base-devel git; debian: apt install build-essential pkg-config git)"
     version_h >/dev/null || die "Hyprland's headers are not installed (no pkg-config entry for hyprland)"
 
     # not a local: the trap runs after this function has returned

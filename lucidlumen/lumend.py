@@ -698,7 +698,7 @@ class Lumen:
 
     # never walked: the kernel's own trees, and caches nobody looks for files in
     SKIP_ROOTS = ("/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/var/cache", "/var/lib/pacman/sync",
-                  "/lost+found", "/snap")
+                  "/var/lib/apt/lists", "/lost+found", "/snap")
 
     def search_walk(self, v, gen, root, query, hidden):
         glob = any(c in query for c in "*?[")

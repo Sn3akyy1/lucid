@@ -24,7 +24,7 @@ The shell, its own apps, its own icons, pointer and login screen, all coloured b
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/LICENSE-MIT-80CBC4?style=for-the-badge&labelColor=00363A"></a>
 </p>
 <p>
-  <img alt="Arch Linux" src="https://img.shields.io/badge/ARCH%20LINUX-80D4DC?style=for-the-badge&logo=archlinux&logoColor=00363A">
+  <img alt="Arch Linux or Debian-based" src="https://img.shields.io/badge/ARCH%20%2F%20DEBIAN-80D4DC?style=for-the-badge&logo=archlinux&logoColor=00363A">
   <img alt="Hyprland" src="https://img.shields.io/badge/HYPRLAND%200.55%2B-80CBC4?style=for-the-badge&labelColor=00363A">
   <a href="https://quickshell.org"><img alt="Built on Quickshell" src="https://img.shields.io/badge/BUILT%20ON-QUICKSHELL-B7C7EA?style=for-the-badge&labelColor=00363A"></a>
   <a href="https://sn3akyy1.github.io/lucid/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-SN3AKYY1.GITHUB.IO%2FLUCID-00F0FF?style=for-the-badge&labelColor=00363A"></a>
@@ -126,8 +126,9 @@ Google Sans Flex, built in
 
 ## Install
 
-Lucid needs **Arch Linux** and **Hyprland 0.55 or newer** (the installer brings
-Hyprland if it is missing), and installs to `~/.config/quickshell`:
+Lucid needs **Arch Linux** or a **Debian-based distro** (anything with `apt`:
+Debian, Ubuntu, Kali, Mint, …) and **Hyprland 0.55 or newer** (the installer
+brings Hyprland if it is missing), and installs to `~/.config/quickshell`:
 
 ```sh
 git clone https://github.com/Sn3akyy1/lucid.git
@@ -149,10 +150,13 @@ that is what your colours come from.
 
 1. **Checks your system** and refuses to start anything it cannot finish,
    rather than leaving you half-installed.
-2. **Installs dependencies** through `paru` or `yay` when there is one, `pacman`
-   otherwise. It lists everything and asks first; say no and it carries on,
-   naming the features that won't work. This includes the apps the dock ships
-   pinned, several GB and mostly from the AUR (`--no-apps` skips them).
+2. **Installs dependencies** through `paru` or `yay` when there is one,
+   `pacman` on Arch, `apt` on Debian-based distros — the package names are
+   translated automatically, and whatever a Debian archive does not carry is
+   named rather than guessed at. It lists everything and asks first; say no
+   and it carries on, naming the features that won't work. This includes the
+   apps the dock ships pinned, several GB and mostly from the AUR on Arch
+   (`--no-apps` skips them; on Debian only what the archive has is offered).
 3. **Copies the shell** to `~/.config/quickshell`, moving an existing one to
    `~/.config/quickshell.backup-<timestamp>` first, and carries your settings,
    pins, reminders and keys forward. Lumen and Lens come with it: Lumen opens
@@ -754,6 +758,10 @@ Lumen and Lens run as their own processes with launchers of their own:
 
 **Required:** `hyprland` · `quickshell` · `qt6-5compat` · `qt6-declarative` ·
 `qt6-multimedia` · `qt6-webengine` (Qt's PDF module, which Lumen's window needs)
+
+The names above are Arch's; on Debian-based distros the installer resolves
+each one to its `apt` counterpart (Qt's QML modules are separate `qml6-module-*`
+packages there) and reports whatever the archive does not carry.
 
 **Per feature**, where a missing one breaks only its own feature:
 

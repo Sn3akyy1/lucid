@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lucid installer — Arch Linux + Hyprland
+# Lucid installer — Arch Linux or a Debian-based distro, on Hyprland
 #
 # installs dependencies, places the shell at ~/.config/quickshell, and sets up
 # the full bundle: the Hyprland config (binds, window rules, blur, autostart),
@@ -10,6 +10,8 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# pipx and cargo land tools in ~/.local/bin; a non-login shell may not have it
+export PATH="$HOME/.local/bin:$PATH"
 # the VERSION file ships inside the shell tree, so the installed copy can tell
 # the update check which version it is. bump it to cut a release
 VERSION="unknown"
@@ -50,6 +52,8 @@ die()  { printf '%s error:%s %s\n' "$red" "$r" "$*" >&2; exit 1; }
 usage() {
     cat <<EOF
 ${b}Lucid $VERSION installer${r}
+
+  Arch Linux (pacman/AUR) and Debian-based distros (apt) are supported.
 
   ./install.sh [options]
 
@@ -130,6 +134,12 @@ remember() {
     grep -qs "^$1=" "$BEFORE" || printf '%s=%s\n' "$1" "$2" >> "$BEFORE"
 }
 
+# ------------------------------------------------------- package managers
+
+# distro detection, name mapping, install helpers and the source-build
+# fallbacks live in the sourced package layer
+. "$SRC/support/install/pkg.sh"
+
 # ---------------------------------------------------------------------- gui
 
 # the window (installer.qml) runs this same script through lucidupdate/updater.py,
@@ -138,17 +148,17 @@ if [[ $WITH_GUI -eq 1 ]]; then
     if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
         warn "no Wayland session here, so the install carries on in the terminal"
     else
-        [[ -f /etc/arch-release ]] || die "this installer is Arch-only. see the README for a manual install."
+        [[ -n "$DISTRO" ]] || die "this installer supports Arch Linux and Debian-based distros. see the README for a manual install."
         [[ $EUID -ne 0 ]] || die "don't run this as root — it installs into your home directory"
-        GUI_PKGS=(quickshell qt6-5compat qt6-declarative qt6-multimedia qt6-imageformats python)
+        read -ra GUI_PKGS <<< "$(pkg_gui_packages)"
         missing=()
         for p in "${GUI_PKGS[@]}"; do
-            pacman -Q "$p" &>/dev/null || missing+=("$p")
+            pkg_installed "$p" || missing+=("$p")
         done
         if [[ ${#missing[@]} -gt 0 ]]; then
             step "Installing what the installer window needs"
             say "  ${missing[*]}"
-            sudo pacman -S --needed "${missing[@]}" || die "could not install ${missing[*]}"
+            pkg_install "${missing[@]}" || die "could not install ${missing[*]}"
         fi
         say "  opening the installer window (./install.sh --terminal stays here)"
         LUCID_INSTALL_ARGS="${GUI_ARGS[*]}" exec qs -p "$SRC/installer.qml"
@@ -159,18 +169,9 @@ fi
 
 step "Checking the system"
 
-[[ -f /etc/arch-release ]] || die "this installer is Arch-only. see the README for a manual install."
-command -v pacman &>/dev/null || die "pacman not found"
 [[ $EUID -ne 0 ]] || die "don't run this as root — it installs into your home directory"
 [[ -f "$SRC/shell.qml" ]] || die "run this from inside the Lucid repo (no shell.qml next to install.sh)"
-
-AUR=""
-for helper in paru yay; do
-    command -v "$helper" &>/dev/null && { AUR="$helper"; break; }
-done
-
-say "  arch linux      ${grn}ok${r}"
-say "  aur helper      ${AUR:-${ylw}none${r}}"
+pkg_preflight
 say "  install target  $SHELL_DIR"
 say "  theming layer   $([[ $WITH_THEMING -eq 1 ]] && echo yes || echo 'no (--no-theming)')"
 say "  hyprland config $([[ $WITH_HYPR   -eq 1 ]] && echo yes || echo 'no (--no-hypr)')"
@@ -179,258 +180,9 @@ say "  wallpapers      $([[ $WITH_WALLPAPERS -eq 1 ]] && echo yes || echo 'no (-
 
 # ------------------------------------------------------------- dependencies
 
-# required — the shell will not start or will visibly break without these.
-# qt6-webengine is here for the qt pdf module it carries: lumen's preview pane
-# imports it, and a window with an import it can't resolve doesn't load at all,
-# which would take SUPER+E and every app's file dialog with it
-PKG_REQUIRED=(hyprland quickshell qt6-5compat qt6-declarative qt6-multimedia qt6-webengine)
-# each of these backs one feature; missing ones degrade that feature only
-PKG_FEATURES=(
-    matugen jq imagemagick
-    # importing a colour scheme from a git url clones it (add-theme.py)
-    git
-    networkmanager qrencode bluez bluez-utils bluez-obex
-    kdeconnect sshfs python-gobject
-    libpulse wireplumber brightnessctl upower hypridle hyprsunset
-    grim wf-recorder ffmpeg wl-clipboard wtype cliphist
-    tesseract tesseract-data-eng hyprpicker
-    python-pillow python-numpy python-fonttools
-    cava songrec curl libnotify awww fastfetch
-    python-pywal noto-fonts-emoji
-    # subscribed calendars: the repeats and time zones inside .ics files
-    python-dateutil
-    # the shell is the session's own polkit agent; polkitd and its setuid
-    # helper are the backend it drives
-    xdg-utils zenity polkit
-    # the accounts page reads and writes users through this, and asks the
-    # shell's polkit dialog whenever a change needs an administrator
-    accountsservice
-    # the environment page writes the desktop's appearance through these, and
-    # the file chooser kde connect sends files with comes from the gtk portal.
-    # librsvg renders a cursor theme again when its shadow is turned off, and
-    # draws lucid's own pointer (bibata modern in the palette) through python-cairo
-    gsettings-desktop-schemas qt6ct xdg-desktop-portal-gtk librsvg python-cairo
-    # sharing the screen (browsers, Discord, OBS) goes through Hyprland's own portal
-    xdg-desktop-portal-hyprland
-    # the launcher's $ mode runs a command in the user's terminal through this
-    xdg-terminal-exec
-    # the camera on/off toast hears /dev/video* opened and closed through this
-    inotify-tools
-    # the Sound page's Left/Right test: pw-play, and the voice that names each side
-    pipewire-audio sound-theme-freedesktop
-    # the Storage page: a drive's health, and mounting or ejecting one
-    smartmontools udisks2
-    # the desktop icons: video and music thumbnails, and the drives and trash they show
-    ffmpegthumbnailer gvfs
-    # lumen's network drives past sftp and ftp, which gvfs reaches alone: windows
-    # shares and most nas drives, nfs, webdav and the computers nearby (through
-    # avahi), and windows computers nearby
-    gvfs-smb gvfs-nfs gvfs-dnssd gvfs-wsdd
-    # pictures: qt draws webp, tiff, tga and icns through its image plugins and
-    # avif through kde's, in lens, the photo widget and the what's new sheet.
-    # jpegtran and exiv2 let lens turn a jpeg without encoding it again
-    qt6-imageformats kimageformats libjpeg-turbo exiv2
-)
-# invoked by the shipped Hyprland binds and the Lucid look. without these the
-# config installs fine but its keys do nothing and the prompt renders as boxes.
-# the file manager is not among them: SUPER+E opens lumen, which is part of the
-# shell (lucidlumen/), and lumen is every app's file dialog too
-PKG_HYPR=(
-    kitty playerctl gnome-calculator
-    starship fish ttf-jetbrains-mono-nerd adw-gtk-theme papirus-icon-theme
-)
-# the dock's default pins. these are the apps Lucid ships pinned, so the dock
-# is not a row of blank letter tiles on a fresh install. --no-apps skips them.
-# order matches the dock; steam is filtered out below unless multilib is on
-PKG_DOCK=(
-    zen-browser-bin vscodium-bin vesktop
-    spotify proton-vpn-gtk-app steam
-)
-# a package already covered by an equivalent one the user chose themselves.
-# without this a re-run keeps trying to install vscodium-bin over vscodium
-declare -A PKG_ALTS=(
-    [vscodium-bin]="vscodium vscodium-git visual-studio-code-bin code"
-    [zen-browser-bin]="zen-browser zen-browser-avx2-bin"
-    [vesktop]="vesktop-bin discord"
-    [spotify]="spotify-launcher"
-    [ttf-jetbrains-mono-nerd]="nerd-fonts ttf-jetbrains-mono"
-    [adw-gtk-theme]="adw-gtk3 adw-gtk3-git"
-    [qt6ct]="qt6ct-kde"
-    [xdg-desktop-portal-gtk]="xdg-desktop-portal-gnome xdg-desktop-portal-kde"
-    [kimageformats]="qt6-avif-image-plugin"
-    [spicetify-cli]="spicetify-cli-git"
-)
-
-# a couple of the dock's AUR packages need something in place before the build
-# will even start. without this the package silently drops out of the install
-# with a warning, and the dock is left drawing a blank letter tile for it.
-SPOTIFY_KEY=E1096BCBFF6D418796DE78515384CE82BA52C83A
-aur_prepare() {
-    # the spotify PKGBUILD verifies its .deb against Spotify's own signing
-    # key. that key ships in nobody's keyring, so a fresh machine fails with
-    # "unknown public key" every time. import it first; the download server is
-    # the PKGBUILD's own, with a keyserver as the fallback
-    [[ "$1" == spotify ]] || return 0
-    gpg --list-keys "$SPOTIFY_KEY" &>/dev/null && return 0
-    say "  importing Spotify's package signing key"
-    if curl -sS https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.gpg 2>/dev/null \
-         | gpg --import - &>/dev/null; then
-        return 0
-    fi
-    gpg --keyserver keyserver.ubuntu.com --recv-keys "$SPOTIFY_KEY" &>/dev/null \
-        || warn "  could not import Spotify's signing key — the build may fail"
-}
-
-# true when the package, or anything standing in for it, is installed
-have_pkg() {
-    pacman -Qq "$1" &>/dev/null && return 0
-    local alt
-    for alt in ${PKG_ALTS[$1]:-}; do
-        pacman -Qq "$alt" &>/dev/null && return 0
-    done
-    return 1
-}
-
-# the vulkan drivers, 64 and 32-bit, for the gpus this machine actually has.
-# steam's are virtual dependencies, and --noconfirm settles each one with its
-# first provider: nvidia-utils and lib32-nvidia-utils. on an intel or amd box
-# with no 32-bit driver yet, that leaves the client and every 32-bit game
-# without vulkan, and nvidia's userspace on a machine with no nvidia card
-steam_drivers() {
-    local card vendor out="" seen=" " known=0
-    for card in /sys/class/drm/card*; do
-        [[ ${card##*/} =~ ^card[0-9]+$ && -r $card/device/vendor ]] || continue
-        vendor=$(< "$card/device/vendor")
-        [[ $seen == *" $vendor "* ]] && continue
-        seen+="$vendor "
-        case $vendor in
-            0x1002) out+=" vulkan-radeon lib32-vulkan-radeon" ;;
-            0x8086) out+=" vulkan-intel lib32-vulkan-intel" ;;
-            0x1af4) out+=" vulkan-virtio lib32-vulkan-virtio" ;;
-            # the 32-bit half has to match nvidia-utils, so it is named only
-            # beside that exact package; a legacy branch keeps its own, and
-            # with no proprietary driver at all the card runs nouveau
-            0x10de)
-                known=1
-                if pacman -Qq nvidia-utils &>/dev/null; then
-                    out+=" lib32-nvidia-utils"
-                elif [[ ! -r /proc/driver/nvidia/version ]]; then
-                    out+=" vulkan-nouveau lib32-vulkan-nouveau"
-                fi ;;
-        esac
-    done
-    # a vm or anything unrecognised gets the software driver, never nvidia's
-    [[ -n $out || $known -eq 1 ]] || out=" vulkan-swrast lib32-vulkan-swrast"
-    printf '%s\n' "${out# }"
-}
-
-missing=()
-DEPS_OK=1
-
 step "Resolving dependencies"
 
-# a never-synced pacman database makes every -Si lookup fail, so real repo
-# packages get misread as AUR and nothing installs. check against a package
-# that is guaranteed present rather than trusting the db exists.
-if ! pacman -Si bash &>/dev/null; then
-    warn "your pacman database is empty or stale — package lookups will fail."
-    warn "run this first, then re-run the installer:"
-    warn "    sudo pacman -Syu"
-    if ! ask "  Continue anyway (dependencies will likely be skipped)?"; then
-        die "stopped. run 'sudo pacman -Syu' and try again."
-    fi
-fi
-
-WANTED=("${PKG_REQUIRED[@]}" "${PKG_FEATURES[@]}")
-[[ $WITH_HYPR -eq 1 || $WITH_LOOK -eq 1 ]] && WANTED+=("${PKG_HYPR[@]}")
-
-if [[ $WITH_APPS -eq 1 ]]; then
-    for p in "${PKG_DOCK[@]}"; do
-        # steam lives in multilib. with that repo off the lookup fails, the
-        # name gets misread as an AUR package and the build fails much later
-        if [[ "$p" == steam ]] && ! grep -q '^\[multilib\]' /etc/pacman.conf 2>/dev/null; then
-            say "  ${dim}skipping steam — the multilib repo is not enabled${r}"
-            continue
-        fi
-        WANTED+=("$p")
-    done
-fi
-
-# lucid's spotify theme is a spicetify one, and the look puts it on: with
-# spotify coming or already here, spicetify comes with it. one installed by its
-# own script (into ~/.spicetify) counts
-if [[ $WITH_LOOK -eq 1 ]] && ! command -v spicetify &>/dev/null && [[ ! -x "$HOME/.spicetify/spicetify" ]] \
-    && { [[ " ${WANTED[*]} " == *" spotify "* ]] || have_pkg spotify; }; then
-    WANTED+=(spicetify-cli)
-fi
-
-# named in the same transaction as steam, so pacman never has to pick. a re-run
-# adds what an earlier install left out (its only 32-bit driver nvidia's)
-if [[ " ${WANTED[*]} " == *" steam "* ]]; then
-    read -ra STEAM_DRIVERS <<< "$(steam_drivers)"
-    WANTED+=("${STEAM_DRIVERS[@]}")
-fi
-
-for p in "${WANTED[@]}"; do
-    have_pkg "$p" || missing+=("$p")
-done
-
-if [[ ${#missing[@]} -eq 0 ]]; then
-    say "  everything is already installed"
-elif [[ $SKIP_DEPS -eq 1 ]]; then
-    DEPS_OK=0
-    say "  ${ylw}missing (--skip-deps, not installing):${r}"
-    printf '    %s\n' "${missing[@]}"
-else
-    # split by what the configured repos actually carry, so one unresolvable
-    # name can never take the whole batch down with it
-    from_repo=(); from_aur=()
-    for p in "${missing[@]}"; do
-        if pacman -Si "$p" &>/dev/null; then from_repo+=("$p"); else from_aur+=("$p"); fi
-    done
-
-    [[ ${#from_repo[@]} -gt 0 ]] && say "  from the repos: ${from_repo[*]}"
-    [[ ${#from_aur[@]}  -gt 0 ]] && say "  not in your repos, will try the aur: ${from_aur[*]}"
-
-    # the dock apps are the bulk of the download and the part people are most
-    # likely to want out of, so name them rather than burying them in the list
-    dock_missing=()
-    for p in "${PKG_DOCK[@]}"; do
-        for m in "${missing[@]}"; do [[ "$m" == "$p" ]] && dock_missing+=("$p") && break; done
-    done
-    if (( ${#dock_missing[@]} )); then
-        say "  ${dim}of those, the dock's default apps: ${dock_missing[*]}${r}"
-        say "  ${dim}(several GB, mostly from the aur — pass --no-apps to skip them)${r}"
-    fi
-
-    if ask "  install these now?"; then
-        if [[ ${#from_repo[@]} -gt 0 ]]; then
-            if sudo pacman -S --needed --noconfirm "${from_repo[@]}"; then
-                say "  repo packages installed"
-            else
-                DEPS_OK=0
-                warn "some repo packages failed to install — continuing anyway"
-            fi
-        fi
-        if [[ ${#from_aur[@]} -gt 0 ]]; then
-            if [[ -n "$AUR" ]]; then
-                # one at a time: a single bad name shouldn't block the rest
-                for p in "${from_aur[@]}"; do
-                    aur_prepare "$p"
-                    "$AUR" -S --needed --noconfirm "$p" || {
-                        DEPS_OK=0; warn "could not install $p"
-                    }
-                done
-            else
-                DEPS_OK=0
-                warn "no AUR helper (paru/yay) — install manually: ${from_aur[*]}"
-            fi
-        fi
-    else
-        DEPS_OK=0
-        warn "skipping. features backed by the missing packages will not work."
-    fi
-fi
+pkg_install_wanted "$WITH_HYPR" "$WITH_LOOK" "$WITH_APPS"
 
 # --------------------------------------------------------------- the shell
 
@@ -878,14 +630,14 @@ setup_cursor_plugin() {
 
     # the plugin's makefile, and the clone before it
     local need=() p
-    { command -v make && command -v g++ && command -v pkg-config; } &>/dev/null || need+=(base-devel)
-    command -v git &>/dev/null || need+=(git)
+    pkg_plugin_build_deps
+    need=("${PLUGIN_NEEDS[@]}")
     if (( ${#need[@]} )); then
         if [[ $SKIP_DEPS -eq 1 ]]; then
             warn "  the cursor plugin needs ${need[*]} (--skip-deps, not installing)"
             return 0
         fi
-        sudo pacman -S --needed --noconfirm "${need[@]}" || {
+        pkg_install "${need[@]}" || {
             warn "  could not install ${need[*]} — the cursor plugin is left out"
             return 0
         }
@@ -1291,7 +1043,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         if [[ $SDDM_CURRENT -eq 1 || $ASSUME_YES -eq 0 ]] \
             && ask "  Make SDDM your login screen${DM_NAME:+ instead of $DM_NAME}, with Lucid's theme? (from the next restart)"; then
             # enable -f takes over the display-manager alias; the running one is left alone
-            if sudo pacman -S --needed --noconfirm sddm && sudo systemctl enable -f sddm.service \
+            if pkg_install sddm && sudo systemctl enable -f sddm.service \
                 && { [[ ${#EXTRA_DM[@]} -eq 0 ]] || sudo systemctl disable "${EXTRA_DM[@]}"; }; then
                 SDDM_SWITCH=1
                 SDDM_CURRENT=1
@@ -1312,7 +1064,14 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         # a fingerprint at the login screen needs two lines in sddm's pam
         # service, so it is asked for once and then kept on every re-run
         SDDM_FINGER=()
-        if [[ -e /usr/lib/security/pam_fprintd.so ]]; then
+        # pam modules live in different places per distro: /usr/lib/security
+        # on arch, the multiarch dir on debian
+        FPRINTD_PAM=0
+        for d in /usr/lib/security /usr/lib64/security /lib/security /lib64/security \
+                 /usr/lib/x86_64-linux-gnu/security /lib/x86_64-linux-gnu/security; do
+            [[ -e "$d/pam_fprintd.so" ]] && { FPRINTD_PAM=1; break; }
+        done
+        if [[ $FPRINTD_PAM -eq 1 ]]; then
             if grep -q '^# >>> lucid: fingerprint login' /etc/pam.d/sddm 2>/dev/null; then
                 SDDM_FINGER=(--fingerprint)
             elif ask "  Let the login screen take a fingerprint too? (two lines in /etc/pam.d/sddm, backed up first)"; then
@@ -1917,7 +1676,7 @@ TRAPWINCH() { zle && { zle reset-prompt; zle -R } }'    zsh
 
         # the prompt and kitty.conf are drawn with nerd font glyphs; without
         # the font every segment renders as a replacement box
-        fc-list 2>/dev/null | grep -i 'JetBrainsMono Nerd Font' >/dev/null \
+        fc-list 2>/dev/null | grep -i 'nerd font' >/dev/null \
             || warn "  JetBrainsMono Nerd Font is missing — the prompt will show boxes"
 
         # fastfetch - its keys, title and logo are ANSI 32 (color2), which
