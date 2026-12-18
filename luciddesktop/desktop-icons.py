@@ -504,8 +504,9 @@ def slot_for(item):
     if top == "font" or "font" in mime:
         return "font"
     if mime.startswith("application/") and any(h in mime for h in ARCHIVE_HINTS):
-        # pacman's own packages are zstd tarballs with a name to say so
-        return "package" if item["name"].endswith((".pkg.tar.zst", ".pkg.tar.xz")) else "archive"
+        # pacman's own packages are zstd tarballs with a name to say so, and
+        # debian's are .deb files
+        return "package" if item["name"].endswith((".pkg.tar.zst", ".pkg.tar.xz", ".deb")) else "archive"
     if mime.startswith(CODE_HINTS):
         return "code"
     if mime and Gio.content_type_is_a(mime, "text/plain"):

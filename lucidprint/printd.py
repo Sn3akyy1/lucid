@@ -749,15 +749,24 @@ def op_drivers(req):
 # what the window offers to install. cups comes with pycups, which this reads
 # it through, and cups-pk-helper, which asks polkit for the admin side
 PACKAGES = {"gutenprint": ["gutenprint"], "sane": ["sane"], "cups": ["cups", "python-pycups", "cups-pk-helper"]}
+# the same three on debian, where the names differ
+APT_PACKAGES = {"gutenprint": ["printer-driver-gutenprint"], "sane": ["sane-utils"],
+                "cups": ["cups", "python3-cups", "cups-pk-helper"]}
 
 
 def op_install_driver(req):
-    # shortcut: arch only (lucid's installer is pacman too); other package
-    # managers would need their own line here
-    pkgs = PACKAGES.get(req.get("package", "gutenprint"))
+    kind = req.get("package", "gutenprint")
+    if os.path.exists("/etc/arch-release") or subprocess.run(["which", "pacman"], capture_output=True).returncode == 0:
+        pkgs = PACKAGES.get(kind)
+        cmd = ["pkexec", "pacman", "-S", "--needed", "--noconfirm"]
+    elif subprocess.run(["which", "apt-get"], capture_output=True).returncode == 0:
+        pkgs = APT_PACKAGES.get(kind)
+        cmd = ["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y"]
+    else:
+        raise RuntimeError("no supported package manager")
     if not pkgs:
         raise ValueError("package")
-    r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", *pkgs], capture_output=True, text=True)
+    r = subprocess.run(cmd + pkgs, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("install:" + (r.stderr.strip().splitlines() or [""])[-1])
     return {}

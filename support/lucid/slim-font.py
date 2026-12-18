@@ -28,7 +28,7 @@ def main() -> int:
         from fontTools.ttLib import TTFont
         from fontTools.varLib import instancer
     except ImportError:
-        print("needs fonttools: pacman -S python-fonttools", file=sys.stderr)
+        print("needs fonttools: pacman -S python-fonttools / apt install python3-fonttools", file=sys.stderr)
         return 1
 
     args = sys.argv[1:]
