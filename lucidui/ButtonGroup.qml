@@ -1,8 +1,9 @@
 import QtQuick
 import qs
 
-// m3 expressive connected button group. members sit 2px apart with tight inner
-// corners; the selected one fills and rounds fully, and squeezes under press
+// m3 expressive button group. members sit 2px apart, round at rest; the
+// selected one fills and squares off as a checked Button does, and squeezes
+// under press
 Item {
     id: grp
 
@@ -18,7 +19,8 @@ Item {
 
     readonly property int h: grp.size === "xs" ? Theme.dp(30) : (grp.size === "m" ? Theme.dp(48) : Theme.dp(36))
     readonly property int gap: Theme.dp(2)
-    readonly property real inner: grp.size === "m" ? Theme.dp(8) : Theme.dp(6)
+    // the selected member's corners, a checked Button's
+    readonly property real square: grp.size === "m" ? Theme.rad(16) : Theme.rad(12)
 
     implicitHeight: grp.h
     implicitWidth: {
@@ -72,14 +74,10 @@ Item {
                 id: seg
 
                 required property var modelData
-                required property int index
 
                 readonly property bool on: grp.current === seg.modelData.key
-                readonly property bool first: seg.index === 0
-                readonly property bool last: seg.index === rep.count - 1
                 readonly property real natural: lbl.implicitWidth + (seg.modelData.icon ? Theme.dp(26) : 0) + (grp.showCheck && seg.on ? Theme.dp(22) : 0) + Theme.dp(32)
-                readonly property real outer: Theme.pill(grp.h)
-                readonly property real press: area.pressed ? grp.inner * 0.6 : 0
+                readonly property real press: area.pressed ? grp.square * 0.3 : 0
 
                 width: !grp.equalWidth ? seg.natural : (grp.roomy ? (row.width - grp.gap * (rep.count - 1)) / Math.max(1, rep.count) : seg.natural - Theme.dp(32) + grp.squeezedPad)
                 height: grp.h
@@ -89,39 +87,9 @@ Item {
 
                     anchors.fill: parent
                     color: seg.on ? Theme.primary : Theme.surfaceHighest
-                    topLeftRadius: seg.on || seg.first ? seg.outer - seg.press : grp.inner
-                    bottomLeftRadius: seg.on || seg.first ? seg.outer - seg.press : grp.inner
-                    topRightRadius: seg.on || seg.last ? seg.outer - seg.press : grp.inner
-                    bottomRightRadius: seg.on || seg.last ? seg.outer - seg.press : grp.inner
+                    radius: (seg.on ? grp.square : Theme.pill(grp.h)) - seg.press
 
-                    Behavior on topLeftRadius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                    Behavior on bottomLeftRadius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                    Behavior on topRightRadius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                    Behavior on bottomRightRadius {
+                    Behavior on radius {
                         NumberAnimation {
                             duration: Theme.durFastSpatial
                             easing.type: Easing.Bezier
@@ -144,7 +112,7 @@ Item {
                 StateLayer {
                     id: area
 
-                    radius: Math.min(box.topLeftRadius, box.topRightRadius)
+                    radius: box.radius
                     tint: seg.on ? Theme.fgPrimary : Theme.text
                     onClicked: grp.picked(seg.modelData.key)
                 }

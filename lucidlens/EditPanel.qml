@@ -760,7 +760,7 @@ Rectangle {
 
                                     width: toolGrid.cw
                                     height: Theme.dp(64)
-                                    radius: tool.on ? Theme.radiusLg : Theme.radiusMd
+                                    radius: tool.on ? Theme.radiusMd : Theme.radiusLg
                                     color: tool.on ? Theme.secondaryContainer : Theme.surfaceHigh
 
                                     Column {

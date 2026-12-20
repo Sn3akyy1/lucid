@@ -514,7 +514,7 @@ Item {
 
                             width: (inside.width - 2 * sketch.tileGap) / 3
                             height: sketch.tileH
-                            radius: on ? height / 2 : Theme.shapeLg * sketch.fit
+                            radius: on ? Theme.shapeLg * sketch.fit : height / 2
                             color: on ? Theme.accent : Theme.bgTile
 
                             UI.Icon {

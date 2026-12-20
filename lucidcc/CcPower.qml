@@ -4,9 +4,9 @@ import qs
 import qs.lucidui
 
 // the power profile, picked in one tap: saver, balanced and, where the
-// machine has it, performance. its looks: a connected button group under the
-// one in use and what it does (buttons); the group alone, icons only (icons);
-// one row each with what it does (list)
+// machine has it, performance. its looks: a button group under the one in use
+// and what it does (buttons); the group alone, icons only (icons); one row
+// each with what it does (list)
 Item {
     id: pc
 
@@ -52,8 +52,8 @@ Item {
 
     }
 
-    // a connected group, as lucidui's ButtonGroup draws one but on the panel's
-    // glass: the outer ends round, the inner corners tight, the one in use a pill
+    // a button group, as lucidui's ButtonGroup draws one but on the panel's
+    // glass: each one round, the one in use squared off as a switched-on tile is
     Row {
         visible: !pc.listed
         y: pc.drop + pc.head
@@ -67,30 +67,14 @@ Item {
                 id: seg
 
                 required property int modelData
-                required property int index
                 readonly property bool on: Power.profile === seg.modelData
-                readonly property real outer: Theme.pill(height)
-                property real lead: seg.on || seg.index === 0 ? seg.outer : Theme.dp(8)
-                property real tail: seg.on || seg.index === pc.profiles.length - 1 ? seg.outer : Theme.dp(8)
 
                 width: (parent.width - parent.spacing * (pc.profiles.length - 1)) / Math.max(1, pc.profiles.length)
                 height: Theme.dp(48)
-                topLeftRadius: seg.lead
-                bottomLeftRadius: seg.lead
-                topRightRadius: seg.tail
-                bottomRightRadius: seg.tail
+                radius: seg.on ? Theme.shapeLg : Theme.pill(height)
                 color: seg.on ? Theme.primary : Theme.withBlur(Theme.surfaceHighest)
 
-                Behavior on lead {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveDefaultSpatial
-                    }
-
-                }
-
-                Behavior on tail {
+                Behavior on radius {
                     NumberAnimation {
                         duration: Theme.durFastSpatial
                         easing.type: Easing.Bezier
@@ -109,7 +93,7 @@ Item {
                 }
 
                 StateLayer {
-                    radius: Math.min(seg.lead, seg.tail)
+                    radius: seg.radius
                     tint: seg.on ? Theme.fgPrimary : Theme.text
                     onClicked: Power.set(seg.modelData)
                 }

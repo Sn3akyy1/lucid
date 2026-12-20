@@ -2,9 +2,9 @@ import QtQuick
 import qs
 import qs.lucidui
 
-// an m3 expressive connected button group, lucidui's ButtonGroup with room for
-// a tooltip: members 2dp apart with tight inner corners, the picked one fills
-// with primary and rounds right off
+// an m3 expressive button group, lucidui's ButtonGroup with room for a
+// tooltip: members 2dp apart and round, the picked one fills with primary and
+// squares off as a switched-on ShotButton does
 Row {
     id: grp
 
@@ -14,7 +14,8 @@ Row {
     property bool tipAbove: true
     property bool disabled: false
     readonly property int h: Theme.dp(40)
-    readonly property real inner: Theme.dp(6)
+    // the picked member's corners
+    readonly property real square: Theme.rad(12)
 
     signal picked(string key)
 
@@ -30,12 +31,8 @@ Row {
             id: seg
 
             required property var modelData
-            required property int index
             readonly property bool on: grp.current === seg.modelData.key
-            readonly property bool first: seg.index === 0
-            readonly property bool last: seg.index === rep.count - 1
-            readonly property real outer: grp.h / 2
-            readonly property real press: area.pressed ? grp.inner * 0.6 : 0
+            readonly property real press: area.pressed ? grp.square * 0.3 : 0
 
             width: seg.modelData.label ? Math.max(Theme.dp(52), lbl.implicitWidth + Theme.dp(28)) : Theme.dp(52)
             height: grp.h
@@ -45,39 +42,9 @@ Row {
 
                 anchors.fill: parent
                 color: seg.on ? Theme.primary : Theme.surfaceHighest
-                topLeftRadius: seg.on || seg.first ? seg.outer - seg.press : grp.inner
-                bottomLeftRadius: seg.on || seg.first ? seg.outer - seg.press : grp.inner
-                topRightRadius: seg.on || seg.last ? seg.outer - seg.press : grp.inner
-                bottomRightRadius: seg.on || seg.last ? seg.outer - seg.press : grp.inner
+                radius: (seg.on ? grp.square : grp.h / 2) - seg.press
 
-                Behavior on topLeftRadius {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveDefaultSpatial
-                    }
-
-                }
-
-                Behavior on bottomLeftRadius {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveDefaultSpatial
-                    }
-
-                }
-
-                Behavior on topRightRadius {
-                    NumberAnimation {
-                        duration: Theme.durFastSpatial
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveDefaultSpatial
-                    }
-
-                }
-
-                Behavior on bottomRightRadius {
+                Behavior on radius {
                     NumberAnimation {
                         duration: Theme.durFastSpatial
                         easing.type: Easing.Bezier
@@ -100,7 +67,7 @@ Row {
             StateLayer {
                 id: area
 
-                radius: Math.min(box.topLeftRadius, box.topRightRadius)
+                radius: box.radius
                 tint: seg.on ? Theme.fgPrimary : Theme.text
                 disabled: grp.disabled
                 onClicked: grp.picked(seg.modelData.key)

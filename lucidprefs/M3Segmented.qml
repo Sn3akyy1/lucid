@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.lucidui
 
-// m3 expressive connected button group: segments 2px apart, full-shape on the
-// group's outer edges, and the selected one filled with the primary colour
+// m3 expressive button group: segments 2px apart and full-shape, the selected
+// one filled with the primary colour and squared off as a checked button is
 Item {
     id: seg
 
@@ -60,13 +60,8 @@ Item {
             Item {
                 id: cell
 
-                required property int index
                 required property var modelData
                 readonly property bool selected: seg.current === cell.modelData.key
-                readonly property bool isFirst: cell.index === 0
-                readonly property bool isLast: cell.index === seg.options.length - 1
-                readonly property real outer: Theme.pill(seg.height)
-                readonly property real inner: cell.selected ? Theme.pill(seg.height) : Theme.shapeSm
                 readonly property real squeeze: area.pressed ? Theme.dp(4) : 0
                 // check and label at selected weight, so a pick never shifts widths
                 readonly property real content: Theme.dp(18) + Theme.dp(6) + probe.implicitWidth
@@ -89,40 +84,10 @@ Item {
                     id: box
 
                     anchors.fill: parent
-                    topLeftRadius: (cell.isFirst ? cell.outer : cell.inner) - cell.squeeze
-                    bottomLeftRadius: (cell.isFirst ? cell.outer : cell.inner) - cell.squeeze
-                    topRightRadius: (cell.isLast ? cell.outer : cell.inner) - cell.squeeze
-                    bottomRightRadius: (cell.isLast ? cell.outer : cell.inner) - cell.squeeze
+                    radius: (cell.selected ? Theme.shapeMd : Theme.pill(seg.height)) - cell.squeeze
                     color: cell.selected ? Theme.primary : seg.trackColor
 
-                    Behavior on topLeftRadius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                    Behavior on bottomLeftRadius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                    Behavior on topRightRadius {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                    Behavior on bottomRightRadius {
+                    Behavior on radius {
                         NumberAnimation {
                             duration: Theme.durFastSpatial
                             easing.type: Easing.Bezier
@@ -185,7 +150,7 @@ Item {
                 StateLayer {
                     id: area
 
-                    radius: Math.min(box.topLeftRadius, box.topRightRadius)
+                    radius: box.radius
                     tint: cell.selected ? Theme.fgPrimary : Theme.text
                     disabled: !seg.enabled
                     onClicked: {

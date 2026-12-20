@@ -2,9 +2,10 @@ import QtQuick
 import qs
 import qs.lucidui
 
-// a capture mode: an icon at rest, a labelled pill once it is the one in use.
-// the pill grows out of the icon on the spatial spring, so a switch reads as
-// the choice moving rather than two things blinking
+// a capture mode: an icon at rest; once it is the one in use, a labelled
+// container that squares off as a switched-on ShotButton does. it grows out of
+// the icon on the spatial spring, so a switch reads as the choice moving rather
+// than two things blinking
 Item {
     id: m
 
@@ -29,7 +30,7 @@ Item {
         id: box
 
         anchors.fill: parent
-        radius: height / 2
+        radius: m.selected ? Theme.rad(16) : height / 2
         color: m.selected ? m.activeFill : Theme.alpha(m.activeFill, 0)
 
         StateLayer {
@@ -40,6 +41,15 @@ Item {
             disabled: m.disabled
             onPressedChanged: squish.kick(area.pressed ? -0.1 : 0.08)
             onClicked: m.clicked()
+        }
+
+        Behavior on radius {
+            NumberAnimation {
+                duration: Theme.durDefaultSpatial
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.curveDefaultSpatial
+            }
+
         }
 
         Behavior on color {
