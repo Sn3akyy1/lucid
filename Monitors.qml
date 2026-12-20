@@ -759,13 +759,51 @@ Singleton {
     readonly property var shellPlacement: root.placementFor(Prefs.monitorShellScreen)
     // "*" puts a bar on every display instead of one somewhere
     readonly property bool barEverywhere: Prefs.monitorBarScreen === "*"
-    // the bar and dock may sit apart from the rest; empty follows the shell.
+    // the bar and dock may sit apart from the rest; empty follows the shell,
+    // and with nothing picked at all, the display they were on before a restart.
     // with a bar everywhere this is the one that speaks for the shell
-    readonly property var barPlacement: root.barEverywhere ? root.shellPlacement : (root.placementFor(Prefs.monitorBarScreen) || root.shellPlacement)
+    readonly property var barPlacement: root.barEverywhere ? root.shellPlacement : (root.placementFor(Prefs.monitorBarScreen) || root.shellPlacement || root.rememberedScreen("bar"))
     // with a bar on every display, only one of them turns into notification
     // popups: the shell's own display, or the one being worked on
     readonly property var popupScreen: root.shellPlacement || root.focusedScreen || root.mainScreen
-    readonly property var dockPlacement: root.placementFor(Prefs.monitorDockScreen) || root.shellPlacement
+    readonly property var dockPlacement: root.placementFor(Prefs.monitorDockScreen) || root.shellPlacement || root.rememberedScreen("dock")
+
+    // with no display picked, hyprland seats the bar and the dock on the one in
+    // focus. super+r restarts the shell, which would send them after the focus,
+    // so the display each lands on is kept for the session and a restart brings
+    // them back to it. a new login starts afresh, from the focus
+    readonly property string rememberedPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/lucid-surfaces-" + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "none") + ".json"
+    // what the file held as the shell came up. read once, so noting where a
+    // surface lands never moves it
+    property var rememberedAtStart: ({})
+    property var remembered: ({})
+
+    function rememberedScreen(which) {
+        return root.screenFor(root.rememberedAtStart[which] || "");
+    }
+
+    // "bar" | "dock", and the name of the display it is on
+    function rememberScreen(which, name) {
+        if (!name || root.remembered[which] === name)
+            return;
+
+        const next = Object.assign({}, root.remembered);
+        next[which] = name;
+        root.remembered = next;
+        rememberedFile.setText(JSON.stringify(next));
+    }
+
+    // read here, before any surface asks for its display: blockLoading makes
+    // text() wait for the file, where onLoaded comes only once hyprland has
+    // seated them on the focus
+    Component.onCompleted: {
+        try {
+            root.remembered = JSON.parse(rememberedFile.text()) || {};
+        } catch (e) {
+            root.remembered = {};
+        }
+        root.rememberedAtStart = root.remembered;
+    }
 
     // unplugging a display tears down the surfaces that were on it for good:
     // handing them a live screen is not enough, only a remap brings them back
@@ -1253,6 +1291,16 @@ Singleton {
             root.moduleInstalled = false;
             root.moduleProbed = true;
         }
+    }
+
+    // where the bar and dock were this session (rememberScreen), read in
+    // Component.onCompleted
+    FileView {
+        id: rememberedFile
+
+        path: root.rememberedPath
+        blockLoading: true
+        printErrors: false
     }
 
     property bool moduleInstalled: false

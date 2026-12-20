@@ -333,6 +333,11 @@ ShellRoot {
                 when: bar.modelData !== "" || Monitors.barPlacement !== null
             }
 
+            // the one bar's display, kept for the session so a restart of the
+            // shell brings it back there (Monitors.rememberScreen)
+            readonly property string shownOn: !Monitors.barEverywhere && bar.visible && bar.screen ? bar.screen.name : ""
+
+            onShownOnChanged: Monitors.rememberScreen("bar", bar.shownOn)
             visible: Prefs.loaded && bar.barUp && Monitors.surfacesUp
             property bool laidOut: false
             // stand-ins take room in edit mode, so this asks after the modules themselves
@@ -2162,7 +2167,13 @@ ShellRoot {
     Dock {
         id: dock
 
+        // its display while it is the dock rather than the launcher, kept for
+        // the session so a restart of the shell brings it back there
+        readonly property string shownOn: Prefs.dockOn && dock.visible && dock.screen ? dock.screen.name : ""
+
         osd: osdMod
+        onShownOnChanged: Monitors.rememberScreen("dock", dock.shownOn)
+        Component.onCompleted: Monitors.rememberScreen("dock", dock.shownOn)
     }
 
     // edit mode's toolbar and its sheet of options, over everything
