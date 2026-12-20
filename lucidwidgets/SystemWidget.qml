@@ -88,7 +88,7 @@ WidgetBody {
             "short": I18n.tr("Temp"),
             "icon": "thermostat",
             "value": Math.min(1, w.temp / 100),
-            "text": Units.deg(w.temp),
+            "text": Units.hwDeg(w.temp),
             "detail": w.temp > 80 ? I18n.tr("Running hot") : I18n.tr("CPU package")
         });
 
@@ -100,7 +100,7 @@ WidgetBody {
             "icon": "developer_board",
             "value": w.gpu,
             "text": Math.round(w.gpu * 100) + "%",
-            "detail": Sys.gpuTemp >= 0 ? Units.deg(Sys.gpuTemp) : ""
+            "detail": Sys.gpuTemp >= 0 ? Units.hwDeg(Sys.gpuTemp) : ""
         });
 
         return out;

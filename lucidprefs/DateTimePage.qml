@@ -291,7 +291,7 @@ Column {
         SettingRow {
             title: I18n.tr("Measurement system")
             resetKey: "units"
-            description: I18n.tr("°C and km/h, or °F and mph. For the weather in the bar, on the lock screen and in the widgets, and for the heat of the processor, graphics card and drives.")
+            description: I18n.tr("°C and km/h, or °F and mph. For the weather in the bar, on the lock screen and in the widgets, and for the heat of the processor, graphics card and drives, unless you set those below.")
 
             M3Segmented {
                 width: Theme.dp(200)
@@ -305,6 +305,31 @@ Column {
                 current: Prefs.units
                 onChosen: (k) => {
                     return Prefs.units = k;
+                }
+            }
+
+        }
+
+        SettingRow {
+            title: I18n.tr("Hardware temperatures")
+            resetKey: "hwTempUnit"
+            description: I18n.tr("The heat of the processor, graphics card and drives. Follow uses the measurement system above.")
+
+            M3Segmented {
+                width: Theme.dp(260)
+                options: [{
+                    "key": "follow",
+                    "label": I18n.tr("Follow")
+                }, {
+                    "key": "celsius",
+                    "label": "°C"
+                }, {
+                    "key": "fahrenheit",
+                    "label": "°F"
+                }]
+                current: Prefs.hwTempUnit
+                onChosen: (k) => {
+                    return Prefs.hwTempUnit = k;
                 }
             }
 
