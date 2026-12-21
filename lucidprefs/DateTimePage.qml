@@ -322,10 +322,10 @@ Column {
                     "label": I18n.tr("Follow")
                 }, {
                     "key": "celsius",
-                    "label": "°C"
+                    "label": "°C" // i18n-skip: a unit symbol
                 }, {
                     "key": "fahrenheit",
-                    "label": "°F"
+                    "label": "°F" // i18n-skip: a unit symbol
                 }]
                 current: Prefs.hwTempUnit
                 onChosen: (k) => {
