@@ -156,7 +156,7 @@ Item {
             page.showing = -1;
             nameField.text = "";
             page.win.toast(I18n.tr("Saved in %1").arg(m.saved[0].replace(/\/[^/]*$/, "").replace(/^.*\//, "")));
-            Qt.openUrlExternally("file://" + m.saved[0].replace(/\/[^/]*$/, ""));
+            Qt.openUrlExternally("file://" + encodeURI(m.saved[0].replace(/\/[^/]*$/, "")).replace(/#/g, "%23").replace(/\?/g, "%3F"));
         });
     }
 

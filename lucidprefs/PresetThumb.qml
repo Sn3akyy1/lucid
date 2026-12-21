@@ -42,7 +42,7 @@ ClippingRectangle {
 
         Image {
             anchors.fill: parent
-            source: thumb.wallpaper !== "" ? "file://" + thumb.wallpaper : ""
+            source: thumb.wallpaper !== "" ? "file://" + encodeURI(thumb.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

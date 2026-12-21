@@ -187,7 +187,7 @@ WidgetBody {
             y: -w.boardY / w.hostZoom
             width: w.boardW / w.hostZoom
             height: w.boardH / w.hostZoom
-            source: w.wallpaper === "" ? "" : "file://" + w.wallpaper
+            source: w.wallpaper === "" ? "" : "file://" + encodeURI(w.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F")
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             // it only ever gets blurred, so decoding a 4k wallpaper in full is
