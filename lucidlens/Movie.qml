@@ -31,6 +31,8 @@ Item {
     property real loopFrom: -1
     property real loopTo: -1
     property bool _started: false
+    // where the player was last, so a loop back to the start is told to mpris
+    property real _was: 0
 
     signal ended()
 
@@ -49,9 +51,38 @@ Item {
     }
 
     function seek(ms) {
-        player.setPosition(Math.max(0, Math.min(player.duration > 0 ? player.duration : ms, ms)));
+        var to = Math.max(0, Math.min(player.duration > 0 ? player.duration : ms, ms));
+        player.setPosition(to);
         movie.framed = true;
+        movie.report(to, true);
     }
+
+    // what mpris shows, while this is the player it shows
+    function report(at, seeked) {
+        var app = movie.win.app;
+        if (app.mediaMovie !== movie)
+            return ;
+
+        app.call("media", {
+            "active": true,
+            "playing": movie.playing,
+            "stopped": player.playbackState === MediaPlayer.StoppedState,
+            "position": at === undefined ? player.position : at,
+            "seeked": seeked === true,
+            "duration": player.duration,
+            "rate": player.playbackRate,
+            "volume": movie.prefs.muted ? 0 : movie.prefs.volume * movie.prefs.volume,
+            "path": movie.path
+        });
+    }
+
+    onPlayingChanged: {
+        if (movie.playing && player.hasAudio)
+            movie.win.app.mediaMovie = movie;
+
+        movie.report();
+    }
+    onDurationChanged: movie.report()
 
     function skip(ms) {
         movie.seek(player.position + ms);
@@ -64,6 +95,12 @@ Item {
     }
 
     Component.onDestruction: {
+        if (movie.win.app.mediaMovie === movie) {
+            movie.win.app.mediaMovie = null;
+            movie.win.app.call("media", {
+                "active": false
+            });
+        }
         var p = player.position, d = player.duration;
         var at = Object.assign({}, movie.win.positions);
         // near either end is a fresh start next time
@@ -80,6 +117,7 @@ Item {
         source: movie.win.app.uriOf(movie.path)
         videoOutput: out
         playbackRate: movie.win.rate
+        onPlaybackRateChanged: movie.report()
         // a slideshow moves on at the end, so it never loops one
         loops: movie.prefs.loopVideos && !movie.win.slideshow && movie.loopTo < 0 ? MediaPlayer.Infinite : 1
         onMediaStatusChanged: {
@@ -97,12 +135,18 @@ Item {
             }
         }
         onPositionChanged: {
+            if (player.position + 1000 < movie._was)
+                movie.report(player.position, true);
+
+            movie._was = player.position;
             if (!movie.framed && player.position > 0)
                 movie.framed = true;
 
             // the trim's span, round and round
-            if (movie.loopTo > 0 && !movie.scrubbing && movie.playing && player.position >= movie.loopTo)
+            if (movie.loopTo > 0 && !movie.scrubbing && movie.playing && player.position >= movie.loopTo) {
                 player.setPosition(movie.loopFrom);
+                movie.report(movie.loopFrom, true);
+            }
 
         }
 
@@ -110,6 +154,8 @@ Item {
             // a slider's middle should sound like half as loud, not like nearly all
             volume: movie.prefs.volume * movie.prefs.volume
             muted: movie.prefs.muted
+            onVolumeChanged: movie.report()
+            onMutedChanged: movie.report()
         }
 
     }
@@ -119,7 +165,39 @@ Item {
 
         anchors.fill: parent
         fillMode: VideoOutput.Stretch
-        visible: movie.framed
+        // sound alone keeps its cover (or card) on show
+        visible: movie.framed && player.hasVideo
+    }
+
+    Connections {
+        function onMediaEvent(ev) {
+            // meant for the one that was on show when it was pressed
+            if (ev.path !== movie.path)
+                return ;
+
+            if (ev.do === "toggle") {
+                movie.toggle();
+            } else if (ev.do === "play") {
+                movie.play();
+            } else if (ev.do === "pause") {
+                player.pause();
+            } else if (ev.do === "stop") {
+                player.stop();
+                movie.report(0);
+            } else if (ev.do === "seek") {
+                movie.seek(ev.ms);
+            } else if (ev.do === "next" || ev.do === "previous") {
+                movie.win.go(ev.do === "next" ? 1 : -1);
+            } else if (ev.do === "volume") {
+                movie.prefs.muted = false;
+                movie.prefs.volume = Math.sqrt(ev.v);
+            } else if (ev.do === "rate") {
+                movie.win.rate = ev.v;
+            }
+        }
+
+        target: movie.win.app
+        enabled: movie.win.app.mediaMovie === movie
     }
 
 }

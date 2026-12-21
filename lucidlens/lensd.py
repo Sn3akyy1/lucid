@@ -52,6 +52,8 @@ WRITABLE = {"png": "PNG", "jpg": "JPEG", "jpeg": "JPEG", "jpe": "JPEG", "jfif": 
 # videos: qt plays them; ffmpeg makes their stills, cuts them and turns them
 VIDEO_EXTS = {"mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "3g2", "ogv", "mts",
               "m2ts"}
+# music plays the same way, its cover art (or a plain card) standing in for the frames
+AUDIO_EXTS = {"mp3", "flac", "opus", "ogg", "oga", "m4a", "aac", "wav", "wma", "ape", "wv", "aiff", "aif"}
 # what the wallpaper script plays as a live wallpaper
 LIVE_EXTS = {"mp4", "webm", "mkv", "mov", "m4v"}
 # where which way is up is a note in the file, so a turn encodes nothing again
@@ -142,7 +144,39 @@ def to8(im):
 
 
 def is_video(path):
-    return ext_of(path) in VIDEO_EXTS
+    return ext_of(path) in VIDEO_EXTS or is_audio(path)
+
+
+def is_audio(path):
+    return ext_of(path) in AUDIO_EXTS
+
+
+def audio_card():
+    """what stands for a song without cover art: a plain card with a note on it"""
+    dest = os.path.join(CACHE, "decoded", "audio-card.png")
+    if not os.path.exists(dest):
+        from PIL import ImageDraw
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        im = Image.new("RGB", (1024, 1024), (38, 38, 44))
+        d = ImageDraw.Draw(im)
+        ink = (150, 150, 165)
+        d.ellipse((300, 610, 470, 740), fill=ink)
+        d.ellipse((560, 550, 730, 680), fill=ink)
+        d.rectangle((440, 300, 470, 680), fill=ink)
+        d.rectangle((700, 240, 730, 620), fill=ink)
+        d.polygon([(440, 300), (730, 240), (730, 320), (440, 380)], fill=ink)
+        # a folder's songs are decoded side by side, so each writes its own part
+        tmp = "%s.%d.part.png" % (dest, threading.get_ident())
+        im.save(tmp)
+        os.replace(tmp, dest)
+    return dest
+
+
+def audio_cover(path, dest):
+    """a song's embedded cover art into dest, or False when it has none"""
+    res = subprocess.run([FFMPEG, "-v", "error", "-y", "-i", path, "-an", "-frames:v", "1", "-q:v", "2", dest],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    return res.returncode == 0 and os.path.exists(dest) and os.path.getsize(dest) > 0
 
 
 def video_still(path, size):
@@ -151,12 +185,22 @@ def video_still(path, size):
     fd, tmp = tempfile.mkstemp(suffix=".png", dir=CACHE)
     os.close(fd)
     try:
+        if is_audio(path):
+            with Image.open(tmp if audio_cover(path, tmp) else audio_card()) as im:
+                im.load()
+                return im.copy()
         if THUMBNAILER:
             cmd = [THUMBNAILER, "-i", path, "-o", tmp, "-s", str(size), "-c", "png"]
         else:
             cmd = [FFMPEG, "-v", "error", "-y", "-ss", "1", "-i", path, "-frames:v", "1", "-vf",
                    "scale=%d:%d:force_original_aspect_ratio=decrease" % (size, size), tmp]
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=True)
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        if res.returncode != 0 or os.path.getsize(tmp) == 0:
+            if video_stream(probe(path)):
+                raise ValueError("no still")
+            with Image.open(audio_card()) as im:
+                im.load()
+                return im.copy()
         with Image.open(tmp) as im:
             im.load()
             return im.copy()
@@ -791,6 +835,7 @@ class Lens:
         self.videos = FFMPEG is not None and FFPROBE is not None
         # running cuts by job id, so one can be stopped
         self.jobs = {}
+        self.mpris = Mpris(self.poster)
 
     def handle(self, req):
         op = req.get("op", "")
@@ -808,6 +853,10 @@ class Lens:
                 res["id"] = rid
                 send(res)
 
+        if op == "media":
+            # on the main loop, where dbus is answered
+            self.mpris.update(req)
+            return
         if op in ("list", "hello", "unwatch", "thumbs"):
             run()
         else:
@@ -833,7 +882,7 @@ class Lens:
                 "lumen": os.path.realpath(lumen) if os.access(lumen, os.X_OK) else "",
                 "pictures": GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.join(HOME, "Pictures"),
                 "decodable": sorted(DECODE_EXTS & self.gdk), "qt": sorted(QT_EXTS),
-                "videos": sorted(VIDEO_EXTS) if self.videos else [], "live": sorted(LIVE_EXTS), "turnable": sorted(TURNABLE)}
+                "videos": sorted(VIDEO_EXTS | AUDIO_EXTS) if self.videos else [], "audio": sorted(AUDIO_EXTS), "live": sorted(LIVE_EXTS), "turnable": sorted(TURNABLE)}
 
     def tidy(self):
         """backups, pasted pictures and decoded copies go two weeks after they were
@@ -859,7 +908,7 @@ class Lens:
 
     def shows(self, name):
         e = ext_of(name)
-        return e in QT_EXTS or (e in DECODE_EXTS and e in self.gdk) or (e in VIDEO_EXTS and self.videos)
+        return e in QT_EXTS or (e in DECODE_EXTS and e in self.gdk) or (is_video(name) and self.videos)
 
     def entry(self, path, st=None):
         st = st or os.stat(path)
@@ -955,11 +1004,26 @@ class Lens:
         dest = os.path.join(CACHE, "decoded", key + ".jpg")
         if not os.path.exists(dest):
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            tmp = dest + ".part.jpg"
+            tmp = "%s.%d.part.jpg" % (dest, threading.get_ident())
+
+            def card():
+                # kept under dest, so a song with no cover runs ffmpeg once, not each time
+                with Image.open(audio_card()) as im:
+                    im.convert("RGB").save(tmp, "JPEG", quality=90)
+                os.replace(tmp, dest)
+                return dest
+            if is_audio(path):
+                if not audio_cover(path, tmp):
+                    return card()
+                os.replace(tmp, dest)
+                return dest
             res = subprocess.run([FFMPEG, "-v", "error", "-y", "-i", path, "-frames:v", "1", "-vf",
                                   "scale=trunc(iw*sar/2)*2:ih,setsar=1", "-q:v", "2", tmp],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=60)
             if res.returncode != 0 or not os.path.exists(tmp):
+                # sound only, in a video's container (a .webm off youtube)
+                if not video_stream(probe(path)):
+                    return card()
                 raise ValueError("There's no picture in it to show")
             os.replace(tmp, dest)
         return dest
@@ -1024,9 +1088,14 @@ class Lens:
     def video_info(self, path, st):
         out = {"path": path, "size": st.st_size, "mtime": int(st.st_mtime)}
         out.update(video_facts(probe(path)))
+        if is_audio(path) or "w" not in out:
+            out["audio"] = True
         # the tones and colours of its first frame
         try:
             with Image.open(self.poster(path, st)) as im:
+                # music's size is its cover's (or card's), read before draft shrinks it
+                if out.get("audio"):
+                    out["w"], out["h"] = im.size
                 im.draft("RGB", (640, 640))
                 hist, small = histogram(im.convert("RGB"))
             out["histogram"] = hist
@@ -1699,6 +1768,227 @@ class Lens:
         if res.returncode != 0:
             raise ValueError((res.stderr or "Couldn't send it").strip().splitlines()[-1])
         return {}
+
+
+# -- mpris: what is playing, for the bar, the lock screen and playerctl. qml tells
+# lensd what the player on show is doing; the bar's presses come back as "media" events
+
+MPRIS_NAME = "org.mpris.MediaPlayer2.lens"
+MPRIS_PATH = "/org/mpris/MediaPlayer2"
+MPRIS_XML = """<node>
+<interface name="org.mpris.MediaPlayer2">
+  <method name="Raise"/>
+  <method name="Quit"/>
+  <property name="CanQuit" type="b" access="read"/>
+  <property name="CanRaise" type="b" access="read"/>
+  <property name="HasTrackList" type="b" access="read"/>
+  <property name="Identity" type="s" access="read"/>
+  <property name="DesktopEntry" type="s" access="read"/>
+  <property name="SupportedUriSchemes" type="as" access="read"/>
+  <property name="SupportedMimeTypes" type="as" access="read"/>
+</interface>
+<interface name="org.mpris.MediaPlayer2.Player">
+  <method name="Next"/>
+  <method name="Previous"/>
+  <method name="Pause"/>
+  <method name="PlayPause"/>
+  <method name="Stop"/>
+  <method name="Play"/>
+  <method name="Seek"><arg direction="in" type="x" name="Offset"/></method>
+  <method name="SetPosition"><arg direction="in" type="o" name="TrackId"/><arg direction="in" type="x" name="Position"/></method>
+  <method name="OpenUri"><arg direction="in" type="s" name="Uri"/></method>
+  <signal name="Seeked"><arg type="x" name="Position"/></signal>
+  <property name="PlaybackStatus" type="s" access="read"/>
+  <property name="Rate" type="d" access="readwrite"/>
+  <property name="Metadata" type="a{sv}" access="read"/>
+  <property name="Volume" type="d" access="readwrite"/>
+  <property name="Position" type="x" access="read"/>
+  <property name="MinimumRate" type="d" access="read"/>
+  <property name="MaximumRate" type="d" access="read"/>
+  <property name="CanGoNext" type="b" access="read"/>
+  <property name="CanGoPrevious" type="b" access="read"/>
+  <property name="CanPlay" type="b" access="read"/>
+  <property name="CanPause" type="b" access="read"/>
+  <property name="CanSeek" type="b" access="read"/>
+  <property name="CanControl" type="b" access="read"/>
+</interface>
+</node>"""
+ROOT_IFACE = "org.mpris.MediaPlayer2"
+PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
+
+
+class Mpris:
+    def __init__(self, poster):
+        self.poster = poster
+        self.owner = 0
+        self.track = 0
+        self.playing = False
+        self.stopped = False
+        self.pos = 0
+        self.at = time.monotonic()
+        self.dur = 0
+        self.rate = 1.0
+        self.volume = 1.0
+        self.path = ""
+        self.meta = {}
+        self.tags = {}
+        try:
+            self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            for iface in Gio.DBusNodeInfo.new_for_xml(MPRIS_XML).interfaces:
+                self.bus.register_object(MPRIS_PATH, iface, self.method, self.prop, self.set_prop)
+        except GLib.Error as e:
+            sys.stderr.write("mpris: %s\n" % e.message)
+            self.bus = None
+
+    def now_us(self):
+        p = self.pos + ((time.monotonic() - self.at) * 1000 * self.rate if self.playing else 0)
+        return int(max(0, min(p, self.dur) if self.dur > 0 else p) * 1000)
+
+    def method(self, conn, sender, path, iface, name, params, inv):
+        do = {"Next": "next", "Previous": "previous", "Pause": "pause", "PlayPause": "toggle", "Stop": "stop",
+              "Play": "play"}.get(name)
+        if name == "Seek":
+            ms = self.now_us() / 1000 + params.unpack()[0] / 1000
+            # past the end is the next one, as the spec has it
+            if self.dur > 0 and ms > self.dur:
+                send({"ev": "media", "do": "next", "path": self.path})
+            else:
+                send({"ev": "media", "do": "seek", "ms": max(0, ms), "path": self.path})
+        elif name == "SetPosition":
+            track, us = params.unpack()
+            if track == self.trackid() and 0 <= us / 1000 <= self.dur:
+                send({"ev": "media", "do": "seek", "ms": us / 1000, "path": self.path})
+        elif name == "OpenUri":
+            f = Gio.File.new_for_uri(params.unpack()[0])
+            if not f.get_path() or not os.path.isfile(f.get_path()):
+                inv.return_dbus_error("org.freedesktop.DBus.Error.InvalidArgs", "Lens opens local files only")
+                return
+            subprocess.Popen([os.path.join(HERE, "lens"), f.get_path()], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        elif do:
+            send({"ev": "media", "do": do, "path": self.path})
+        inv.return_value(None)
+
+    def set_prop(self, conn, sender, path, iface, name, value):
+        v = value.unpack()
+        if name == "Volume":
+            send({"ev": "media", "do": "volume", "v": max(0.0, min(1.0, v)), "path": self.path})
+        elif name == "Rate" and v > 0:
+            send({"ev": "media", "do": "rate", "v": max(0.25, min(4.0, v)), "path": self.path})
+        return True
+
+    def trackid(self):
+        return "/org/lucid/lens/track/%d" % self.track
+
+    def props(self, iface):
+        if iface == ROOT_IFACE:
+            return {"CanQuit": GLib.Variant("b", False), "CanRaise": GLib.Variant("b", False),
+                    "HasTrackList": GLib.Variant("b", False), "Identity": GLib.Variant("s", "Lens"),
+                    "DesktopEntry": GLib.Variant("s", "lucid.lens"),
+                    "SupportedUriSchemes": GLib.Variant("as", ["file"]),
+                    "SupportedMimeTypes": GLib.Variant("as", [])}
+        yes = GLib.Variant("b", True)
+        status = "Playing" if self.playing else "Stopped" if self.stopped else "Paused"
+        return {"PlaybackStatus": GLib.Variant("s", status),
+                "Rate": GLib.Variant("d", self.rate), "Metadata": GLib.Variant("a{sv}", self.meta),
+                "Volume": GLib.Variant("d", self.volume), "Position": GLib.Variant("x", self.now_us()),
+                "MinimumRate": GLib.Variant("d", 0.25), "MaximumRate": GLib.Variant("d", 4.0),
+                "CanGoNext": yes, "CanGoPrevious": yes, "CanPlay": yes, "CanPause": yes, "CanSeek": yes,
+                "CanControl": yes}
+
+    def prop(self, conn, sender, path, iface, name):
+        return self.props(iface).get(name)
+
+    def changed(self, names):
+        if not self.bus or not self.owner:
+            return
+        allp = self.props(PLAYER_IFACE)
+        self.bus.emit_signal(None, MPRIS_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                             GLib.Variant("(sa{sv}as)", (PLAYER_IFACE, {n: allp[n] for n in names}, [])))
+
+    def update(self, req):
+        """called on the main loop with what qml says the player on show is doing"""
+        if not self.bus:
+            return
+        if not req.get("active"):
+            if self.owner:
+                Gio.bus_unown_name(self.owner)
+                self.owner = 0
+            self.path = ""
+            return
+        if not self.owner:
+            self.owner = Gio.bus_own_name_on_connection(self.bus, MPRIS_NAME, Gio.BusNameOwnerFlags.NONE, None, None)
+        was = self.now_us() / 1000
+        names = []
+        playing = req.get("playing") is True
+        stopped = req.get("stopped") is True
+        rate = float(req.get("rate") or 1.0)
+        volume = float(req.get("volume", 1.0))
+        if playing != self.playing or stopped != self.stopped:
+            names.append("PlaybackStatus")
+        if rate != self.rate:
+            names.append("Rate")
+        if volume != self.volume:
+            names.append("Volume")
+        pos = float(req.get("position") or 0)
+        self.stopped = stopped
+        self.playing, self.rate, self.volume, self.pos, self.at = playing, rate, volume, pos, time.monotonic()
+        dur = float(req.get("duration") or 0)
+        path = req.get("path") or ""
+        if path != self.path or dur != self.dur:
+            self.dur = dur
+            if path != self.path:
+                self.path = path
+                self.track += 1
+                self.tags = {}
+                self.meta = self.metadata(path, {})
+                threading.Thread(target=self.tag, args=(path, self.track), daemon=True).start()
+            else:
+                self.meta = self.metadata(path, self.tags)
+            names.append("Metadata")
+        elif req.get("seeked") is True or abs(pos - was) > 1500:
+            self.bus.emit_signal(None, MPRIS_PATH, PLAYER_IFACE, "Seeked", GLib.Variant("(x)", (self.now_us(),)))
+        if names:
+            self.changed(names)
+
+    def tag(self, path, track):
+        """the song's own title, artist, album and cover, read off the main loop"""
+        tags, art = {}, ""
+        try:
+            p = probe(path)
+            for src in [p.get("format", {}).get("tags") or {}] + [st.get("tags") or {} for st in p.get("streams", [])]:
+                for k, v in src.items():
+                    tags.setdefault(k.lower(), v)
+        except Exception:
+            pass
+        try:
+            art = self.poster(path, os.stat(path))
+        except Exception:
+            pass
+        tags["_art"] = art
+
+        def apply():
+            if track == self.track:
+                self.tags = tags
+                self.meta = self.metadata(path, tags)
+                self.changed(["Metadata"])
+            return False
+        GLib.idle_add(apply)
+
+    def metadata(self, path, tags):
+        title = tags.get("title") or os.path.splitext(os.path.basename(path))[0]
+        m = {"mpris:trackid": GLib.Variant("o", self.trackid()), "xesam:title": GLib.Variant("s", title),
+             "xesam:url": GLib.Variant("s", uri_of(path))}
+        if self.dur > 0:
+            m["mpris:length"] = GLib.Variant("x", int(self.dur * 1000))
+        artist = tags.get("artist") or tags.get("album_artist")
+        if artist:
+            m["xesam:artist"] = GLib.Variant("as", [artist])
+        if tags.get("album"):
+            m["xesam:album"] = GLib.Variant("s", tags["album"])
+        if tags.get("_art"):
+            m["mpris:artUrl"] = GLib.Variant("s", uri_of(tags["_art"]))
+        return m
 
 
 def main():

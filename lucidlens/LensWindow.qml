@@ -82,6 +82,8 @@ FloatingWindow {
     }
     readonly property bool canEdit: win.current !== null && !win.current.animated && !win.current.broken && !win.current.video
     readonly property bool isVideo: win.current !== null && win.current.video === true
+    // music, or a video's container with only sound in it: it plays, but has no frames to trim by
+    readonly property bool soundOnly: win.isVideo && ((win.app.caps.audio || []).indexOf(win.app.extOf(win.current.path)) >= 0 || (win.info !== null && win.info.path === win.current.path && win.info.audio === true))
     // a video turns by the note in it that says which way is up, where its kind has one
     readonly property bool canTurn: win.canEdit || (win.isVideo && !win.current.broken && win.app.turnableKind(win.current.path))
     // the original lens kept of the picture on show, from its details:
@@ -1377,7 +1379,7 @@ FloatingWindow {
     property real trimDone: 0
 
     function startTrim() {
-        if (!win.isVideo || win.current.broken)
+        if (!win.isVideo || win.soundOnly || win.current.broken)
             return ;
 
         win.stopSlideshow();
@@ -1582,7 +1584,7 @@ FloatingWindow {
             "label": I18n.tr("Rotate right"),
             "icon": "rotate_right",
             "hint": I18n.tr("R")
-        } : null, {
+        } : null, win.soundOnly ? null : {
             "id": "trim",
             "label": I18n.tr("Trim…"),
             "icon": "content_cut",

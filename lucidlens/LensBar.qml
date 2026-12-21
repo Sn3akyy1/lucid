@@ -24,7 +24,8 @@ Item {
             out.push((bar.win.index + 1) + " of " + bar.win.items.length);
 
         var i = bar.win.info;
-        if (i && i.w)
+        // music's size is its card's, not its own
+        if (i && i.w && !i.audio)
             out.push(i.w + " × " + i.h);
 
         if (i && i.video && i.duration > 0)
@@ -231,7 +232,7 @@ Item {
 
         // a video's one edit is a trim
         IconButton {
-            visible: !bar.editing && bar.win.isVideo
+            visible: !bar.editing && bar.win.isVideo && !bar.win.soundOnly
             icon: "content_cut"
             tooltip: I18n.tr("Trim (E)")
             checkable: true
