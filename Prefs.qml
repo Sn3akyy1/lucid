@@ -1537,6 +1537,7 @@ Singleton {
     property alias reminderSound: s.reminderSound
     property alias weekStartMonday: s.weekStartMonday
     property alias units: s.units
+    property alias hwTempUnit: s.hwTempUnit
     property alias launcherSearchEngine: s.launcherSearchEngine
     property alias launcherWebRow: s.launcherWebRow
     property alias launcherWindows: s.launcherWindows
@@ -2065,6 +2066,7 @@ Singleton {
         "reminderSound": true,
         "weekStartMonday": true,
         "units": "metric",
+        "hwTempUnit": "follow",
         "launcherSearchEngine": "duckduckgo",
         "launcherWebRow": true,
         "launcherWindows": true,
@@ -2881,6 +2883,7 @@ Singleton {
             property bool reminderSound: true
             property bool weekStartMonday: true
             property string units: "metric"
+            property string hwTempUnit: "follow"
             property string launcherSearchEngine: "duckduckgo"
             property bool launcherWebRow: true
             property bool launcherWindows: true

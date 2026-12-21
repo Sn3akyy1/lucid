@@ -730,7 +730,7 @@ Column {
                 readonly property string kind: driveRow.d.removable ? I18n.tr("Removable drive") : (driveRow.d.rota ? I18n.tr("Hard drive") : (driveRow.d.tran === "nvme" ? I18n.tr("NVMe SSD") : "SSD"))
 
                 title: driveRow.d.model || driveRow.d.name
-                description: [driveRow.kind, Storage.size(driveRow.d.size), driveRow.d.temp > 0 ? Units.degUnit(driveRow.d.temp) : ""].filter((s) => {
+                description: [driveRow.kind, Storage.size(driveRow.d.size), driveRow.d.temp > 0 ? Units.hwDegUnit(driveRow.d.temp) : ""].filter((s) => {
                     return s !== "";
                 }).join("  ·  ")
                 stacked: true

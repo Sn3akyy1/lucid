@@ -1693,7 +1693,7 @@ BarPill {
                 "value": root.cpuPercent / 100,
                 "center": root.cpuHistory.length > 0 ? Math.round(root.cpuPercent) + "" : "—",
                 "label": I18n.tr("CPU"),
-                "detail": root.cpuTemp > 0 ? Units.degUnit(root.cpuTemp) : "",
+                "detail": root.cpuTemp > 0 ? Units.hwDegUnit(root.cpuTemp) : "",
                 "tone": root.cpuTemp >= 85 ? Theme.error : Theme.accent,
                 "icon": "",
                 "history": root.cpuHistory.map((v) => {
