@@ -49,7 +49,7 @@ Rectangle {
             return s;
         }).join(", ");
         var rate = i.bitrate >= 1e+06 ? (i.bitrate / 1e+06).toFixed(1) + " Mb/s" : i.bitrate > 0 ? Math.round(i.bitrate / 1000) + " kb/s" : "";
-        return [panel.row(I18n.tr("Kind"), c.desc || c.mime || I18n.tr("Video")), panel.row(I18n.tr("Size"), i.w ? I18n.tr("%1 × %2 pixels", i.w, i.h) : ""), panel.row(I18n.tr("Length"), i.duration > 0 ? panel.app.timeText(i.duration * 1000) : ""), panel.row(I18n.tr("Picture"), picture), panel.row(I18n.tr("Sound"), sound), panel.row(I18n.tr("Bit rate"), rate), panel.row(I18n.tr("File"), panel.app.sizeText(c.size || 0)), panel.row(I18n.tr("Modified"), panel.app.dateText(c.mtime))].filter(function(r) {
+        return [panel.row(I18n.tr("Kind"), c.desc || c.mime || I18n.tr("Video")), panel.row(I18n.tr("Size"), i.w && !i.audio ? I18n.tr("%1 × %2 pixels", i.w, i.h) : ""), panel.row(I18n.tr("Length"), i.duration > 0 ? panel.app.timeText(i.duration * 1000) : ""), panel.row(I18n.tr("Picture"), picture), panel.row(I18n.tr("Sound"), sound), panel.row(I18n.tr("Bit rate"), rate), panel.row(I18n.tr("File"), panel.app.sizeText(c.size || 0)), panel.row(I18n.tr("Modified"), panel.app.dateText(c.mtime))].filter(function(r) {
             return r !== null;
         });
     }
@@ -490,7 +490,7 @@ Rectangle {
                     variant: "tonal"
                     icon: "wallpaper"
                     text: I18n.tr("Set as wallpaper")
-                    visible: panel.app.caps.wallpaper === true && panel.cur !== null && (!panel.cur.video || panel.app.liveKind(panel.cur.path))
+                    visible: panel.app.caps.wallpaper === true && panel.cur !== null && (!panel.cur.video || (panel.app.liveKind(panel.cur.path) && !panel.win.soundOnly))
                     onClicked: panel.win.setWallpaper()
                 }
 

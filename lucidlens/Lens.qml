@@ -36,6 +36,10 @@ Scope {
     signal thumbEvent(string path, string thumb)
     // how far a long job (a video being cut) has got, 0 to 1
     signal progressEvent(string job, real t)
+    // the bar's (or playerctl's) play, pause, seek, next or previous, for mediaMovie
+    signal mediaEvent(var ev)
+    // the player that last played something with sound: the one mpris shows
+    property Item mediaMovie: null
 
     function call(op, args, cb) {
         var id = app._nextId++;
@@ -89,6 +93,9 @@ Scope {
             break;
         case "progress":
             app.progressEvent(m.job || "", m.t || 0);
+            break;
+        case "media":
+            app.mediaEvent(m);
             break;
         }
     }

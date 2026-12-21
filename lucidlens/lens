@@ -9,6 +9,7 @@
 #   lens --install              write the desktop entry for this copy
 #   lens --default              that, and make lens what opens pictures
 #   lens --default-videos       that, and what opens videos as well
+#   lens --default-music        that, and what plays music as well
 #   lens --quit                 stop the running lens
 #   lens --quit-if-idle         stop it unless a window is open
 
@@ -28,6 +29,8 @@ mimes="image/png;image/jpeg;image/pjpeg;image/gif;image/webp;image/bmp;image/x-b
 # opens videos: listed at all, it could become the player by default where
 # nothing else was chosen
 videos="video/mp4;video/x-m4v;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/vnd.avi;video/x-ms-wmv;video/x-flv;video/mpeg;video/3gpp;video/3gpp2;video/ogg;video/mp2t;"
+# music, listed only once lens is what plays it, for the same reason
+music="audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-opus+ogg;audio/mp4;audio/x-m4a;audio/aac;audio/x-wav;audio/wav;audio/x-ms-wma;audio/x-ape;audio/x-wavpack;audio/x-aiff;"
 
 # the shell's own trim (launch-shell.sh): with no nvidia module loaded, nvidia's
 # egl driver is 88mb of nothing
@@ -46,10 +49,17 @@ plays_videos() {
     [[ $(xdg-mime query default video/mp4 2>/dev/null) == lucid.lens.desktop ]]
 }
 
+plays_music() {
+    [[ $(xdg-mime query default audio/mpeg 2>/dev/null) == lucid.lens.desktop ]]
+}
+
 install_entry() {
     local types=$mimes
     if [[ ${1:-} == videos ]] || plays_videos; then
         types+=$videos
+    fi
+    if [[ ${1:-} == music ]] || plays_music; then
+        types+=$music
     fi
     mkdir -p "$apps"
     cat > "$apps/lucid.lens.desktop" <<DESKTOP
@@ -86,6 +96,12 @@ for arg in "$@"; do
             xdg-mime default lucid.lens.desktop "${each[@]}"
             exit 0
             ;;
+        --default-music)
+            install_entry music
+            IFS=';' read -ra each <<< "$mimes$music"
+            xdg-mime default lucid.lens.desktop "${each[@]}"
+            exit 0
+            ;;
         --quit) exec qs kill -p "$entry" ;;
         --quit-if-idle)
             open=$(qs ipc -p "$entry" call -- lens count 2>/dev/null) || exit 0
@@ -94,7 +110,7 @@ for arg in "$@"; do
             fi
             exit 0
             ;;
-        --help|-h) sed -n '2,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --help|-h) sed -n '2,15s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *)
             # a relative path means the caller's folder, which lens never sees
             if [[ $arg != *://* && $arg != /* && $arg != "~"* ]]; then
