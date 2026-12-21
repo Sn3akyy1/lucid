@@ -2087,9 +2087,10 @@ PanelWindow {
         }
         // an id comes from a theme's own meta.json and ends up in paths and
         // commands: one that is not a plain folder name is left alone
-        if (!/^[A-Za-z0-9._-]+$/.test(id) || id === "." || id === "..")
+        if (!/^[A-Za-z0-9._-]+$/.test(id) || id === "." || id === "..") {
+            dockWindow.menuOpen = false;
             return ;
-
+        }
         themeSwitchProbe.pendingId = id;
         themeSwitchProbe.command = ["sh", "-c", "d=\"$1\"; " + "[ -d \"$d\" ] && find \"$d\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort | head -n1; true", "sh", Prefs.wallpaperDirFor(id)];
         themeSwitchProbe.running = true;
