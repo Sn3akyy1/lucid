@@ -2580,7 +2580,7 @@ Item {
                                     Image {
                                         anchors.fill: parent
                                         visible: root.wallpaper !== ""
-                                        source: root.wallpaper !== "" ? "file://" + root.wallpaper : ""
+                                        source: root.wallpaper !== "" ? "file://" + encodeURI(root.wallpaper).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
                                         sourceSize.width: root.previewW
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
