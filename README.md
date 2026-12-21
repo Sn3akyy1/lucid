@@ -722,7 +722,7 @@ Keep the `--`: a call that takes an argument fails without it
 | `notifs` | `toggle` `open` `close` `clear` `toggleDnd` `expandAll` `settings` `count` |
 | `toast` | `show <icon> <label>` `warn <icon> <label>` |
 | `sounds` | `play <name>` `list` |
-| `lock` | `lock` `unlock` `isLocked` `status` (nothing here gets past the password) |
+| `lock` | `lock` `unlock` `isLocked` `status` (`unlock` ends the lock without the password, as logind's own unlock does; any program running as you can call it) |
 | `aod` | `idle` `doze` `wake` `toggle` `on` `off` `isDozing` `status` |
 | `session` | `toggle` `open` `close` |
 | `switcher` | `next` `prev` `toggle` `open` `close` `status` |

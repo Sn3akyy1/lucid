@@ -66,8 +66,13 @@ Column {
         enabled: !page.inSheet
 
         function onThemeDeleteRequested(id) {
+            // the id comes from the theme's meta.json: an empty one, or ".."
+            // would take the folder above it, so only a plain name is removed
+            if (!/^[A-Za-z0-9._-]+$/.test(id) || id === "." || id === "..")
+                return ;
+
             themeDelete.running = false;
-            themeDelete.command = ["sh", "-c", "rm -rf \"" + page.home + "/.config/lucid/themes/" + id + "\"; echo done"];
+            themeDelete.command = ["sh", "-c", "rm -rf -- \"$1/$2\"; echo done", "sh", page.home + "/.config/lucid/themes", id];
             themeDelete.running = true;
         }
 
