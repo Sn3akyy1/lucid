@@ -1005,9 +1005,16 @@ class Lens:
         if not os.path.exists(dest):
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             tmp = "%s.%d.part.jpg" % (dest, threading.get_ident())
+
+            def card():
+                # kept under dest, so a song with no cover runs ffmpeg once, not each time
+                with Image.open(audio_card()) as im:
+                    im.convert("RGB").save(tmp, "JPEG", quality=90)
+                os.replace(tmp, dest)
+                return dest
             if is_audio(path):
                 if not audio_cover(path, tmp):
-                    return audio_card()
+                    return card()
                 os.replace(tmp, dest)
                 return dest
             res = subprocess.run([FFMPEG, "-v", "error", "-y", "-i", path, "-frames:v", "1", "-vf",
@@ -1016,7 +1023,7 @@ class Lens:
             if res.returncode != 0 or not os.path.exists(tmp):
                 # sound only, in a video's container (a .webm off youtube)
                 if not video_stream(probe(path)):
-                    return audio_card()
+                    return card()
                 raise ValueError("There's no picture in it to show")
             os.replace(tmp, dest)
         return dest
@@ -1083,14 +1090,12 @@ class Lens:
         out.update(video_facts(probe(path)))
         if is_audio(path) or "w" not in out:
             out["audio"] = True
-            try:
-                with Image.open(self.poster(path, st)) as im:
-                    out["w"], out["h"] = im.size
-            except Exception:
-                pass
         # the tones and colours of its first frame
         try:
             with Image.open(self.poster(path, st)) as im:
+                # music's size is its cover's (or card's), read before draft shrinks it
+                if out.get("audio"):
+                    out["w"], out["h"] = im.size
                 im.draft("RGB", (640, 640))
                 hist, small = histogram(im.convert("RGB"))
             out["histogram"] = hist
