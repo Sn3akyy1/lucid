@@ -24,6 +24,10 @@ Singleton {
 
     signal fetched()
     signal fetchError(string message)
+    // fires before a fresh result set replaces the rows, so the picker can
+    // seat its index first: delegates laid out around a stale index stay
+    // stacked however the index is corrected afterwards
+    signal resultsReset()
     // the full picture is in the wallpaper folder now; path is local
     signal wallpaperDownloaded(string path)
     signal downloadFailed(string message)
@@ -59,6 +63,14 @@ Singleton {
 
         root.query = text;
         root.hasSearched = true;
+        _resetForNewSearch();
+        // the old cards stay up until the new ones land: _merge swaps the
+        // model in one turn, so the strip never empties and re-creates 24
+        // delegates in the open
+        _doFetch();
+    }
+
+    function _resetForNewSearch() {
         root.page = 1;
         root.seed = "";
         root.appending = false;
@@ -66,10 +78,6 @@ Singleton {
         root.results = [];
         root.resultsGen += 1;
         thumbQueue = [];
-        // the old cards stay up until the new ones land: _merge swaps the
-        // model in one turn, so the strip never empties and re-creates 24
-        // delegates in the open
-        _doFetch();
     }
 
     function nextPage() {
@@ -96,13 +104,7 @@ Singleton {
             return ;
         }
 
-        root.page = 1;
-        root.seed = "";
-        root.appending = false;
-        root.lastError = "";
-        root.results = [];
-        root.resultsGen += 1;
-        thumbQueue = [];
+        root._resetForNewSearch();
         _doFetch();
     }
 
@@ -151,8 +153,10 @@ Singleton {
         root.results = root.appending ? root.results.concat(newItems) : newItems;
         // a fresh set replaces the rows in the same turn they arrive, so the
         // picker swaps once instead of emptying while the request is out
-        if (!root.appending)
+        if (!root.appending) {
+            root.resultsReset();
             resultsModel.clear();
+        }
 
         var base = resultsModel.count;
         for (var i = 0; i < newItems.length; i++) {

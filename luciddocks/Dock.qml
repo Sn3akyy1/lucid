@@ -853,6 +853,8 @@ PanelWindow {
     // have caught up with it yet when the handler runs
     onModeChanged: {
         if (dockWindow.mode === "wallpaper" || dockWindow.mode === "live" || dockWindow.mode === "wallhaven") {
+            // seat the strip before the swap rebuilds the cards around it
+            dockWindow.seatStripFor(dockWindow.mode);
             // the cards outlive the menu, so the strip is on the current picture
             // from the first frame rather than once the rescan lands; on the
             // other tab (Pictures while a video plays) it starts at the first.
@@ -2109,6 +2111,26 @@ PanelWindow {
         }
     }
 
+    // the picker's cards are rebuilt around whatever index they find when the
+    // model swaps or refills, and an index fixed afterwards cannot move them:
+    // seat the strip on the incoming tab's row before the fade starts
+    function seatStripFor(mode) {
+        var face = launcherLoader.item;
+        if (!face)
+            return;
+
+        var model = dockWindow.pickerModelFor(mode);
+        var want = mode === "wallhaven" ? "" : wallpaperState.current;
+        var idx = 0;
+        for (var i = 0; i < model.count; i++) {
+            if (model.get(i).path === want) {
+                idx = i;
+                break;
+            }
+        }
+        face.setWallpaperIndex(idx);
+    }
+
     function syncStripToCurrent(orFirst) {
         // remote rows have no local "current" to find: keep the card the
         // user left on rather than snapping the strip back to the first
@@ -2833,6 +2855,14 @@ PanelWindow {
                 launcherLoader.item.setWallpaperIndex(0);
         }
 
+        // a fresh set is about to replace the rows: seat the strip on the
+        // first card before the delegates are rebuilt. laid out around a
+        // stale index they stay stacked however the index is fixed after
+        function onResultsReset() {
+            if (dockWindow.shownMode === "wallhaven" && launcherLoader.item)
+                launcherLoader.item.setWallpaperIndex(0);
+        }
+
         target: Wallhaven
     }
 
@@ -3192,8 +3222,10 @@ PanelWindow {
         }
 
         // the same files keep their cards, and with them their decoded images:
-        // a rebuild decoded every one again on each open
-        function fill(model, rows) {
+        // a rebuild decoded every one again on each open. `seat` is the row
+        // the strip should sit on after the rebuild: the cards lay out once,
+        // around whatever index they find, so it is fixed before the clear
+        function fill(model, rows, seat) {
             var same = rows.length === model.count;
             for (var j = 0; same && j < rows.length; j++) {
                 same = model.get(j).path === rows[j].path && model.get(j).temp === rows[j].temp;
@@ -3206,6 +3238,9 @@ PanelWindow {
                 }
                 return false;
             }
+            if (seat >= 0 && launcherLoader.item)
+                launcherLoader.item.setWallpaperIndex(seat);
+
             model.clear();
             for (var r = 0; r < rows.length; r++) {
                 var base = rows[r].path.substring(rows[r].path.lastIndexOf("/") + 1);
@@ -3239,8 +3274,26 @@ PanelWindow {
                     });
 
                 }
-                var changed = wallpaperScanner.fill(wallpapersModel, pictures);
-                changed = wallpaperScanner.fill(liveModel, videos) || changed;
+                // whichever tab the strip is showing gets its row seated
+                // before its model is rebuilt; the other keeps its index
+                var seatWall = -1;
+                var seatLive = -1;
+                if (dockWindow.shownMode === "wallpaper" || dockWindow.shownMode === "live") {
+                    var rows = dockWindow.shownMode === "live" ? videos : pictures;
+                    var seat = 0;
+                    for (var s = 0; s < rows.length; s++) {
+                        if (rows[s].path === wallpaperState.current) {
+                            seat = s;
+                            break;
+                        }
+                    }
+                    if (dockWindow.shownMode === "live")
+                        seatLive = seat;
+                    else
+                        seatWall = seat;
+                }
+                var changed = wallpaperScanner.fill(wallpapersModel, pictures, seatWall);
+                changed = wallpaperScanner.fill(liveModel, videos, seatLive) || changed;
                 // a picture without its thumbnail shows the original, a video shows
                 // nothing: look again while the thumbnails are being cut
                 if (videos.some((v) => {
