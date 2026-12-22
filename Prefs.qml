@@ -1092,6 +1092,8 @@ Singleton {
     property alias wallpaperPickerStyle: s.wallpaperPickerStyle
     property alias wallpaperPickerKeys: s.wallpaperPickerKeys
     property alias liveWallpapers: s.liveWallpapers
+    property alias wallhavenWallpapers: s.wallhavenWallpapers
+    property alias wallhavenApiKey: s.wallhavenApiKey
     property alias liveDecoder: s.liveDecoder
     property alias livePauseUnder: s.livePauseUnder
     property alias liveGameMode: s.liveGameMode
@@ -1723,6 +1725,8 @@ Singleton {
         "wallpaperPickerStyle": "strip",
         "wallpaperPickerKeys": "sides",
         "liveWallpapers": true,
+        "wallhavenWallpapers": true,
+        "wallhavenApiKey": "",
         "liveDecoder": "auto",
         "livePauseUnder": "fullscreen",
         "liveGameMode": "pause",
@@ -2518,6 +2522,10 @@ Singleton {
             // decoder: auto | vaapi | cuda | cpu; pause under: never | fullscreen | any;
             // in game mode: play | pause | still (the first frame, player stopped)
             property bool liveWallpapers: true
+            // the Wallhaven tab in the wallpaper picker; the key only lifts
+            // the api's rate limit, search works without one
+            property bool wallhavenWallpapers: true
+            property string wallhavenApiKey: ""
             property string liveDecoder: "auto"
             property string livePauseUnder: "fullscreen"
             property string liveGameMode: "pause"

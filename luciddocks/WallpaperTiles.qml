@@ -92,6 +92,20 @@ Item {
     function centerCurrent() {
         if (view.currentIndex >= 0)
             view.positionViewAtIndex(view.currentIndex, GridView.Center);
+
+        // the tiles resize on an index change too; centre once more after
+        // they settle so the card does not sit randomly off centre
+        settleCenter.restart();
+    }
+
+    Timer {
+        id: settleCenter
+
+        interval: Theme.ms(340)
+        onTriggered: {
+            if (view.currentIndex >= 0)
+                view.positionViewAtIndex(view.currentIndex, GridView.Center);
+        }
     }
 
     function emitPreview() {
@@ -139,6 +153,13 @@ Item {
         visible: count > 0
         highlightFollowsCurrentItem: false
         cacheBuffer: strip.cellW * 8
+
+        // the model can shrink or swap under the view (a tab switch, a fresh
+        // search): an index past the end leaves every card stacked wrong
+        onCountChanged: {
+            if (count > 0 && (currentIndex < 0 || currentIndex >= count))
+                currentIndex = 0;
+        }
 
         onCurrentIndexChanged: {
             if (view.currentIndex >= 0)
@@ -188,6 +209,7 @@ Item {
             required property string thumb
             required property string name
             required property bool temp
+            required property bool remote
             required property int index
 
             readonly property bool isCurrent: view.currentIndex === slot.index
@@ -247,7 +269,7 @@ Item {
                 Image {
                     anchors.fill: parent
                     // a video shows the thumbnail cut from its first frame
-                    source: !/\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "file://" + slot.path : slot.thumb !== "" ? "file://" + slot.thumb : ""
+                    source: slot.remote ? (slot.thumb !== "" ? "file://" + slot.thumb : "") : !/\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "file://" + slot.path : slot.thumb !== "" ? "file://" + slot.thumb : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true

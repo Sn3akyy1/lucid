@@ -96,6 +96,20 @@ Item {
 
         view.positionViewAtIndex(strip.pendingCenterIndex, ListView.Center);
         strip.pendingCenterIndex = -1;
+        // the tier widths animate for ~300ms after an index change, so the
+        // first position is computed on cards still resizing; one more once
+        // they settle keeps the card dead centre instead of randomly near it
+        settleCenter.restart();
+    }
+
+    Timer {
+        id: settleCenter
+
+        interval: Theme.ms(340)
+        onTriggered: {
+            if (view.currentIndex >= 0)
+                view.positionViewAtIndex(view.currentIndex, ListView.Center);
+        }
     }
 
     function emitPreview() {
@@ -148,6 +162,13 @@ Item {
         visible: count > 0
         cacheBuffer: strip.heroW * 6
 
+        // the model can shrink or swap under the view (a tab switch, a fresh
+        // search): an index past the end leaves every card stacked wrong
+        onCountChanged: {
+            if (count > 0 && (currentIndex < 0 || currentIndex >= count))
+                currentIndex = 0;
+        }
+
         onCurrentIndexChanged: {
             Qt.callLater(strip.relayout);
             if (strip.syncing || view.currentIndex < 0 || !strip.model)
@@ -185,6 +206,7 @@ Item {
             required property string name
             required property string thumb
             required property bool temp
+            required property bool remote
             required property int index
 
             readonly property bool isCurrent: view.currentIndex === slot.index
@@ -269,7 +291,7 @@ Item {
                     anchors.fill: parent
                     // a video has no picture of its own until its thumbnail is cut; asked of
                     // the file, since the model can change tab a moment before strip.live does
-                    source: slot.thumb !== "" ? "file://" + slot.thumb : /\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "" : "file://" + slot.path
+                    source: slot.thumb !== "" ? "file://" + slot.thumb : slot.remote || /\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "" : "file://" + slot.path
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: slot.thumb === ""
                     cache: true

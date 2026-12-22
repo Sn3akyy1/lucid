@@ -766,6 +766,9 @@ PanelWindow {
         if (q.indexOf(">live") === 0)
             return "live";
 
+        if (q.indexOf(">wallhaven") === 0)
+            return "wallhaven";
+
         if (q.indexOf(">") === 0)
             return "commands";
 
@@ -795,6 +798,9 @@ PanelWindow {
         if (mode === "live")
             return ">live";
 
+        if (mode === "wallhaven")
+            return ">wallhaven";
+
         if (mode === "commands")
             return ">";
 
@@ -818,9 +824,9 @@ PanelWindow {
     // the mode the panel is showing. it trails `mode` while the face fades the
     // old one out, so the panel takes the new size along with the new rows
     readonly property string shownMode: launcherLoader.item ? launcherLoader.item.displayMode : dockWindow.mode
-    readonly property bool shownPicker: dockWindow.shownMode === "wallpaper" || dockWindow.shownMode === "live"
-    // pictures and videos share the picker: one tab each
-    readonly property bool pickerMode: dockWindow.mode === "wallpaper" || dockWindow.mode === "live"
+    readonly property bool shownPicker: dockWindow.shownMode === "wallpaper" || dockWindow.shownMode === "live" || dockWindow.shownMode === "wallhaven"
+    // pictures, videos and Wallhaven results share the picker: a tab each
+    readonly property bool pickerMode: dockWindow.mode === "wallpaper" || dockWindow.mode === "live" || dockWindow.mode === "wallhaven"
     // the cards on show: Pictures and Live trade theirs at the swap too
     readonly property var pickerModel: dockWindow.pickerModelFor(dockWindow.shownMode)
     readonly property string filterQuery: dockWindow.queryFor(dockWindow.rawQuery)
@@ -829,6 +835,10 @@ PanelWindow {
         // a new query never inherits an armed restart
         powerDisarm.stop();
         dockWindow.armedPower = "";
+        // Wallhaven results answer the typed query in their own tab,
+        // debounced; an empty one asks for random pictures
+        if (dockWindow.mode === "wallhaven")
+            wallhavenSearch.restart();
         // another mode's rows wait for the face to fade the old ones out; it
         // calls back on swapped(), and that rebuild reads the query as it is then
         if (launcherLoader.item && launcherLoader.item.holdFor(dockWindow.modeFor(dockWindow.rawQuery)))
@@ -842,7 +852,7 @@ PanelWindow {
     // onModeChanged reads the mode itself: pickerMode and pickerModel may not
     // have caught up with it yet when the handler runs
     onModeChanged: {
-        if (dockWindow.mode === "wallpaper" || dockWindow.mode === "live") {
+        if (dockWindow.mode === "wallpaper" || dockWindow.mode === "live" || dockWindow.mode === "wallhaven") {
             // the cards outlive the menu, so the strip is on the current picture
             // from the first frame rather than once the rescan lands; on the
             // other tab (Pictures while a video plays) it starts at the first.
@@ -850,9 +860,15 @@ PanelWindow {
             if (!launcherLoader.item || !launcherLoader.item.holdFor(dockWindow.mode))
                 dockWindow.syncStripToCurrent(true);
 
-            wallpaperScanner.scan();
-            dockWindow.wallpaperArmed = false;
-            wallpaperArmTimer.restart();
+            if (dockWindow.mode === "wallhaven") {
+                // remote rows: nothing local to scan, just fetch the results
+                dockWindow.wallpaperArmed = false;
+                wallhavenSearch.restart();
+            } else {
+                wallpaperScanner.scan();
+                dockWindow.wallpaperArmed = false;
+                wallpaperArmTimer.restart();
+            }
         } else {
             dockWindow.wallpaperArmed = false;
         }
@@ -995,10 +1011,10 @@ PanelWindow {
     readonly property real wallTilesContentMax: Math.max(dockWindow.menuContentMax, Math.round((dockWindow.screen ? dockWindow.screen.height : 1080) * 0.62))
     readonly property int wallTilesTile: Math.max(Theme.dp(40), Math.min(dockWindow.wallTilesBase, Math.floor((dockWindow.wallTilesContentMax - dockWindow.wallTilesChrome) / dockWindow.wallTilesRows)))
     readonly property int wallTilesCellW: Prefs.wallpaperTilesAspect === "wide" ? Math.round(dockWindow.wallTilesTile * 16 / 9) : dockWindow.wallTilesTile
-    // the Pictures / Live switch beside the picker, and the gap after it; only once
-    // the folder holds a video, so a folder of pictures keeps the plain picker
+    // the Pictures / Live / Wallhaven switch beside the picker: with videos in
+    // the folder or the setting on, so a plain folder keeps the plain picker
     readonly property bool wallHasVideos: liveModel.count > 0 || LiveWall.isVideo(dockWindow.appliedWallpaper)
-    readonly property int wallKindRailWidth: Prefs.liveWallpapers && dockWindow.wallHasVideos ? Theme.dp(108) : 0
+    readonly property int wallKindRailWidth: (Prefs.liveWallpapers && dockWindow.wallHasVideos) || Prefs.wallhavenWallpapers ? Theme.dp(108) : 0
     readonly property int wallTilesWidth: Math.ceil(dockWindow.pickerModel.count / dockWindow.wallTilesRows) * dockWindow.wallTilesCellW + Theme.dp(24)
     // Pills: the row with every wallpaper in it, when that is narrower than the
     // panel, so a short folder doesn't leave the panel wider than its pills
@@ -1988,7 +2004,8 @@ PanelWindow {
     }
 
     function requestWallpaper(path) {
-        if (!dockWindow.wallpaperArmed || path === "" || path === dockWindow.appliedWallpaper)
+        // a Wallhaven row's path is a url: there is nothing local to preview
+        if (!dockWindow.wallpaperArmed || path === "" || path === dockWindow.appliedWallpaper || path.substring(0, 4) === "http")
             return;
 
         dockWindow.pendingWallpaper = path;
@@ -2058,11 +2075,46 @@ PanelWindow {
         dockWindow.syncStripToCurrent();
     }
 
+    // the tabs the kind rail offers beside the picker: Live only when there is
+    // something to play, Wallhaven with its setting on
+    readonly property var pickerTabs: [{
+        "key": "wallpaper",
+        "label": I18n.tr("Pictures"),
+        "icon": "wallpaper"
+    }].concat(Prefs.liveWallpapers && dockWindow.wallHasVideos ? [{
+        "key": "live",
+        "label": I18n.tr("Live"),
+        "icon": "movie"
+    }] : []).concat(Prefs.wallhavenWallpapers ? [{
+        "key": "wallhaven",
+        "label": "Wallhaven", // i18n-skip: a proper noun
+        "icon": "public"
+    }] : [])
+
     function pickerModelFor(mode) {
+        if (mode === "wallhaven")
+            return Wallhaven.resultsModel;
+
         return mode === "live" ? liveModel : wallpapersModel;
     }
 
+    // a remote row's path is the picture's url: find the service's item by it
+    // and download that instead of applying the url
+    function chooseWallhaven(path) {
+        for (var i = 0; i < Wallhaven.resultsModel.count; i++) {
+            if (Wallhaven.resultsModel.get(i).path === path) {
+                Wallhaven.download(Wallhaven.resultsModel.get(i));
+                return;
+            }
+        }
+    }
+
     function syncStripToCurrent(orFirst) {
+        // remote rows have no local "current" to find: keep the card the
+        // user left on rather than snapping the strip back to the first
+        if (dockWindow.mode === "wallhaven")
+            return;
+
         var model = dockWindow.pickerModelFor(dockWindow.mode);
         for (var i = 0; i < model.count; i++) {
             if (model.get(i).path === wallpaperState.current) {
@@ -2552,6 +2604,10 @@ PanelWindow {
             dockWindow.openLauncher(">live");
         }
 
+        function wallhaven(): void {
+            dockWindow.openLauncher(">wallhaven");
+        }
+
         function theme(): void {
             dockWindow.openLauncher(">theme");
         }
@@ -2751,6 +2807,34 @@ PanelWindow {
 
     // the strip rescan rides on wallpaperDir, which follows the theme
     onCurrentThemeChanged: dockWindow.rebuildResults()
+
+    // a finished Wallhaven download is a local file now: apply it and let the
+    // scanner list it with the rest of the folder
+    Connections {
+        function onWallpaperDownloaded(path) {
+            if (path === "")
+                return;
+
+            // unlike a local pick the menu stays open: the download took a
+            // moment, and the picker is still where the next one comes from
+            dockWindow.applyWallpaper(path, Qt.point(-1, -1));
+            wallpaperScanner.scan();
+        }
+
+        function onDownloadFailed(message) {
+            // the picker rows keep their state; lastError says what happened
+        }
+
+        // results land after the picker opened, the way the wallpaper scan's
+        // do: a fresh set puts the strip on the first card, a next page does
+        // not move it
+        function onFetched() {
+            if (dockWindow.mode === "wallhaven" && !Wallhaven.appending && launcherLoader.item)
+                launcherLoader.item.setWallpaperIndex(0);
+        }
+
+        target: Wallhaven
+    }
 
     Connections {
         function onEntriesChanged() {
@@ -2983,6 +3067,37 @@ PanelWindow {
         onTriggered: dockWindow.wallpaperArmed = true
     }
 
+    // the Wallhaven tab's query is the launcher's search text
+    Timer {
+        id: wallhavenSearch
+
+        interval: 350
+        onTriggered: Wallhaven.fetch(dockWindow.filterQuery)
+    }
+
+    // scrolling to the end of the Wallhaven results asks for the next page;
+    // the pickers have no end-reached signal, so the current card is watched
+    Timer {
+        id: wallhavenMore
+
+        interval: 500
+        repeat: true
+        running: dockWindow.mode === "wallhaven" && launcherLoader.item !== null
+
+        onTriggered: {
+            // mid-fade the strip can still show the other tab's model
+            if (dockWindow.shownMode !== "wallhaven")
+                return ;
+
+            var strip = launcherLoader.item ? launcherLoader.item.wallStrip : null;
+            if (!strip || !strip.model)
+                return ;
+
+            if (strip.currentIndex >= strip.model.count - 6)
+                Wallhaven.nextPage();
+        }
+    }
+
     Process {
         id: wallpaperShuffle
 
@@ -3099,7 +3214,8 @@ PanelWindow {
                     "path": rows[r].path,
                     "name": dot > 0 ? base.substring(0, dot) : base,
                     "thumb": rows[r].thumb,
-                    "temp": rows[r].temp
+                    "temp": rows[r].temp,
+                    "remote": false
                 });
             }
             return true;
@@ -3143,6 +3259,11 @@ PanelWindow {
                 }
                 // the open already put the strip on the current picture
                 if (!changed)
+                    return;
+
+                // the Wallhaven tab has no local current to find either: a
+                // rescan must not drag its strip back to the first card
+                if (dockWindow.shownMode === "wallhaven")
                     return;
 
                 var model = dockWindow.pickerModel;
@@ -3687,7 +3808,8 @@ PanelWindow {
                 resultCount: dockWindow.resultCount
                 wallpaperModel: dockWindow.pickerModel
                 kindRailWidth: dockWindow.wallKindRailWidth
-                onPickerKindRequested: (kind) => dockWindow.setSearchText(kind === "live" ? ">live" : ">wallpaper", true)
+                pickerTabs: dockWindow.pickerTabs
+                onPickerKindRequested: (kind) => dockWindow.setSearchText(kind === "live" ? ">live" : kind === "wallhaven" ? ">wallhaven" : ">wallpaper", true)
                 wallHeroW: dockWindow.wallHeroW
                 wallHeroH: dockWindow.wallHeroH
                 wallMidW: dockWindow.wallMidW
@@ -3730,6 +3852,13 @@ PanelWindow {
                 onClearRequested: Clip.wipe()
                 onWallpaperPreviewed: (path) => dockWindow.requestWallpaper(path)
                 onWallpaperChosen: (path) => {
+                    // a Wallhaven row carries the picture's url, not a local
+                    // file: it is downloaded into the folder first
+                    if (path.substring(0, 4) === "http") {
+                        dockWindow.chooseWallhaven(path);
+                        return;
+                    }
+
                     var picker = launcherLoader.item ? launcherLoader.item.wallStrip : null;
                     dockWindow.applyWallpaper(path, picker ? Qt.point(picker.originX, picker.originY) : Qt.point(-1, -1));
                     dockWindow.menuOpen = false;

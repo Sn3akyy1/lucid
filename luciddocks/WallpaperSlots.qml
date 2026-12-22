@@ -103,9 +103,10 @@ Item {
         strip.pendingPreviewPath = "";
     }
 
-    // the model arrives after the picker does
+    // the model arrives after the picker does, and can shrink under it (a tab
+    // switch, a fresh search): an index past the end leaves cards stacked wrong
     onCountChanged: {
-        if (strip.count > 0 && strip.currentIndex < 0)
+        if (strip.count > 0 && (strip.currentIndex < 0 || strip.currentIndex >= strip.count))
             strip.currentIndex = 0;
 
     }
@@ -166,6 +167,8 @@ Item {
                 readonly property string path: slot.entry ? slot.entry.path : ""
                 readonly property string thumb: slot.entry ? slot.entry.thumb : ""
                 readonly property bool temp: slot.entry ? slot.entry.temp === true : false
+                // a Wallhaven row's path is a url: only its cached thumb is local
+                readonly property bool remote: slot.entry ? slot.entry.remote === true : false
                 readonly property bool isCurrent: slot.offset === 0
                 readonly property bool isApplied: strip.appliedPath !== "" && strip.appliedPath === slot.path
                 readonly property bool hovered: slotHover.hovered
@@ -270,7 +273,7 @@ Item {
                         width: Math.max(parent.width, parent.height * 1.6)
                         height: parent.height
                         // a video shows the thumbnail cut from its first frame
-                        source: slot.path === "" ? "" : !/\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "file://" + slot.path : slot.thumb !== "" ? "file://" + slot.thumb : ""
+                        source: slot.path === "" ? "" : slot.remote ? (slot.thumb !== "" ? "file://" + slot.thumb : "") : !/\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "file://" + slot.path : slot.thumb !== "" ? "file://" + slot.thumb : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
