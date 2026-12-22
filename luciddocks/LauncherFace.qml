@@ -623,6 +623,7 @@ Item {
         Binding { target: pickerLoader.item; property: "itemGap"; value: face.wallCardGap; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "appliedPath"; value: face.appliedWallpaper; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "live"; value: face.displayMode === "live"; when: pickerLoader.item !== null }
+        Binding { target: pickerLoader.item; property: "online"; value: face.displayMode === "wallhaven"; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "stableHeight"; value: face.stableContentHeight; when: pickerLoader.item !== null }
 
         Connections {

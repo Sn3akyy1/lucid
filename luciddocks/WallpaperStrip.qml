@@ -23,6 +23,8 @@ Item {
     property string appliedPath: ""
     // the Live tab: the same picker over the videos
     property bool live: false
+    // the Wallhaven tab: remote rows, so the empty state is a search state
+    property bool online: false
     property real stableHeight: height
     readonly property real rowHeight: strip.heroH + Theme.dp(62)
     // the hero card at the screen's own density: every tier is drawn from it
@@ -487,7 +489,7 @@ Item {
 
             Icon {
                 anchors.centerIn: parent
-                name: strip.live ? "movie" : "wallpaper"
+                name: strip.online ? "public" : strip.live ? "movie" : "wallpaper"
                 size: Theme.dp(28)
                 color: Theme.primary
             }
@@ -497,14 +499,18 @@ Item {
         LText {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "titleMedium"
-            text: strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
+            text: strip.online
+                ? (Wallhaven.loading ? I18n.tr("Searching Wallhaven") : (Wallhaven.lastError !== "" ? I18n.tr("Wallhaven search failed") : I18n.tr("No results on Wallhaven")))
+                : strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
             color: Theme.text
         }
 
         LText {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "bodyMedium"
-            text: strip.live ? I18n.tr("Drop mp4, webm or mkv files into the theme's wallpaper folder and they show up here.") : I18n.tr("Drop images into the theme's wallpaper folder and they show up here.")
+            text: strip.online
+                ? (Wallhaven.loading ? I18n.tr("Fetching wallpapers from Wallhaven") : (Wallhaven.lastError !== "" ? I18n.tr("Check your connection and try again.") : I18n.tr("Try another search, or clear the field for random wallpapers.")))
+                : strip.live ? I18n.tr("Drop mp4, webm or mkv files into the theme's wallpaper folder and they show up here.") : I18n.tr("Drop images into the theme's wallpaper folder and they show up here.")
             color: Theme.subtextDim
         }
 

@@ -25,6 +25,8 @@ Item {
     property string appliedPath: ""
     // the Live tab: the same picker over the videos
     property bool live: false
+    // the Wallhaven tab: remote rows, so the empty state is a search state
+    property bool online: false
     property real stableHeight: height
     property int previewInterval: 300
     property string pendingPreviewPath: ""
@@ -424,7 +426,9 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
+            text: strip.online
+                ? (Wallhaven.loading ? I18n.tr("Searching Wallhaven") : (Wallhaven.lastError !== "" ? I18n.tr("Wallhaven search failed") : I18n.tr("No results on Wallhaven")))
+                : strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
             color: Theme.subtext
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBody
