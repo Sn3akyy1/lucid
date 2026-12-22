@@ -40,6 +40,10 @@ Item {
     // currentIndex by a card while the tier widths animate, so the settle
     // pass puts it back once the row has stopped moving
     property int seatedIndex: -1
+    // how many times the seat was re-asserted against the view's own
+    // reset/enforcement during the current settle; capped so a stubborn
+    // view cannot loop forever
+    property int seatReasserts: 0
     // a repaired index restarts the tier widths, so the settle pass runs
     // again once they stop; capped so a stubborn view cannot loop forever
     property int settleRepairs: 0
@@ -74,8 +78,11 @@ Item {
 
     // arrow keys: one card along, and (for the styles laid out in rows) one row over
     function step(d) {
-        if (strip.model)
+        if (strip.model) {
+            strip.previewHoldUntil = 0;
+            strip.seatedIndex = -1;
             view.currentIndex = Math.max(0, Math.min(strip.model.count - 1, view.currentIndex + d));
+        }
     }
 
     function stepVertical(d) {
@@ -95,11 +102,12 @@ Item {
     function setIndexImmediate(i) {
         strip.syncing = true;
         strip.previewHoldUntil = Date.now() + 700;
+        strip.seatReasserts = 0;
         previewThrottle.stop();
         strip.pendingPreviewPath = "";
         view.highlightMoveDuration = 0;
-        view.currentIndex = i;
         strip.seatedIndex = i;
+        view.currentIndex = i;
         strip.pendingCenterIndex = i;
         Qt.callLater(strip.centerPending);
         restoreAnim.restart();
@@ -156,8 +164,9 @@ Item {
             }
         }
         strip.previewHoldUntil = Date.now() + 700;
-        view.currentIndex = at;
+        strip.seatReasserts = 0;
         strip.seatedIndex = at;
+        view.currentIndex = at;
     }
 
     function emitPreview() {
@@ -215,16 +224,26 @@ Item {
         onCountChanged: {
             if (count > 0 && (currentIndex < 0 || currentIndex >= count)) {
                 strip.previewHoldUntil = Date.now() + 500;
-                currentIndex = 0;
-                strip.seatedIndex = 0;
+                var seat = strip.seatedIndex >= 0 && strip.seatedIndex < count ? strip.seatedIndex : 0;
+                strip.seatedIndex = seat;
+                currentIndex = seat;
             }
         }
 
         onCurrentIndexChanged: {
             // a move outside the hold window is the user browsing: the seat
             // no longer applies, so the settle pass must not pull it back
-            if (Date.now() >= strip.previewHoldUntil)
+            if (Date.now() >= strip.previewHoldUntil) {
                 strip.seatedIndex = -1;
+            } else if (strip.seatedIndex >= 0 && strip.seatedIndex < count
+                       && currentIndex !== strip.seatedIndex && strip.seatReasserts < 12) {
+                // inside the hold window the view's own model-swap reset and
+                // range enforcement can still move the index after the seat
+                // landed (to 0, or walking toward the highlight); snap it
+                // straight back instead of letting it wander for ~1s
+                strip.seatReasserts++;
+                view.currentIndex = strip.seatedIndex;
+            }
 
             Qt.callLater(strip.relayout);
             if (strip.syncing || view.currentIndex < 0 || !strip.model)
@@ -451,8 +470,11 @@ Item {
                     if (slot.isCurrent) {
                         strip.noteOrigin(slot);
                         strip.chosen(slot.path);
-                    } else
+                    } else {
+                        strip.previewHoldUntil = 0;
+                        strip.seatedIndex = -1;
                         view.currentIndex = slot.index;
+                    }
                 }
             }
 

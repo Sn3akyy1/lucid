@@ -2131,9 +2131,14 @@ PanelWindow {
         // the seat travels as a path, not an index: the rows can renumber
         // before the swap lands (a rescan mid-fade), and an index past the
         // end of the model on show resets during the swap — either way the
-        // new cards would lay out around the wrong row
-        if (face.wallStrip)
-            face.wallStrip.pendingSeatPath = want;
+        // new cards would lay out around the wrong row. when the rows on
+        // show are already these, no swap is coming and the seat lands now
+        if (face.wallStrip) {
+            if (face.wallStrip.model === model)
+                face.setWallpaperIndex(idx);
+            else
+                face.wallStrip.pendingSeatPath = want;
+        }
         face.pickerIndex = idx;
     }
 
