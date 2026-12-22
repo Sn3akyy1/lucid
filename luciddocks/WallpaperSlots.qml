@@ -33,6 +33,10 @@ Item {
     property int previewInterval: 300
     property string pendingPreviewPath: ""
     property bool syncing: false
+    // programmatic index moves can drift the index while the row settles; a
+    // drift must never read as the user browsing, or its preview would apply
+    // a neighbour wallpaper
+    property double previewHoldUntil: 0
     property real originX: -1
     property real originY: -1
     readonly property int count: strip.model ? strip.model.count : 0
@@ -89,6 +93,7 @@ Item {
 
     function setIndexImmediate(i) {
         strip.syncing = true;
+        strip.previewHoldUntil = Date.now() + 700;
         previewThrottle.stop();
         strip.pendingPreviewPath = "";
         strip.currentIndex = i;
@@ -108,13 +113,23 @@ Item {
     // the model arrives after the picker does, and can shrink under it (a tab
     // switch, a fresh search): an index past the end leaves cards stacked wrong
     onCountChanged: {
-        if (strip.count > 0 && (strip.currentIndex < 0 || strip.currentIndex >= strip.count))
+        if (strip.count > 0 && (strip.currentIndex < 0 || strip.currentIndex >= strip.count)) {
+            strip.previewHoldUntil = Date.now() + 500;
             strip.currentIndex = 0;
+        }
 
     }
     onCurrentIndexChanged: {
         if (strip.syncing || strip.currentIndex < 0 || strip.count === 0)
             return;
+
+        // inside the hold window an index move is the row settling, not the
+        // user browsing: no preview, so no stray wallpaper apply
+        if (Date.now() < strip.previewHoldUntil) {
+            strip.pendingPreviewPath = "";
+            previewThrottle.stop();
+            return;
+        }
 
         var path = strip.pathAt(strip.currentIndex);
         if (path === "")

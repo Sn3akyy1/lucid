@@ -36,6 +36,10 @@ Item {
     property string pendingPreviewPath: ""
     property bool syncing: false
     property int pendingCenterIndex: -1
+    // programmatic index moves (centering, clamps, model swaps) can drift the
+    // index by a card or two while the row settles; a drift must never read
+    // as the user browsing, or its preview would apply a neighbour wallpaper
+    property double previewHoldUntil: 0
 
     // where the card the user picked sits, as fractions of the window (-1 when
     // it is not known); the "from the chosen card" transition grows from there
@@ -78,6 +82,7 @@ Item {
 
     function setIndexImmediate(i) {
         strip.syncing = true;
+        strip.previewHoldUntil = Date.now() + 700;
         previewThrottle.stop();
         strip.pendingPreviewPath = "";
         view.highlightMoveDuration = 0;
@@ -109,6 +114,7 @@ Item {
 
         interval: Theme.ms(340)
         onTriggered: {
+            strip.previewHoldUntil = Date.now() + 500;
             if (view.currentIndex >= 0)
                 view.positionViewAtIndex(view.currentIndex, ListView.Center);
         }
@@ -167,14 +173,24 @@ Item {
         // the model can shrink or swap under the view (a tab switch, a fresh
         // search): an index past the end leaves every card stacked wrong
         onCountChanged: {
-            if (count > 0 && (currentIndex < 0 || currentIndex >= count))
+            if (count > 0 && (currentIndex < 0 || currentIndex >= count)) {
+                strip.previewHoldUntil = Date.now() + 500;
                 currentIndex = 0;
+            }
         }
 
         onCurrentIndexChanged: {
             Qt.callLater(strip.relayout);
             if (strip.syncing || view.currentIndex < 0 || !strip.model)
                 return;
+
+            // inside the hold window an index move is the view settling, not
+            // the user browsing: no preview, so no stray wallpaper apply
+            if (Date.now() < strip.previewHoldUntil) {
+                strip.pendingPreviewPath = "";
+                previewThrottle.stop();
+                return;
+            }
 
             var item = strip.model.get(view.currentIndex);
             if (!item)

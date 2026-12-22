@@ -31,6 +31,10 @@ Item {
     property int previewInterval: 300
     property string pendingPreviewPath: ""
     property bool syncing: false
+    // programmatic index moves can drift the index while the grid settles; a
+    // drift must never read as the user browsing, or its preview would apply
+    // a neighbour wallpaper
+    property double previewHoldUntil: 0
     property real originX: -1
     property real originY: -1
     // Settings -> Theme -> Tiles: how many rows (two to five), and square or 16:9 tiles
@@ -84,6 +88,7 @@ Item {
 
     function setIndexImmediate(i) {
         strip.syncing = true;
+        strip.previewHoldUntil = Date.now() + 700;
         previewThrottle.stop();
         strip.pendingPreviewPath = "";
         view.currentIndex = i;
@@ -105,6 +110,7 @@ Item {
 
         interval: Theme.ms(340)
         onTriggered: {
+            strip.previewHoldUntil = Date.now() + 500;
             if (view.currentIndex >= 0)
                 view.positionViewAtIndex(view.currentIndex, GridView.Center);
         }
@@ -159,8 +165,10 @@ Item {
         // the model can shrink or swap under the view (a tab switch, a fresh
         // search): an index past the end leaves every card stacked wrong
         onCountChanged: {
-            if (count > 0 && (currentIndex < 0 || currentIndex >= count))
+            if (count > 0 && (currentIndex < 0 || currentIndex >= count)) {
+                strip.previewHoldUntil = Date.now() + 500;
                 currentIndex = 0;
+            }
         }
 
         onCurrentIndexChanged: {
@@ -169,6 +177,14 @@ Item {
 
             if (strip.syncing || view.currentIndex < 0 || !strip.model)
                 return;
+
+            // inside the hold window an index move is the view settling, not
+            // the user browsing: no preview, so no stray wallpaper apply
+            if (Date.now() < strip.previewHoldUntil) {
+                strip.pendingPreviewPath = "";
+                previewThrottle.stop();
+                return;
+            }
 
             var item = strip.model.get(view.currentIndex);
             if (!item)
