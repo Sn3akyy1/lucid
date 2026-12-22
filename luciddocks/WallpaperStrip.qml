@@ -36,6 +36,18 @@ Item {
     property string pendingPreviewPath: ""
     property bool syncing: false
     property int pendingCenterIndex: -1
+    // the index a programmatic seat asked for; enforcement can bump
+    // currentIndex by a card while the tier widths animate, so the settle
+    // pass puts it back once the row has stopped moving
+    property int seatedIndex: -1
+    // a repaired index restarts the tier widths, so the settle pass runs
+    // again once they stop; capped so a stubborn view cannot loop forever
+    property int settleRepairs: 0
+    // the row the next model should open on, as a path rather than an index:
+    // an index cannot survive the swap — out-of-range ones reset, and a
+    // rescan can renumber the rows before the new cards are built — so the
+    // path is looked up in whatever model lands instead
+    property var pendingSeatPath: null
     // programmatic index moves (centering, clamps, model swaps) can drift the
     // index by a card or two while the row settles; a drift must never read
     // as the user browsing, or its preview would apply a neighbour wallpaper
@@ -87,6 +99,7 @@ Item {
         strip.pendingPreviewPath = "";
         view.highlightMoveDuration = 0;
         view.currentIndex = i;
+        strip.seatedIndex = i;
         strip.pendingCenterIndex = i;
         Qt.callLater(strip.centerPending);
         restoreAnim.restart();
@@ -103,6 +116,7 @@ Item {
 
         view.positionViewAtIndex(strip.pendingCenterIndex, ListView.Center);
         strip.pendingCenterIndex = -1;
+        strip.settleRepairs = 0;
         // the tier widths animate for ~300ms after an index change, so the
         // first position is computed on cards still resizing; one more once
         // they settle keeps the card dead centre instead of randomly near it
@@ -115,9 +129,35 @@ Item {
         interval: Theme.ms(340)
         onTriggered: {
             strip.previewHoldUntil = Date.now() + 500;
+            if (strip.seatedIndex >= 0 && strip.seatedIndex < view.count && view.currentIndex !== strip.seatedIndex && strip.settleRepairs < 2) {
+                strip.settleRepairs++;
+                view.currentIndex = strip.seatedIndex;
+                settleCenter.restart();
+                return;
+            }
             if (view.currentIndex >= 0)
                 view.positionViewAtIndex(view.currentIndex, ListView.Center);
         }
+    }
+
+    // the rows trade models under the fade; the seat has to be in place
+    // before the new delegates are built, which is this moment
+    onModelChanged: {
+        if (strip.pendingSeatPath === null || !strip.model)
+            return;
+
+        var want = strip.pendingSeatPath;
+        strip.pendingSeatPath = null;
+        var at = 0;
+        for (var i = 0; i < strip.model.count; i++) {
+            if (strip.model.get(i).path === want) {
+                at = i;
+                break;
+            }
+        }
+        strip.previewHoldUntil = Date.now() + 700;
+        view.currentIndex = at;
+        strip.seatedIndex = at;
     }
 
     function emitPreview() {
@@ -176,10 +216,16 @@ Item {
             if (count > 0 && (currentIndex < 0 || currentIndex >= count)) {
                 strip.previewHoldUntil = Date.now() + 500;
                 currentIndex = 0;
+                strip.seatedIndex = 0;
             }
         }
 
         onCurrentIndexChanged: {
+            // a move outside the hold window is the user browsing: the seat
+            // no longer applies, so the settle pass must not pull it back
+            if (Date.now() >= strip.previewHoldUntil)
+                strip.seatedIndex = -1;
+
             Qt.callLater(strip.relayout);
             if (strip.syncing || view.currentIndex < 0 || !strip.model)
                 return;
