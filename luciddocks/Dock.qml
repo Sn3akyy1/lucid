@@ -2128,11 +2128,9 @@ PanelWindow {
                 break;
             }
         }
-        // the seat travels as a path, not an index: the rows can renumber
-        // before the swap lands (a rescan mid-fade), and an index past the
-        // end of the model on show resets during the swap — either way the
-        // new cards would lay out around the wrong row. when the rows on
-        // show are already these, no swap is coming and the seat lands now
+        // the seat travels as a path: an index can reset out of range or be
+        // renumbered by a rescan before the swap lands. the same model on
+        // show means no swap is coming, so the seat lands now
         if (face.wallStrip) {
             if (face.wallStrip.model === model)
                 face.setWallpaperIndex(idx);
@@ -3325,10 +3323,9 @@ PanelWindow {
                 if (!changed)
                     return;
 
-                // the Wallhaven tab has no local current to find either: a
-                // rescan must not drag its strip back to the first card. the
-                // asked mode, not the one on show: a rescan landing mid-fade
-                // still has to seat the index before the swap builds the cards
+                // the Wallhaven tab has no local current either, and the
+                // asked mode counts: a rescan mid-fade still has to seat the
+                // index before the swap builds the cards
                 if (dockWindow.mode === "wallhaven")
                     return;
 

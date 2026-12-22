@@ -47,10 +47,8 @@ Item {
     // a repaired index restarts the tier widths, so the settle pass runs
     // again once they stop; capped so a stubborn view cannot loop forever
     property int settleRepairs: 0
-    // the row the next model should open on, as a path rather than an index:
-    // an index cannot survive the swap — out-of-range ones reset, and a
-    // rescan can renumber the rows before the new cards are built — so the
-    // path is looked up in whatever model lands instead
+    // the row the next model should open on, as a path: an index can reset
+    // out of range or be renumbered by a rescan before the cards are built
     property var pendingSeatPath: null
     // programmatic index moves (centering, clamps, model swaps) can drift the
     // index by a card or two while the row settles; a drift must never read
