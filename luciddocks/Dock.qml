@@ -3315,11 +3315,13 @@ PanelWindow {
                     return;
 
                 // the Wallhaven tab has no local current to find either: a
-                // rescan must not drag its strip back to the first card
-                if (dockWindow.shownMode === "wallhaven")
+                // rescan must not drag its strip back to the first card. the
+                // asked mode, not the one on show: a rescan landing mid-fade
+                // still has to seat the index before the swap builds the cards
+                if (dockWindow.mode === "wallhaven")
                     return;
 
-                var model = dockWindow.pickerModel;
+                var model = dockWindow.pickerModelFor(dockWindow.mode);
                 var want = wallpaperState.current;
                 var idx = 0;
                 for (var k = 0; k < model.count; k++) {
