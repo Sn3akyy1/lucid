@@ -23,6 +23,8 @@ Item {
     property string appliedPath: ""
     // the Live tab: the same picker over the videos
     property bool live: false
+    // the Wallhaven tab: remote rows, so the empty state is a search state
+    property bool online: false
     property real stableHeight: height
     readonly property real rowHeight: strip.heroH + Theme.dp(62)
     // the hero card at the screen's own density: every tier is drawn from it
@@ -34,6 +36,24 @@ Item {
     property string pendingPreviewPath: ""
     property bool syncing: false
     property int pendingCenterIndex: -1
+    // the index a programmatic seat asked for; enforcement can bump
+    // currentIndex by a card while the tier widths animate, so the settle
+    // pass puts it back once the row has stopped moving
+    property int seatedIndex: -1
+    // how many times the seat was re-asserted against the view's own
+    // reset/enforcement during the current settle; capped so a stubborn
+    // view cannot loop forever
+    property int seatReasserts: 0
+    // a repaired index restarts the tier widths, so the settle pass runs
+    // again once they stop; capped so a stubborn view cannot loop forever
+    property int settleRepairs: 0
+    // the row the next model should open on, as a path: an index can reset
+    // out of range or be renumbered by a rescan before the cards are built
+    property var pendingSeatPath: null
+    // programmatic index moves (centering, clamps, model swaps) can drift the
+    // index by a card or two while the row settles; a drift must never read
+    // as the user browsing, or its preview would apply a neighbour wallpaper
+    property double previewHoldUntil: 0
 
     // where the card the user picked sits, as fractions of the window (-1 when
     // it is not known); the "from the chosen card" transition grows from there
@@ -56,8 +76,11 @@ Item {
 
     // arrow keys: one card along, and (for the styles laid out in rows) one row over
     function step(d) {
-        if (strip.model)
+        if (strip.model) {
+            strip.previewHoldUntil = 0;
+            strip.seatedIndex = -1;
             view.currentIndex = Math.max(0, Math.min(strip.model.count - 1, view.currentIndex + d));
+        }
     }
 
     function stepVertical(d) {
@@ -76,9 +99,12 @@ Item {
 
     function setIndexImmediate(i) {
         strip.syncing = true;
+        strip.previewHoldUntil = Date.now() + 700;
+        strip.seatReasserts = 0;
         previewThrottle.stop();
         strip.pendingPreviewPath = "";
         view.highlightMoveDuration = 0;
+        strip.seatedIndex = i;
         view.currentIndex = i;
         strip.pendingCenterIndex = i;
         Qt.callLater(strip.centerPending);
@@ -96,6 +122,49 @@ Item {
 
         view.positionViewAtIndex(strip.pendingCenterIndex, ListView.Center);
         strip.pendingCenterIndex = -1;
+        strip.settleRepairs = 0;
+        // the tier widths animate for ~300ms after an index change, so the
+        // first position is computed on cards still resizing; one more once
+        // they settle keeps the card dead centre instead of randomly near it
+        settleCenter.restart();
+    }
+
+    Timer {
+        id: settleCenter
+
+        interval: Theme.ms(340)
+        onTriggered: {
+            strip.previewHoldUntil = Date.now() + 500;
+            if (strip.seatedIndex >= 0 && strip.seatedIndex < view.count && view.currentIndex !== strip.seatedIndex && strip.settleRepairs < 2) {
+                strip.settleRepairs++;
+                view.currentIndex = strip.seatedIndex;
+                settleCenter.restart();
+                return;
+            }
+            if (view.currentIndex >= 0)
+                view.positionViewAtIndex(view.currentIndex, ListView.Center);
+        }
+    }
+
+    // the rows trade models under the fade; the seat has to be in place
+    // before the new delegates are built, which is this moment
+    onModelChanged: {
+        if (strip.pendingSeatPath === null || !strip.model)
+            return;
+
+        var want = strip.pendingSeatPath;
+        strip.pendingSeatPath = null;
+        var at = 0;
+        for (var i = 0; i < strip.model.count; i++) {
+            if (strip.model.get(i).path === want) {
+                at = i;
+                break;
+            }
+        }
+        strip.previewHoldUntil = Date.now() + 700;
+        strip.seatReasserts = 0;
+        strip.seatedIndex = at;
+        view.currentIndex = at;
     }
 
     function emitPreview() {
@@ -148,10 +217,43 @@ Item {
         visible: count > 0
         cacheBuffer: strip.heroW * 6
 
+        // the model can shrink or swap under the view (a tab switch, a fresh
+        // search): an index past the end leaves every card stacked wrong
+        onCountChanged: {
+            if (count > 0 && (currentIndex < 0 || currentIndex >= count)) {
+                strip.previewHoldUntil = Date.now() + 500;
+                var seat = strip.seatedIndex >= 0 && strip.seatedIndex < count ? strip.seatedIndex : 0;
+                strip.seatedIndex = seat;
+                currentIndex = seat;
+            }
+        }
+
         onCurrentIndexChanged: {
+            // a move outside the hold window is the user browsing: the seat
+            // no longer applies, so the settle pass must not pull it back
+            if (Date.now() >= strip.previewHoldUntil) {
+                strip.seatedIndex = -1;
+            } else if (strip.seatedIndex >= 0 && strip.seatedIndex < count
+                       && currentIndex !== strip.seatedIndex && strip.seatReasserts < 12) {
+                // inside the hold window the view's own model-swap reset and
+                // range enforcement can still move the index after the seat
+                // landed (to 0, or walking toward the highlight); snap it
+                // straight back instead of letting it wander for ~1s
+                strip.seatReasserts++;
+                view.currentIndex = strip.seatedIndex;
+            }
+
             Qt.callLater(strip.relayout);
             if (strip.syncing || view.currentIndex < 0 || !strip.model)
                 return;
+
+            // inside the hold window an index move is the view settling, not
+            // the user browsing: no preview, so no stray wallpaper apply
+            if (Date.now() < strip.previewHoldUntil) {
+                strip.pendingPreviewPath = "";
+                previewThrottle.stop();
+                return;
+            }
 
             var item = strip.model.get(view.currentIndex);
             if (!item)
@@ -185,6 +287,7 @@ Item {
             required property string name
             required property string thumb
             required property bool temp
+            required property bool remote
             required property int index
 
             readonly property bool isCurrent: view.currentIndex === slot.index
@@ -269,7 +372,7 @@ Item {
                     anchors.fill: parent
                     // a video has no picture of its own until its thumbnail is cut; asked of
                     // the file, since the model can change tab a moment before strip.live does
-                    source: slot.thumb !== "" ? "file://" + slot.thumb : /\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "" : "file://" + slot.path
+                    source: slot.thumb !== "" ? "file://" + slot.thumb : slot.remote || /\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "" : "file://" + slot.path
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: slot.thumb === ""
                     cache: true
@@ -365,8 +468,11 @@ Item {
                     if (slot.isCurrent) {
                         strip.noteOrigin(slot);
                         strip.chosen(slot.path);
-                    } else
+                    } else {
+                        strip.previewHoldUntil = 0;
+                        strip.seatedIndex = -1;
                         view.currentIndex = slot.index;
+                    }
                 }
             }
 
@@ -465,7 +571,7 @@ Item {
 
             Icon {
                 anchors.centerIn: parent
-                name: strip.live ? "movie" : "wallpaper"
+                name: strip.online ? "public" : strip.live ? "movie" : "wallpaper"
                 size: Theme.dp(28)
                 color: Theme.primary
             }
@@ -475,14 +581,18 @@ Item {
         LText {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "titleMedium"
-            text: strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
+            text: strip.online
+                ? (Wallhaven.loading ? I18n.tr("Searching Wallhaven") : (Wallhaven.lastError !== "" ? I18n.tr("Wallhaven search failed") : I18n.tr("No results on Wallhaven")))
+                : strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
             color: Theme.text
         }
 
         LText {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "bodyMedium"
-            text: strip.live ? I18n.tr("Drop mp4, webm or mkv files into the theme's wallpaper folder and they show up here.") : I18n.tr("Drop images into the theme's wallpaper folder and they show up here.")
+            text: strip.online
+                ? (Wallhaven.loading ? I18n.tr("Fetching wallpapers from Wallhaven") : (Wallhaven.lastError !== "" ? I18n.tr("Check your connection and try again.") : I18n.tr("Try another search, or clear the field for random wallpapers.")))
+                : strip.live ? I18n.tr("Drop mp4, webm or mkv files into the theme's wallpaper folder and they show up here.") : I18n.tr("Drop images into the theme's wallpaper folder and they show up here.")
             color: Theme.subtextDim
         }
 

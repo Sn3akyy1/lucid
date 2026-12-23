@@ -1,8 +1,4 @@
 {
-  "_meta": {
-    "name": "Русский",
-    "locale": "ru_RU"
-  },
   "  (not installed)": "  (не установлено)",
   "  (saved, %1 widgets)": "  (сохранено, виджетов: %1)",
   "  ·  %1 K": "  ·  %1 K",
@@ -156,9 +152,9 @@
   "%1 bytes": "%1 байт",
   "%1 channels": "каналов: %1",
   "%1 code": {
-    "one": "%1 код",
     "few": "%1 кода",
     "many": "%1 кодов",
+    "one": "%1 код",
     "other": "%1 кодов"
   },
   "%1 colours copied": "цветов скопировано: %1",
@@ -167,9 +163,9 @@
   "%1 coming up this week": "%1 на этой неделе",
   "%1 copies of %2. Keeping one gets %3 back.": "%1 копий %2. Если оставить одну, освободится %3.",
   "%1 day": {
-    "one": "%1 день",
     "few": "%1 дня",
     "many": "%1 дней",
+    "one": "%1 день",
     "other": "%1 дней"
   },
   "%1 days ago": "%1 дн. назад",
@@ -179,9 +175,9 @@
   "%1 devices connected": "подключено устройств: %1",
   "%1 dots per inch": "%1 точек на дюйм",
   "%1 event": {
-    "one": "%1 событие",
     "few": "%1 события",
     "many": "%1 событий",
+    "one": "%1 событие",
     "other": "%1 событий"
   },
   "%1 failed": "сбоев: %1",
@@ -215,18 +211,18 @@
   "%1 items": "элементов: %1",
   "%1 items could not be %2": "%1 элементов не удалось %2",
   "%1 job": {
-    "one": "%1 задание",
     "few": "%1 задания",
     "many": "%1 заданий",
+    "one": "%1 задание",
     "other": "%1 заданий"
   },
   "%1 kHz": "%1 кГц",
   "%1 keybinds": "привязок: %1",
   "%1 left": "осталось: %1",
   "%1 logical processor": {
-    "one": "%1 логический процессор",
     "few": "%1 логических процессора",
     "many": "%1 логических процессоров",
+    "one": "%1 логический процессор",
     "other": "%1 логических процессоров"
   },
   "%1 media errors": "ошибок носителя: %1",
@@ -241,9 +237,9 @@
   "%1 mph": "%1 миль/ч",
   "%1 networks nearby": "сетей рядом: %1",
   "%1 new notification": {
-    "one": "%1 новое уведомление",
     "few": "%1 новых уведомления",
     "many": "%1 новых уведомлений",
+    "one": "%1 новое уведомление",
     "other": "%1 новых уведомлений"
   },
   "%1 notifications": "уведомлений: %1",
@@ -259,9 +255,9 @@
   "%1 only the system can read": "%1 доступно только системе",
   "%1 or ": "%1 или ",
   "%1 page": {
-    "one": "%1 страница",
     "few": "%1 страницы",
     "many": "%1 страниц",
+    "one": "%1 страница",
     "other": "%1 страниц"
   },
   "%1 paired": "сопряжено: %1",
@@ -280,16 +276,16 @@
   "%1 sets this too, and your own config wins over Settings. Take it out there to change it here.": "%1 тоже задаёт это, и ваша собственная конфигурация важнее Настроек. Уберите его там, чтобы изменить здесь.",
   "%1 settings": "настроек: %1",
   "%1 small item": {
-    "one": "%1 маленький элемент",
     "few": "%1 маленьких элемента",
     "many": "%1 маленьких элементов",
+    "one": "%1 маленький элемент",
     "other": "%1 маленьких элементов"
   },
   "%1 stopped": "остановлено: %1",
   "%1 style": {
-    "one": "%1 стиль",
     "few": "%1 стиля",
     "many": "%1 стилей",
+    "one": "%1 стиль",
     "other": "%1 стилей"
   },
   "%1 that no installed app needs any more.": "%1, который больше не нужен ни одному установленному приложению.",
@@ -301,9 +297,9 @@
   "%1 weeks ago": "%1 нед. назад",
   "%1 windows": "окон: %1",
   "%1 word": {
-    "one": "%1 слово",
     "few": "%1 слова",
     "many": "%1 слов",
+    "one": "%1 слово",
     "other": "%1 слов"
   },
   "%1 written": "записано: %1",
@@ -360,7 +356,6 @@
   ". The place is the one Date and Time keeps.": ". Место то же, что хранит «Дата и время».",
   "0": "0",
   "0° sweeps right to left, 90° top to bottom.": "0° — справа налево, 90° — сверху вниз.",
-  "2 December 2026": "2 декабря 2026",
   "1 app": "1 приложение",
   "1 app hidden": "1 приложение скрыто",
   "1 byte": "1 байт",
@@ -382,6 +377,7 @@
   "10s": "10с",
   "15 min": "15 мин",
   "1s": "1с",
+  "2 December 2026": "2 декабря 2026",
   "2 is a plain round corner. Higher flattens it into the smoother curve of a squircle.": "2 — обычный круглый угол. Выше — сглаживает его в более плавную кривую «сквиркла».",
   "2. Under Integrate calendar, copy \"Secret address in iCal format\".": "2. В разделе об интеграции календаря скопируйте секретный адрес в формате iCal.",
   "2. Under Publish a calendar, choose the calendar and Can view all details, then Publish.": "2. В разделе публикации выберите календарь и доступ ко всем сведениям, затем опубликуйте его.",
@@ -405,6 +401,7 @@
   "> commands  ·  : emoji  ·  ? the web  ·  $ run a command line. Type one at the start of the field, or pick the mode from the head.": "> команды  ·  : эмодзи  ·  ? веб  ·  $ запустить команду. Введите в начале поля или выберите режим в заголовке.",
   "? Click again": "? Нажмите ещё раз",
   "A .json file named after the language, like de.json, in the format of an exported one. It is copied into %1 and appears above.": "Файл .json с именем языка, например de.json, в формате экспортированного. Он копируется в %1 и появляется выше.",
+  "A Wallhaven tab in the wallpaper picker: search thousands of community wallpapers and download them into your wallpaper folder.": "Вкладка Wallhaven в выборе обоев: ищите среди тысяч обоев сообщества и скачивайте их в папку обоев.",
   "A big clock in the middle, with the sign-in under it": "Большие часы посередине, под ними вход",
   "A blip as it is muted or unmuted, from a key, the bar or anywhere else.": "Короткий сигнал при отключении или включении звука — с клавиши, с панели или откуда угодно.",
   "A border of its own, from your palette, so it reads as pinned even when you are in another window.": "Собственная рамка из вашей палитры, так что окно видно закреплённым даже в другом окне.",
@@ -535,6 +532,7 @@
   "ADD AN APP": "ДОБАВИТЬ ПРИЛОЖЕНИЕ",
   "AM": "AM",
   "AP": "AP",
+  "API key": "Ключ API",
   "APP TEMPLATES": "ШАБЛОНЫ ПРИЛОЖЕНИЙ",
   "APPLICATIONS": "ПРИЛОЖЕНИЯ",
   "APPS": "ПРИЛОЖЕНИЯ",
@@ -1008,6 +1006,7 @@
   "Check that it is switched on and its cable is plugged in.": "Проверьте, что он включён и кабель подключён.",
   "Check that it is switched on and on the same network.": "Проверьте, что он включён и в той же сети.",
   "Check the cartridge's model against the one the printer's manual names.": "Сверьте модель картриджа с указанной в руководстве принтера.",
+  "Check your connection and try again.": "Проверьте подключение и попробуйте снова.",
   "Checking with the authentication service…": "Проверка в службе аутентификации…",
   "Checking…": "Проверка…",
   "Checks behind see-through parts": "Проверки за полупрозрачными частями",
@@ -1225,6 +1224,7 @@
   "Could not reach GitHub. Lucid tries again later.": "Нет связи с GitHub. Lucid попробует позже.",
   "Could not read it": "Не удалось прочитать",
   "Could not read its health: %1": "Не удалось прочитать его состояние: %1",
+  "Could not read the reply: %1": "Не удалось прочитать ответ: %1",
   "Could not read the response": "Не удалось прочитать ответ",
   "Could not rename": "Не удалось переименовать",
   "Could not restore": "Не удалось восстановить",
@@ -1674,6 +1674,7 @@
   "Feels like, high and low, rain, humidity and wind beside the reading.": "Ощущаемая, максимум и минимум, дождь, влажность и ветер рядом с показаниями.",
   "Fetch": "Fetch",
   "Fetching the forecast": "Загрузка прогноза",
+  "Fetching wallpapers from Wallhaven": "Загрузка обоев с Wallhaven",
   "Fetching weather": "Загрузка погоды",
   "Fetching…": "Загрузка…",
   "Fewer options": "Меньше вариантов",
@@ -2132,9 +2133,9 @@
   "In: %1": "В: %1",
   "Incorrect password": "Неверный пароль",
   "Incorrect password — %1 attempt": {
-    "one": "Неверный пароль — %1 попытка",
     "few": "Неверный пароль — %1 попытки",
     "many": "Неверный пароль — %1 попыток",
+    "one": "Неверный пароль — %1 попытка",
     "other": "Неверный пароль — %1 попыток"
   },
   "Incorrect password — %1 tries left": "Неверный пароль — осталось попыток: %1",
@@ -2774,6 +2775,7 @@
   "No recent files": "Недавних файлов нет",
   "No release has been published yet.": "Релиз ещё не опубликован.",
   "No results": "Результатов нет",
+  "No results on Wallhaven": "Нет результатов на Wallhaven",
   "No scanner found": "Сканер не найден",
   "No shortcut reaches LucidShot": "Ни одно сочетание не вызывает LucidShot",
   "No sunset where you are today, so 9 pm to 7 am": "Сегодня здесь закат не наступает, поэтому с 21:00 до 7:00",
@@ -3011,9 +3013,9 @@
   "Open": "Открыть",
   "Open %1": "Открыть %1",
   "Open %1 item": {
-    "one": "Открыть %1 элемент",
     "few": "Открыть %1 элемента",
     "many": "Открыть %1 элементов",
+    "one": "Открыть %1 элемент",
     "other": "Открыть %1 элементов"
   },
   "Open (encrypted)": "Открыть (зашифровано)",
@@ -3072,6 +3074,7 @@
   "Optional, and not needed for Lucid's own. Exits 0 while your game mode is on, so the toggle stays right when something else (a keybind, a script) changes it. Checked whenever the panel opens.": "Необязательно, и не нужно для собственного Lucid. Выходит с кодом 0, пока игровой режим включён, так что переключатель остаётся верным, когда что-то другое его меняет. Проверяется каждый раз при открытии панели.",
   "Optional, e.g. pgrep -x sunshine": "Необязательно, например pgrep -x sunshine",
   "Optional, e.g. tailscale down": "Необязательно, например tailscale down",
+  "Optional. Raises the rate limit; get one free on wallhaven.cc.": "Необязательно. Повышает лимит запросов; получите бесплатно на wallhaven.cc.",
   "Options": "Параметры",
   "Or a command, such as nextcloud --background": "Или команда, например nextcloud --background",
   "Or do the power lamp and the orange one take turns? How many times?": "Или лампа питания и оранжевая мигают по очереди? Сколько раз?",
@@ -3720,6 +3723,7 @@
   "Search %1 layouts and variants": "Искать среди %1 раскладок и вариантов",
   "Search %1 zones": "Искать среди %1 зон",
   "Search GIFs…": "Искать GIF…",
+  "Search Wallhaven": "Поиск на Wallhaven",
   "Search apps and settings": "Поиск приложений и настроек",
   "Search apps, files and the web": "Поиск приложений, файлов и веба",
   "Search below for a city and it lands here with its time and how far ahead or behind it is.": "Ниже найдите город — он появится здесь со временем и тем, на сколько он впереди или отстаёт.",
@@ -3747,6 +3751,7 @@
   "Search widgets": "Поиск виджетов",
   "Search your desktop": "Поиск по рабочему столу",
   "Searched every folder below %1.": "Искали во всех папках ниже %1.",
+  "Searching Wallhaven": "Поиск на Wallhaven",
   "Searching also looks through this app's own pages, so a setting is one search away rather than a hunt through the rail.": "Поиск также просматривает собственные страницы этого приложения, так что настройка — в одном поиске, а не в блуждании по боковой панели.",
   "Searching%1": "Поиск%1",
   "Secondary": "Вторичный",
@@ -4271,6 +4276,7 @@
   "The dock, its icons and how it behaves": "Док, его значки и как он себя ведёт",
   "The download could not be unpacked": "Загрузку не удалось распаковать",
   "The download failed": "Загрузка не удалась",
+  "The download failed (curl exit %1)": "Загрузка не удалась (код curl %1)",
   "The drive reports it is failing. Back up what matters on it.": "Диск сообщает, что выходит из строя. Сделайте резервную копию важного на нём.",
   "The driver could not be installed": "Не удалось установить драйвер",
   "The driver turns what you print into this printer's own language. Lucid installs the right one (Gutenprint); it asks for your password to do it.": "Драйвер переводит то, что вы печатаете, на язык этого принтера. Lucid установит подходящий (Gutenprint) и для этого спросит пароль.",
@@ -4376,6 +4382,8 @@
   "The recorder stopped on its own": "Запись остановилась сама",
   "The recorder stopped straight away": "Запись остановилась сразу",
   "The recording could not be put together": "Запись не удалось собрать",
+  "The request failed (curl exit %1)": "Запрос не удался (код curl %1)",
+  "The request failed - check your connection": "Запрос не удался - проверьте подключение",
   "The roles of the current palette. Click one to copy the variable that writes it.": "Роли текущей палитры. Нажмите на одну, чтобы скопировать переменную, которая её записывает.",
   "The same bands, opened out from a centre line.": "Те же полосы, раскрытые от центральной линии.",
   "The same file in more than one place, matched by size and by samples of what is inside. Keeping one of each gets %1 back.": "Тот же файл в нескольких местах, сопоставленный по размеру и по выборкам содержимого. Если оставить по одной копии каждого, освободится %1.",
@@ -4573,6 +4581,7 @@
   "Trim…": "Обрезать…",
   "Try a shorter word, or start with one of these:": "Попробуйте слово короче или начните с одного из этих:",
   "Try again": "Попробовать снова",
+  "Try another search, or clear the field for random wallpapers.": "Попробуйте другой запрос или очистите поле для случайных обоев.",
   "Try another word, such as clock, music or notes.": "Попробуйте другое слово, например «часы», «музыка» или «заметки».",
   "Try it": "Попробовать",
   "Try the launcher": "Попробуйте лончер",
@@ -4763,6 +4772,7 @@
   "Volume": "Громкость",
   "Volume and brightness on-screen display": "Экранный индикатор громкости и яркости",
   "Volume level": "Уровень громкости",
+  "WALLHAVEN": "WALLHAVEN",
   "WALLPAPER": "Обои",
   "WALLPAPER PICKER": "ВЫБОР ОБОЕВ",
   "WALLPAPER TRANSITION": "ПЕРЕХОД ОБОЕВ",
@@ -4783,6 +4793,9 @@
   "Waiting to measure": "Ожидание измерения",
   "Wake the screen on resume": "Включать экран при пробуждении",
   "Wake up, gym, the bus…": "Вставай, спортзал, автобус…",
+  "Wallhaven API key": "Ключ API Wallhaven",
+  "Wallhaven search failed": "Ошибка поиска Wallhaven",
+  "Wallhaven wallpapers": "Обои Wallhaven",
   "Wallpaper": "Обои",
   "Wallpaper and colours": "Обои и цвета",
   "Wallpaper colors via pywal's classic palette": "Цвета обоев по классической палитре pywal",
@@ -4801,9 +4814,9 @@
   "Warnings are off.": "Предупреждения выключены.",
   "Watch": "Часы",
   "Watching — %1 step": {
-    "one": "Просмотр — %1 шаг",
     "few": "Просмотр — %1 шага",
     "many": "Просмотр — %1 шагов",
+    "one": "Просмотр — %1 шаг",
     "other": "Просмотр — %1 шагов"
   },
   "Watching, but nothing is set to happen": "Смотрю, но ничего не происходит",
@@ -5023,6 +5036,10 @@
   "Zoom out": "Уменьшить",
   "Zoom out (−)": "Уменьшить (−)",
   "Zooms": "Масштаб",
+  "_meta": {
+    "locale": "ru_RU",
+    "name": "Русский"
+  },
   "a minute": "минуту",
   "all done": "всё готово",
   "an hour ago": "час назад",
@@ -5115,9 +5132,9 @@
   "icon themes": "темы значков",
   "in %1 days": "через %1 дн.",
   "in %1 hour": {
-    "one": "через %1 час",
     "few": "через %1 часа",
     "many": "через %1 часов",
+    "one": "через %1 час",
     "other": "через %1 часов"
   },
   "in %1 min": "через %1 мин",

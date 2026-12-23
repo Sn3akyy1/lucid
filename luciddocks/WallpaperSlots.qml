@@ -27,10 +27,16 @@ Item {
     property string appliedPath: ""
     // the Live tab: the same picker over the videos
     property bool live: false
+    // the Wallhaven tab: remote rows, so the empty state is a search state
+    property bool online: false
     property real stableHeight: height
     property int previewInterval: 300
     property string pendingPreviewPath: ""
     property bool syncing: false
+    // programmatic index moves can drift the index while the row settles; a
+    // drift must never read as the user browsing, or its preview would apply
+    // a neighbour wallpaper
+    property double previewHoldUntil: 0
     property real originX: -1
     property real originY: -1
     readonly property int count: strip.model ? strip.model.count : 0
@@ -87,6 +93,7 @@ Item {
 
     function setIndexImmediate(i) {
         strip.syncing = true;
+        strip.previewHoldUntil = Date.now() + 700;
         previewThrottle.stop();
         strip.pendingPreviewPath = "";
         strip.currentIndex = i;
@@ -103,15 +110,26 @@ Item {
         strip.pendingPreviewPath = "";
     }
 
-    // the model arrives after the picker does
+    // the model arrives after the picker does, and can shrink under it (a tab
+    // switch, a fresh search): an index past the end leaves cards stacked wrong
     onCountChanged: {
-        if (strip.count > 0 && strip.currentIndex < 0)
+        if (strip.count > 0 && (strip.currentIndex < 0 || strip.currentIndex >= strip.count)) {
+            strip.previewHoldUntil = Date.now() + 500;
             strip.currentIndex = 0;
+        }
 
     }
     onCurrentIndexChanged: {
         if (strip.syncing || strip.currentIndex < 0 || strip.count === 0)
             return;
+
+        // inside the hold window an index move is the row settling, not the
+        // user browsing: no preview, so no stray wallpaper apply
+        if (Date.now() < strip.previewHoldUntil) {
+            strip.pendingPreviewPath = "";
+            previewThrottle.stop();
+            return;
+        }
 
         var path = strip.pathAt(strip.currentIndex);
         if (path === "")
@@ -166,6 +184,8 @@ Item {
                 readonly property string path: slot.entry ? slot.entry.path : ""
                 readonly property string thumb: slot.entry ? slot.entry.thumb : ""
                 readonly property bool temp: slot.entry ? slot.entry.temp === true : false
+                // a Wallhaven row's path is a url: only its cached thumb is local
+                readonly property bool remote: slot.entry ? slot.entry.remote === true : false
                 readonly property bool isCurrent: slot.offset === 0
                 readonly property bool isApplied: strip.appliedPath !== "" && strip.appliedPath === slot.path
                 readonly property bool hovered: slotHover.hovered
@@ -270,7 +290,7 @@ Item {
                         width: Math.max(parent.width, parent.height * 1.6)
                         height: parent.height
                         // a video shows the thumbnail cut from its first frame
-                        source: slot.path === "" ? "" : !/\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "file://" + slot.path : slot.thumb !== "" ? "file://" + slot.thumb : ""
+                        source: slot.path === "" ? "" : slot.remote ? (slot.thumb !== "" ? "file://" + slot.thumb : "") : !/\.(mp4|webm|mkv|mov|m4v)$/i.test(slot.path) ? "file://" + slot.path : slot.thumb !== "" ? "file://" + slot.thumb : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
@@ -441,7 +461,9 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
+            text: strip.online
+                ? (Wallhaven.loading ? I18n.tr("Searching Wallhaven") : (Wallhaven.lastError !== "" ? I18n.tr("Wallhaven search failed") : I18n.tr("No results on Wallhaven")))
+                : strip.live ? I18n.tr("No videos in this folder") : I18n.tr("No wallpapers in this folder")
             color: Theme.subtext
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBody

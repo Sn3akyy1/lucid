@@ -856,6 +856,43 @@ Column {
     }
 
     SettingCard {
+        title: I18n.tr("WALLHAVEN")
+
+        SettingRow {
+            title: I18n.tr("Wallhaven wallpapers")
+            description: I18n.tr("A Wallhaven tab in the wallpaper picker: search thousands of community wallpapers and download them into your wallpaper folder.")
+            showDivider: Prefs.wallhavenWallpapers
+
+            M3Switch {
+                checked: Prefs.wallhavenWallpapers
+                onToggled: (v) => {
+                    return Prefs.wallhavenWallpapers = v;
+                }
+            }
+
+        }
+
+        SettingRow {
+            title: I18n.tr("API key")
+            description: I18n.tr("Optional. Raises the rate limit; get one free on wallhaven.cc.")
+            visible: Prefs.wallhavenWallpapers
+            showDivider: false
+
+            M3TextField {
+                width: Theme.dp(260)
+                password: true
+                text: Prefs.wallhavenApiKey
+                placeholder: I18n.tr("Wallhaven API key")
+                onAccepted: (v) => {
+                    return Prefs.wallhavenApiKey = v.trim();
+                }
+            }
+
+        }
+
+    }
+
+    SettingCard {
         title: I18n.tr("WALLPAPER PICKER")
 
         SettingRow {

@@ -48,13 +48,15 @@ Item {
         "commands": I18n.tr("Search commands"),
         "theme": I18n.tr("Search themes"),
         "wallpaper": I18n.tr("Search wallpapers"),
-        "live": I18n.tr("Search live wallpapers")
+        "live": I18n.tr("Search live wallpapers"),
+        "wallhaven": I18n.tr("Search Wallhaven")
     })[face.displayMode] || I18n.tr("Search apps and settings")
     readonly property string modeIcon: ({
         "commands": "keyboard_command_key",
         "clipboard": "content_paste",
         "wallpaper": "wallpaper",
         "live": "movie",
+        "wallhaven": "public",
         "theme": "palette",
         "web": "travel_explore",
         "run": "terminal_2",
@@ -111,10 +113,12 @@ Item {
     // what the empty state needs, so the dock never sizes the panel under it
     readonly property real emptyHeight: resultList.emptyExtent
     property string displayMode: "apps"
-    // the Pictures / Live switch beside the picker, as wide as the dock makes room for
+    // the switch beside the picker, as wide as the dock makes room for
     property int kindRailWidth: 0
-    // pictures and videos share the picker, a tab each
-    readonly property bool pickerMode: face.displayMode === "wallpaper" || face.displayMode === "live"
+    // the rail's tabs: Pictures and Live always, Wallhaven with the setting on
+    property var pickerTabs: []
+    // pictures, videos and Wallhaven results share the picker, a tab each
+    readonly property bool pickerMode: face.displayMode === "wallpaper" || face.displayMode === "live" || face.displayMode === "wallhaven"
     readonly property bool listVisible: !face.pickerMode
     // clipboard: the first Ctrl+Shift+Del arms clearing everything, a second within 3 s does it
     property bool clearArmed: false
@@ -229,8 +233,9 @@ Item {
             return m.leaves !== true;
         });
         // the mode asked for, not the one on show: a second Tab inside the
-        // fade walks on rather than asking for the same mode again
-        var from = face.mode === "live" ? "wallpaper" : face.mode;
+        // fade walks on rather than asking for the same mode again. the picker
+        // tabs are not stops of their own — they hang off Wallpapers
+        var from = face.mode === "live" || face.mode === "wallhaven" ? "wallpaper" : face.mode;
         var at = -1;
         for (var i = 0; i < stops.length; i++) {
             if (stops[i].key === from)
@@ -364,9 +369,10 @@ Item {
         height: face.headHeight
         visible: face.headOn
         modes: face.modes
-        // the Live tab is the wallpaper picker too. it follows the mode asked
-        // for, so it moves with the key or the tap while the rows fade through
-        current: face.mode === "live" ? "wallpaper" : face.mode
+        // the Live and Wallhaven tabs are the wallpaper picker too. they
+        // follow the mode asked for, so they move with the key or the tap
+        // while the rows fade through
+        current: face.mode === "live" || face.mode === "wallhaven" ? "wallpaper" : face.mode
         countLabel: face.countLabel
         onChosen: (key) => {
             face.modeRequested(key);
@@ -471,7 +477,7 @@ Item {
             clearArmed: face.clearArmed
         }
 
-        // Pictures and Live, tall enough to be seen as the two halves of the picker
+        // the picker's tabs, tall enough to be seen as its halves
         Column {
             id: kindRail
 
@@ -482,16 +488,10 @@ Item {
             spacing: Theme.dp(8)
             visible: face.pickerMode && face.kindRailWidth > 0
 
+            // the rail is fed by the dock: Pictures, Live and, with the setting
+            // on, Wallhaven — its entries decide the height
             Repeater {
-                model: [{
-                    "key": "wallpaper",
-                    "label": I18n.tr("Pictures"),
-                    "icon": "wallpaper"
-                }, {
-                    "key": "live",
-                    "label": I18n.tr("Live"),
-                    "icon": "movie"
-                }]
+                model: face.pickerTabs
 
                 Item {
                     id: kind
@@ -499,12 +499,12 @@ Item {
                     required property var modelData
                     // the tab asked for lights at once, as the head does; leaving the
                     // picker, the one on show stays lit while it fades out
-                    readonly property string asked: face.mode === "wallpaper" || face.mode === "live" ? face.mode : face.displayMode
+                    readonly property string asked: face.mode === "wallpaper" || face.mode === "live" || face.mode === "wallhaven" ? face.mode : face.displayMode
                     readonly property bool on: kind.asked === kind.modelData.key
                     readonly property color content: kind.on ? Theme.fgAccent : Theme.subtext
 
                     width: kindRail.width
-                    height: (kindRail.height - kindRail.spacing) / 2
+                    height: (kindRail.height - kindRail.spacing * (face.pickerTabs.length - 1)) / face.pickerTabs.length
 
                     Rectangle {
                         anchors.fill: parent
@@ -623,6 +623,7 @@ Item {
         Binding { target: pickerLoader.item; property: "itemGap"; value: face.wallCardGap; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "appliedPath"; value: face.appliedWallpaper; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "live"; value: face.displayMode === "live"; when: pickerLoader.item !== null }
+        Binding { target: pickerLoader.item; property: "online"; value: face.displayMode === "wallhaven"; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "stableHeight"; value: face.stableContentHeight; when: pickerLoader.item !== null }
 
         Connections {
