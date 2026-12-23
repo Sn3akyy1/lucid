@@ -192,7 +192,7 @@ PKG_FEATURES=(
     networkmanager qrencode bluez bluez-utils bluez-obex
     kdeconnect sshfs python-gobject
     libpulse wireplumber brightnessctl upower hypridle hyprsunset
-    grim wf-recorder ffmpeg wl-clipboard wtype cliphist
+    grim slurp wf-recorder ffmpeg wl-clipboard wtype cliphist
     tesseract tesseract-data-eng hyprpicker
     python-pillow python-numpy python-fonttools
     cava songrec curl libnotify awww fastfetch

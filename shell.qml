@@ -2,6 +2,7 @@
 // qt's default subpixel text splits into colour fringes on translucent surfaces
 import "./lucidaod"
 import "./lucidbar"
+import "./luciddesk"
 import "./luciddesktop"
 import "./luciddocks"
 import "./lucidedit"
@@ -2278,6 +2279,9 @@ ShellRoot {
 
     WidgetLayer {
         id: widgetLayer
+    }
+
+    DeskLayer {
     }
 
     WidgetIpc {
