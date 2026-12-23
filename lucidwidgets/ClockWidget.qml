@@ -21,6 +21,9 @@ WidgetBody {
         "mine": Zones.cities.slice(0, 3)
     })
     readonly property var zones: w.zoneSets[w.opt("zones")] || w.zoneSets["eu"]
+    // dark figures when WallSpots found they read better on this wallpaper
+    readonly property bool darkInk: w.opt("wallInk") === "dark" && !w.preview
+    readonly property color wallInk: w.darkInk ? WallSpots.darkInk : "white"
     property date now: Loc.now()
 
     function hourOf(d) {
@@ -541,8 +544,8 @@ WidgetBody {
 
             ShadowText {
                 text: w.hourOf(w.now) + ":" + w.two(w.now.getMinutes())
-                color: "white"
-                shadow: true
+                color: w.wallInk
+                shadow: !w.darkInk
                 pixelSize: Theme.dp(58)
                 weight: 600
                 rounded: 100
@@ -553,8 +556,8 @@ WidgetBody {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Theme.dp(12)
                 text: w.ampm(w.now)
-                color: "white"
-                shadow: true
+                color: w.wallInk
+                shadow: !w.darkInk
                 pixelSize: Theme.dp(18)
                 weight: 560
             }
@@ -564,9 +567,9 @@ WidgetBody {
         ShadowText {
             visible: w.showDate
             text: w.now.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM"))
-            color: "white"
+            color: w.wallInk
             opacity: 0.85
-            shadow: true
+            shadow: !w.darkInk
             pixelSize: Theme.dp(15)
             weight: 520
         }
@@ -590,7 +593,7 @@ WidgetBody {
             if (t !== undefined && t !== "auto" && t !== "")
                 return w.inkAccent;
 
-            return w.preview ? Theme.text : "white";
+            return w.preview ? Theme.text : w.wallInk;
         }
 
         visible: w.variant === "poster"

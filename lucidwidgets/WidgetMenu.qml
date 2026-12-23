@@ -514,6 +514,46 @@ Item {
 
                 }
 
+                // a clock with no card behind it can be sent where it reads, and back
+                Section {
+                    id: spotSection
+
+                    readonly property string uid: menu.frame ? menu.frame.uid : ""
+                    readonly property bool looking: spotSection.uid !== "" && WallSpots.busyUid === spotSection.uid
+                    readonly property bool canGoBack: spotSection.uid !== "" && WallSpots.canPutBack(spotSection.uid)
+
+                    visible: menu.frame !== null && WallSpots.handles(menu.frame.wtype, menu.frame.wvariant)
+                    title: I18n.tr("On the wallpaper")
+
+                    // stacked: side by side, "Find a better spot" runs out of room in most languages
+                    Column {
+                        width: body.width
+                        spacing: Theme.dp(8)
+
+                        Button {
+                            width: body.width
+                            variant: "tonal"
+                            size: "s"
+                            icon: "wallpaper"
+                            text: spotSection.looking ? I18n.tr("Looking…") : I18n.tr("Find a better spot")
+                            disabled: spotSection.looking
+                            onClicked: WallSpots.find(spotSection.uid, "asked")
+                        }
+
+                        Button {
+                            visible: spotSection.canGoBack
+                            width: body.width
+                            variant: "tonal"
+                            size: "s"
+                            icon: "undo"
+                            text: I18n.tr("Put it back")
+                            onClicked: WallSpots.putBack(spotSection.uid)
+                        }
+
+                    }
+
+                }
+
                 // options: switches as one grouped list, choices under their labels
                 Section {
                     visible: menu.optionList.length > 0

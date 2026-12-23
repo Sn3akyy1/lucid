@@ -158,6 +158,18 @@ Singleton {
             "def": true,
             "variants": ["digital", "stack", "analog", "shape", "minimal", "world", "oval", "dial"]
         }, {
+            "key": "followWall",
+            "label": I18n.tr("Follow the wallpaper"),
+            "type": "bool",
+            "def": false,
+            "variants": ["minimal", "poster"]
+        }, {
+            // set by WallSpots: "dark" when dark figures read better on this wallpaper
+            "key": "wallInk",
+            "label": "",
+            "type": "hidden",
+            "def": ""
+        }, {
             "key": "shape",
             "label": I18n.tr("Shape"),
             "type": "choice",
@@ -1747,7 +1759,12 @@ Singleton {
         var size = root.freshSize(typeId, v);
         var k = root.sizeScale(typeId, v.id);
         var spot = root.freeSpot(size.w * k, size.h * k);
-        return root.spawnAt(typeId, v.id, spot.x, spot.y, "", false);
+        var uid = root.spawnAt(typeId, v.id, spot.x, spot.y, "", false);
+        // a clock with no card behind it moves on to where it reads
+        if (uid !== "" && WallSpots.handles(typeId, v.id))
+            WallSpots.find(uid, "added");
+
+        return uid;
     }
 
     // a card at a given spot; `landed` is a drop from the panel, already in place
@@ -1868,6 +1885,22 @@ Singleton {
         if (e.wx === Math.round(x) && e.wy === Math.round(y))
             return ;
 
+        instances.setProperty(i, "wx", Math.round(x));
+        instances.setProperty(i, "wy", Math.round(y));
+        WallSpots.forget(uid);
+        root.edited();
+        root.save();
+    }
+
+    // a move the shell makes on its own, with the options that go with it, in one write
+    function placeAt(uid, x, y, changes) {
+        var i = root.indexOf(uid);
+        if (i < 0)
+            return ;
+
+        var opts = JSON.parse(instances.get(i).optsJson);
+        for (var k in changes) opts[k] = changes[k]
+        instances.setProperty(i, "optsJson", JSON.stringify(opts));
         instances.setProperty(i, "wx", Math.round(x));
         instances.setProperty(i, "wy", Math.round(y));
         root.edited();
@@ -1994,6 +2027,9 @@ Singleton {
         opts[key] = value;
         instances.setProperty(i, "optsJson", JSON.stringify(opts));
         root.save();
+        if (key === "followWall" && value === true)
+            WallSpots.find(uid, "asked");
+
     }
 
     function setOptions(uid, changes) {
