@@ -7,11 +7,13 @@ Singleton {
     id: root
     property var roles: []
     property var wallpapers: ({})
+    property var wallpaperFits: ({})
     property var plugins: []
     property string error: ""
     property var queue: []
     property bool working: false
     readonly property bool busy: root.working || queue.length > 0
+    Component.onCompleted: root.request(["wallpaper", "list"])
 
     function request(args) {
         root.queue = root.queue.concat([args]);
@@ -39,6 +41,8 @@ Singleton {
                         root.roles = result.roles;
                     if (result.rules !== undefined)
                         root.wallpapers = result.rules;
+                    if (result.fits !== undefined)
+                        root.wallpaperFits = result.fits;
                     if (result.plugins !== undefined)
                         root.plugins = result.plugins;
                 } catch (e) {

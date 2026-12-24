@@ -5419,5 +5419,7 @@
   "The existing times apply on battery. Set different times below for mains power.": "Die bisherigen Zeiten gelten im Akkubetrieb. Andere Zeiten für den Netzbetrieb unten festlegen.",
   "Video player": "Videoplayer",
   "WALLPAPER BY DISPLAY": "HINTERGRUNDBILD PRO BILDSCHIRM",
-  "Web browser": "Webbrowser"
+  "Web browser": "Webbrowser",
+  "Fill display": "Bildschirm ausfüllen",
+  "Fit entire image": "Ganzes Bild einpassen"
 }

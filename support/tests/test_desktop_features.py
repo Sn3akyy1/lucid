@@ -55,6 +55,34 @@ class DesktopFeatures(unittest.TestCase):
         with self.assertRaises(ValueError):
             desktoptools.wallpaper("set", "DP-1\nother", "")
 
+    def test_wallpaper_placement_is_independent_per_output_and_reset_clears_it(self):
+        with patch.object(Path, "home", return_value=self.home):
+            desktoptools.wallpaper("fit", "HDMI-A-1", "fit")
+            result = desktoptools.wallpaper("fit", "eDP-1", "crop")
+            self.assertEqual(result["fits"], {"HDMI-A-1": "fit", "eDP-1": "crop"})
+            self.assertEqual(result["rules"], {})
+            result = desktoptools.wallpaper("set", "HDMI-A-1", "")
+            self.assertEqual(result["fits"], {"eDP-1": "crop"})
+
+    def test_invalid_wallpaper_placement_does_not_write(self):
+        with self.assertRaises(ValueError):
+            desktoptools.wallpaper("fit", "HDMI-A-1", "stretch;command")
+        self.assertFalse((self.config / "wallpaper-layouts.json").exists())
+
+    def test_wallpaper_change_preserves_main_live_video(self):
+        cache = self.home / ".cache"
+        cache.mkdir()
+        video = self.home / "main video.mp4"
+        video.touch()
+        (cache / "current_wallpaper").write_text("/tmp/frame.jpg\n")
+        (cache / "current_live_wallpaper").write_text(str(video) + "\n/tmp/frame.jpg\n")
+        script = self.home / ".config/hypr/scripts/wallpaper/set-wallpaper.sh"
+        script.parent.mkdir(parents=True)
+        script.touch()
+        with patch.object(Path, "home", return_value=self.home), patch.object(subprocess, "run") as run:
+            desktoptools.wallpaper("fit", "HDMI-A-1", "fit")
+            self.assertEqual(run.call_args.args[0], [str(script), str(video)])
+
     def test_browser_default_updates_http_and_https_in_an_isolated_home(self):
         data = self.home / "share"
         apps = data / "applications"

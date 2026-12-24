@@ -1,8 +1,11 @@
 # Desktop additions
 
 - **Settings → Theme → Wallpaper by display:** select an image for each
-  connected output, or Reset to follow the main wallpaper. Rules persist in
-  `~/.config/lucid/wallpaper-displays.json`. Existing `wallpaper-outputs.conf`
+  connected output, with separate Fill display / Fit entire image controls for
+  static images on landscape and portrait screens. Reset follows the main
+  wallpaper and clears that output's placement override. Images persist in
+  `~/.config/lucid/wallpaper-displays.json`; placement is stored in
+  `~/.config/lucid/wallpaper-layouts.json`. Existing `wallpaper-outputs.conf`
   options remain supported; a UI image override takes priority over that
   output's image. The main wallpaper still supplies the desktop palette.
   Video wallpapers remain on outputs that follow the main wallpaper.

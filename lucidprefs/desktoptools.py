@@ -42,26 +42,44 @@ def read_json(path, default):
 
 def wallpaper(action, output=None, image=None):
     path = CONFIG / "wallpaper-displays.json"
+    fit_path = CONFIG / "wallpaper-layouts.json"
     rules = read_json(path, {})
-    if action == "set":
+    fits = read_json(fit_path, {})
+    if action not in ("list", "set", "fit"):
+        raise ValueError("Unknown wallpaper action")
+    if action in ("set", "fit"):
         if not output or not re.fullmatch(r"[A-Za-z0-9_.:-]+", output):
             raise ValueError("Invalid display name")
-        if image:
+        if action == "fit":
+            if image not in ("crop", "fit"):
+                raise ValueError("Invalid wallpaper placement")
+            fits[output] = image
+        elif image:
             picture = Path(image).expanduser().resolve(strict=True)
             if not picture.is_file():
                 raise ValueError("Choose an image file")
             rules[output] = str(picture)
         else:
             rules.pop(output, None)
+            fits.pop(output, None)
         atomic(path, json.dumps(rules, ensure_ascii=False, indent=2) + "\n")
+        atomic(fit_path, json.dumps(fits, ensure_ascii=False, indent=2) + "\n")
         # Reapply the main wallpaper so reset and overrides share its transition.
         import subprocess
         current = Path.home() / ".cache/current_wallpaper"
+        live = Path.home() / ".cache/current_live_wallpaper"
         script = Path.home() / ".config/hypr/scripts/wallpaper/set-wallpaper.sh"
         if script.is_file() and current.is_file():
-            main = current.read_text().splitlines()[0]
-            subprocess.run([str(script), main], check=True, timeout=120, stdout=subprocess.DEVNULL)
-    return {"rules": rules}
+            lines = current.read_text().splitlines()
+            main = lines[0] if lines else ""
+            if live.is_file():
+                lines = live.read_text().splitlines()
+                video = Path(lines[0]).expanduser() if lines and lines[0] else None
+                if video and video.is_file() and video.suffix.lower() in (".mp4", ".webm", ".mkv", ".mov", ".m4v"):
+                    main = str(video)
+            if main:
+                subprocess.run([str(script), main], check=True, timeout=120, stdout=subprocess.DEVNULL)
+    return {"rules": rules, "fits": fits}
 
 
 def applications(action, role=None, desktop=None):

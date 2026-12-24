@@ -17,7 +17,6 @@ Singleton {
 
     Component.onCompleted: {
         DesktopSettings.request(["plugins", "list"]);
-        DesktopSettings.request(["wallpaper", "list"]);
     }
 
     Instantiator {

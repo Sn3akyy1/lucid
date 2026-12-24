@@ -5447,5 +5447,7 @@
   "The existing times apply on battery. Set different times below for mains power.": "Текущие интервалы применяются при работе от батареи. Ниже задайте интервалы для питания от сети.",
   "Video player": "Видеоплеер",
   "WALLPAPER BY DISPLAY": "ОБОИ ДЛЯ КАЖДОГО ЭКРАНА",
-  "Web browser": "Веб-браузер"
+  "Web browser": "Веб-браузер",
+  "Fill display": "Заполнить экран",
+  "Fit entire image": "Вместить изображение целиком"
 }

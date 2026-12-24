@@ -526,6 +526,7 @@ fi
 # fades twice
 declare -A WALL_RULES=()
 declare -A WALL_IMAGES=()
+declare -A WALL_FITS=()
 # The settings UI stores images separately so paths keep their spaces and quotes.
 if [[ -f "$LUCID_DIR/wallpaper-displays.json" ]]; then
     while IFS= read -r -d '' OUT && IFS= read -r -d '' IMAGE; do
@@ -544,6 +545,23 @@ except (OSError, ValueError, AttributeError):
 PY
     )
 fi
+if [[ -f "$LUCID_DIR/wallpaper-layouts.json" ]]; then
+    while IFS= read -r -d '' OUT && IFS= read -r -d '' FIT; do
+        WALL_FITS["$OUT"]="$FIT"
+    done < <(python3 - "$LUCID_DIR/wallpaper-layouts.json" <<'PY'
+import json
+import sys
+try:
+    with open(sys.argv[1]) as stream:
+        rules = json.load(stream)
+    for output, fit in rules.items():
+        if isinstance(output, str) and '\0' not in output and fit in ('crop', 'fit'):
+            sys.stdout.buffer.write(output.encode() + b'\0' + fit.encode() + b'\0')
+except (OSError, ValueError, AttributeError):
+    pass
+PY
+    )
+fi
 if [[ -f "$WALL_RULES_FILE" ]]; then
     while read -r RULE_OUT RULE_ARGS; do
         [[ -z "${RULE_OUT:-}" || "$RULE_OUT" == \#* ]] && continue
@@ -552,7 +570,7 @@ if [[ -f "$WALL_RULES_FILE" ]]; then
 fi
 
 OUTPUTS=()
-if [[ $(( ${#WALL_RULES[@]} + ${#WALL_IMAGES[@]} )) -gt 0 ]] && command -v hyprctl &>/dev/null; then
+if [[ $(( ${#WALL_RULES[@]} + ${#WALL_IMAGES[@]} + ${#WALL_FITS[@]} )) -gt 0 ]] && command -v hyprctl &>/dev/null; then
     while read -r NAME; do
         [[ -n "$NAME" ]] && OUTPUTS+=("$NAME")
     done < <(hyprctl monitors | awk '/^Monitor /{print $2}')
@@ -574,6 +592,19 @@ else
         done
         if [[ -n "${WALL_IMAGES[$OUT]:-}" ]]; then
             OUT_IMG="${WALL_IMAGES[$OUT]}"
+        fi
+        if [[ -n "${WALL_FITS[$OUT]:-}" ]]; then
+            FILTERED_ARGS=()
+            SKIP_ARG=0
+            for ARG in "${OUT_ARGS[@]}"; do
+                if (( SKIP_ARG )); then SKIP_ARG=0; continue; fi
+                case "$ARG" in
+                    --resize|--fill-color) SKIP_ARG=1 ;;
+                    --resize=*|--fill-color=*|--no-resize) ;;
+                    *) FILTERED_ARGS+=("$ARG") ;;
+                esac
+            done
+            OUT_ARGS=("${FILTERED_ARGS[@]}" --resize "${WALL_FITS[$OUT]}" --fill-color 000000)
         fi
         set_output "$OUT_IMG" "$OUT" ${OUT_ARGS[@]+"${OUT_ARGS[@]}"}
     done

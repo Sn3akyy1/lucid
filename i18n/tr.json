@@ -5419,5 +5419,7 @@
   "The existing times apply on battery. Set different times below for mains power.": "Mevcut süreler pilde geçerlidir. Prizde kullanılacak süreleri aşağıdan ayarlayın.",
   "Video player": "Video oynatıcı",
   "WALLPAPER BY DISPLAY": "EKRANA GÖRE DUVAR KÂĞIDI",
-  "Web browser": "Web tarayıcısı"
+  "Web browser": "Web tarayıcısı",
+  "Fill display": "Ekranı doldur",
+  "Fit entire image": "Görselin tamamını sığdır"
 }
