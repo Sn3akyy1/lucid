@@ -718,6 +718,7 @@ Keep the `--`: a call that takes an argument fails without it
 | `desktop` | `icons` `arrange` `selectAll` `undo` `refresh` |
 | `snap` | `toggle` `open` `close` `text` `color` `video` |
 | `recorder` | `toggle` `start` `stop` `pause` `status` |
+| `notch` | `endpoint` `status` — [application notch hook](support/notch-hook.md) |
 | `screenshot` | `full` `text` |
 | `notifs` | `toggle` `open` `close` `clear` `toggleDnd` `expandAll` `settings` `count` |
 | `toast` | `show <icon> <label>` `warn <icon> <label>` |
