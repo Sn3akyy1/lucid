@@ -48,16 +48,25 @@ qs kill -p "$SHELL_DIR/print.qml" 2>/dev/null || true
 
 if [[ -d "$SHELL_DIR" ]]; then
     if ask "Move $SHELL_DIR to $SHELL_DIR.removed-$STAMP?"; then
+        if [[ -f "$SHELL_DIR/lucidprefs/agentnotify.py" ]]; then
+            python3 "$SHELL_DIR/lucidprefs/agentnotify.py" remove || warn "Could not remove agent notification hooks"
+        fi
         # file dialogs go back to gtk's or gnome's first: the portal would start lumen from there
         if [[ -x "$SHELL_DIR/lucidlumen/lumen" ]]; then
             "$SHELL_DIR/lucidlumen/lumen" --portal-off || true
+            "$SHELL_DIR/lucidlumen/lumen" --filemanager-off || true
         fi
         mv "$SHELL_DIR" "$SHELL_DIR.removed-$STAMP"
         # lumen's entry points into the folder that just moved
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lumen.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.lens.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.clock.desktop"
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.monitor.desktop"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lucid.print.desktop"
+        QS_WRAPPER="$HOME/.local/bin/qs"
+        if grep -qF '# Lucid qs launcher: isolate the Qt platform theme.' "$QS_WRAPPER" 2>/dev/null; then
+            rm -f "$QS_WRAPPER"
+        fi
         # print's notices at login start it from the folder that just moved
         rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lucid.print-watch.desktop"
         # the settings window's entry, which hands the name back to quickshell's own

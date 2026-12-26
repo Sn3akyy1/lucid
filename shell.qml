@@ -63,6 +63,9 @@ ShellRoot {
         void Startup.moduleProbed;
         void Updates.current;
         void Notifs.count;
+        void NotchHook.path;
+        void Extensions.commands;
+        void Replay.state;
         void Clip.probed;
         void Users.probed;
         void Polkit.registered;
@@ -862,22 +865,40 @@ ShellRoot {
 
             // the modules are addressed by their id in Prefs.barModules; the
             // groups in Prefs.barLayout decide which slot each one lands in
-            readonly property var pillFor: ({
-                "workspaces": workspacesMod,
-                "media": mprisMod,
-                "tray": sysTrayMod,
-                "clock": clockMod,
-                "notifications": notifMod,
-                "system": systemMod,
-                "privacy": privacyMod,
-                "power": powerMod,
-                "window": windowMod,
-                "start": startMod,
-                "apps": appsMod
-            })
+            property int notchRevision: 0
+            property var notchKeys: []
+            readonly property var notchRows: NotchHook.rowsFor(bar.screen ? bar.screen.name : "", bar.primary)
+            onNotchRowsChanged: {
+                const keys = bar.notchRows.map(row => row.key);
+                if (keys.join() !== bar.notchKeys.join())
+                    bar.notchKeys = keys;
+            }
+
+            readonly property var pillFor: {
+                void bar.notchRevision;
+                const map = {
+                    "workspaces": workspacesMod,
+                    "media": mprisMod,
+                    "tray": sysTrayMod,
+                    "clock": clockMod,
+                    "notifications": notifMod,
+                    "system": systemMod,
+                    "privacy": privacyMod,
+                    "power": powerMod,
+                    "window": windowMod,
+                    "start": startMod,
+                    "apps": appsMod,
+                    "extensions": extensionsMod
+                };
+                for (let i = 0; i < appNotches.count; i++) {
+                    const item = appNotches.itemAt(i);
+                    if (item) map[item.notchKey] = item;
+                }
+                return map;
+            }
             // what BarPill looks itself up in, for a right click to its card
             readonly property var moduleById: bar.pillFor
-            readonly property var modules: [workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
+            readonly property var modules: [extensionsMod, workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat].concat(bar.notchKeys.map(key => bar.pillFor[key]).filter(item => !!item))
 
             // which modules switched on have left the bar for now, for the Bar
             // page's arrangement
@@ -896,10 +917,16 @@ ShellRoot {
             // a module on its way out of the bar keeps the slot it had until its
             // pill has finished emptying, so its neighbours close the gap at the
             // rate it shrinks rather than dropping into it
+            readonly property var notchLayout: {
+                const groups = {};
+                for (const side of ["left", "center", "right"]) {
+                    groups[side] = bar.dragGroups ? bar.dragGroups[side].filter(id => Prefs.barShown(id)) : Prefs.barKeysOf(side === "center" ? "centre" : side);
+                }
+                return NotchHook.project(groups, bar.notchRows);
+            }
+
             function zoneKeys(zone) {
-                const live = bar.dragGroups ? bar.dragGroups[zone === "centre" ? "center" : zone].filter((id) => {
-                    return Prefs.barShown(id);
-                }) : Prefs.barKeysOf(zone);
+                const live = bar.notchLayout[zone === "centre" ? "center" : zone] || [];
                 const r = Prefs.barRetiring;
                 if (!r || r.zone !== zone || Prefs.barHas(r.key))
                     return live;
@@ -1369,6 +1396,32 @@ ShellRoot {
 
                 }
 
+            }
+
+            ExtensionsPill {
+                id: extensionsMod
+                hostWindow: bar
+                anchors.top: parent.top
+                anchors.topMargin: bar.rowY + bar.liftOf("extensions")
+                x: bar.xOf("extensions")
+                editLifted: bar.dragKey === "extensions"
+            }
+
+            Repeater {
+                id: appNotches
+                model: bar.notchKeys
+                onItemAdded: bar.notchRevision++
+                onItemRemoved: bar.notchRevision++
+
+                HookNotch {
+                    required property string modelData
+                    entry: NotchHook.entries.find(row => row.key === modelData) || ({key: modelData, text: "", icon: "", width: 0, progress: -1, enabled: false})
+                    hostWindow: bar
+                    popupAlign: bar.alignOf(notchKey)
+                    x: bar.xOf(notchKey)
+                    anchors.top: parent.top
+                    anchors.topMargin: bar.rowY
+                }
             }
 
             Clock {

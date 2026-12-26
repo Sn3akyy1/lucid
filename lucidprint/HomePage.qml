@@ -252,7 +252,7 @@ Item {
                                     color: Theme.subtext
                                     elide: Text.ElideRight
                                     text: {
-                                        const when = Qt.formatDateTime(new Date(modelData.at * 1000), I18n.locale.dateTimeFormat(Locale.ShortFormat));
+                                        const when = new Date(modelData.at * 1000).toLocaleString(I18n.locale, I18n.locale.dateTimeFormat(Locale.ShortFormat));
                                         return modelData.state === "done" ? when : I18n.tr("Cancelled · %1").arg(when);
                                     }
                                 }

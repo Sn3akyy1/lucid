@@ -7,8 +7,8 @@ import Quickshell.Widgets
 import qs
 import qs.lucidui
 
-// every open window on every workspace, most recent first. like windows'
-// ctrl+alt+tab it stays up once the keys are let go
+// Every workspace, most recent first. Alt+Tab commits on Alt release;
+// Ctrl+Alt+Tab and the explicit open/toggle commands stay up for Enter or a click.
 PanelWindow {
     id: sw
 
@@ -17,6 +17,10 @@ PanelWindow {
     property var onScreen: null
     property int index: 0
     property bool openedBack: false
+    property string originAddress: ""
+    property bool releaseToSwitch: false
+    readonly property bool altNext: sw.usesAltRelease("switcher")
+    readonly property bool altPrev: sw.usesAltRelease("switcher-back")
     // set once the selection is moved by hand, so a late reorder keeps it
     property bool moved: false
     // hover only picks once the pointer has travelled, not where it rested at open
@@ -67,6 +71,13 @@ PanelWindow {
         return sw.thumbHeight(w) + Theme.dp(8) + Theme.dp(20);
     }
 
+    // Off-screen tiles need no capture; only the selected tile streams frames.
+    function previewMode(y, height, selected) {
+        if (!sw.open || !sw.visible || y + height <= view.contentY || y >= view.contentY + view.height)
+            return 0;
+        return sw.open && selected ? 2 : 1;
+    }
+
     // the last line sits centred under the full ones
     function cellX(i) {
         const f = sw.fit;
@@ -92,6 +103,8 @@ PanelWindow {
     }
 
     function toplevelOf(a) {
+        if (PreviewSources.isClosed(a))
+            return null;
         return Monitors.windows.find((t) => {
             return sw.addr(t) === a;
         }) || null;
@@ -106,7 +119,7 @@ PanelWindow {
     // quickshell can keep a toplevel hyprland has forgotten; it has no workspace
     function ranked() {
         const list = Monitors.windows.filter((t) => {
-            return t && t.workspace && sw.addr(t) !== "" && !(t.lastIpcObject && t.lastIpcObject.mapped === false);
+            return t && t.workspace && sw.addr(t) !== "" && !PreviewSources.isClosed(sw.addr(t)) && !(t.lastIpcObject && t.lastIpcObject.mapped === false);
         });
         list.sort((x, y) => {
             const sx = sw.stamps[sw.addr(x)] || 0;
@@ -132,26 +145,50 @@ PanelWindow {
         return sw.index >= 0 && sw.index < rows.count ? rows.get(sw.index).address : "";
     }
 
-    // the window in front comes first, so the switch lands on the one before it
+    // The overlay can clear activeToplevel when it takes the keyboard. Use the
+    // window captured before opening, including during the delayed IPC refresh.
     function startIndex() {
-        if (sw.openedBack)
-            return Math.max(0, sw.count - 1);
-
         if (sw.count < 2)
             return 0;
 
-        const t = Hyprland.activeToplevel;
-        if (!t || sw.addr(t) !== rows.get(0).address || !t.workspace)
-            return 0;
+        const origin = sw.rowOf(sw.originAddress);
+        if (origin < 0)
+            return sw.openedBack ? sw.count - 1 : 0;
 
-        return t.workspace === Hyprland.focusedWorkspace || String(t.workspace.name || "").indexOf("special:") === 0 ? 1 : 0;
+        return (origin + (sw.openedBack ? -1 : 1) + sw.count) % sw.count;
     }
 
-    function show(back) {
+    function usesAltRelease(id) {
+        const bind = Keybinds.find(id);
+        if (!bind || bind.enabled === false)
+            return false;
+
+        const keys = Keybinds.normCombo(bind.keys).split("+");
+        return keys.indexOf("ALT") !== -1 && keys.indexOf("TAB") !== -1
+            && keys.indexOf("CTRL") === -1 && keys.indexOf("SUPER") === -1;
+    }
+
+    function show(back, release) {
+        // A second quick Alt+Tab can arrive before the previous focus dispatch.
+        // Continue from its destination rather than the still-focused old window.
+        const pending = focusLater.address;
+        focusLater.stop();
+        focusLater.address = "";
+        sw.originAddress = pending !== "" && sw.toplevelOf(pending) ? pending : sw.addr(Hyprland.activeToplevel);
+        if (sw.originAddress === "") {
+            const active = Monitors.windows.find(t => t.activated);
+            sw.originAddress = sw.addr(active);
+        }
+        sw.releaseToSwitch = release === true;
         sw.onScreen = Monitors.focusedScreen || Monitors.mainScreen;
         Hyprland.refreshToplevels();
         rows.clear();
         const list = sw.ranked();
+        const origin = list.indexOf(sw.originAddress);
+        if (origin > 0) {
+            list.splice(origin, 1);
+            list.unshift(sw.originAddress);
+        }
         for (let i = 0; i < list.length; i++) rows.append({
             "address": list[i]
         });
@@ -168,13 +205,16 @@ PanelWindow {
     }
 
     function hide() {
+        focusLater.stop();
+        focusLater.address = "";
         sw.open = false;
+        sw.releaseToSwitch = false;
         sw.glide = false;
     }
 
     function step(d) {
         if (!sw.open)
-            sw.show(d < 0);
+            sw.show(d < 0, d < 0 ? sw.altPrev : sw.altNext);
         else
             sw.move(d);
     }
@@ -210,9 +250,34 @@ PanelWindow {
             sw.hide();
             return ;
         }
-        focusLater.address = rows.get(i).address;
+        const address = rows.get(i).address;
         sw.hide();
+        focusLater.address = address;
         focusLater.restart();
+    }
+
+    function releaseKey(event) {
+        if (!sw.open || !sw.releaseToSwitch || event.isAutoRepeat || event.key !== Qt.Key_Alt)
+            return;
+        if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+            return;
+
+        sw.commit(sw.index);
+        event.accepted = true;
+    }
+
+    function focusSelected() {
+        if (!sw.open && sw.visible && focusLater.address !== "") {
+            focusLater.restart();
+            return;
+        }
+        const address = focusLater.address;
+        focusLater.address = "";
+        const target = sw.toplevelOf(address);
+        if (sw.open || !target || !target.workspace || (target.lastIpcObject && target.lastIpcObject.mapped === false))
+            return;
+
+        Hyprland.dispatch("hl.dsp.focus({ window = \"address:" + address + "\" })");
     }
 
     function closeAt(i) {
@@ -220,6 +285,18 @@ PanelWindow {
             return ;
 
         Hyprland.dispatch("hl.dsp.window.close({ window = \"address:" + rows.get(i).address + "\" })");
+    }
+
+    function windowClosed(address) {
+        const closed = sw.norm(address);
+        PreviewSources.close(closed);
+        delete sw.stamps[closed];
+        if (focusLater.address === closed) {
+            focusLater.stop();
+            focusLater.address = "";
+        }
+        // Detach capture bindings now; prune delegates after this event returns.
+        Qt.callLater(sw.prune);
     }
 
     // the order the refresh brings back, moved into place without rebuilding
@@ -239,14 +316,20 @@ PanelWindow {
                 rows.move(j, i, 1);
 
         }
-        sw.index = sw.moved ? Math.max(0, sw.rowOf(keep)) : sw.startIndex();
+        // A refresh may change focus-history ranks, but never the chosen window.
+        const selected = sw.rowOf(keep);
+        sw.index = selected >= 0 ? selected : sw.startIndex();
     }
 
     // a window closed while the switcher is up leaves it; new ones wait for next time
     function prune() {
         const live = {};
         const all = Monitors.windows;
-        for (let i = 0; i < all.length; i++) live[sw.addr(all[i])] = true
+        for (let i = 0; i < all.length; i++) {
+            const address = sw.addr(all[i]);
+            if (!PreviewSources.isClosed(address))
+                live[address] = true;
+        }
         const keep = sw.selected();
         let gone = false;
         for (let i = rows.count - 1; i >= 0; i--) {
@@ -309,6 +392,10 @@ PanelWindow {
     }
 
     onIndexChanged: sw.ensureVisible()
+    onVisibleChanged: {
+        if (!sw.visible && !sw.open)
+            rows.clear();
+    }
     screen: sw.onScreen
     visible: (sw.open || sw.reveal > 0.01) && Monitors.surfacesUp
     color: "transparent"
@@ -361,7 +448,7 @@ PanelWindow {
                     sw.stamps[a] = sw.tick;
                 }
             } else if (event.name === "closewindow") {
-                delete sw.stamps[sw.norm(event.data)];
+                sw.windowClosed(event.data);
             }
         }
 
@@ -370,8 +457,7 @@ PanelWindow {
 
     Connections {
         function onValuesChanged() {
-            if (sw.visible)
-                sw.prune();
+            sw.prune();
 
         }
 
@@ -398,8 +484,9 @@ PanelWindow {
 
         property string address: ""
 
-        interval: 80
-        onTriggered: Hyprland.dispatch("hl.dsp.focus({ window = \"address:" + focusLater.address + "\" })")
+        // Check the actual surface state instead of assuming the fade finished.
+        interval: 16
+        onTriggered: sw.focusSelected()
     }
 
     IpcHandler {
@@ -443,6 +530,9 @@ PanelWindow {
             }
             return JSON.stringify({
                 "open": sw.open,
+                "releaseToSwitch": sw.releaseToSwitch,
+                "origin": sw.originAddress,
+                "selected": sw.selected(),
                 "index": sw.index,
                 "windows": out
             });
@@ -456,6 +546,7 @@ PanelWindow {
 
         anchors.fill: parent
         focus: sw.open
+        Keys.onReleased: e => sw.releaseKey(e)
         Keys.onPressed: (e) => {
             const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
             switch (e.key) {
@@ -584,6 +675,7 @@ PanelWindow {
                             readonly property bool special: tile.wsName.indexOf("special:") === 0
                             readonly property bool here: tile.ws !== null && tile.ws === Hyprland.focusedWorkspace
                             readonly property bool isSelected: sw.index === tile.index
+                            readonly property int captureMode: sw.previewMode(tile.y, tile.height, tile.isSelected)
                             readonly property real aspect: {
                                 const s = tile.info.size;
                                 return s && s.length === 2 && s[0] > 0 && s[1] > 0 ? s[0] / s[1] : 1.6;
@@ -654,22 +746,16 @@ PanelWindow {
                                     border.width: tile.isSelected ? 2 : 1
                                     border.color: tile.isSelected ? Theme.accent : Theme.alpha(Theme.text, 0.25)
 
-                                    ScreencopyView {
+                                    WindowPreview {
                                         id: preview
-
-                                        property bool seen: false
 
                                         x: Math.round((shot.width - preview.width) / 2)
                                         width: Math.ceil(shot.wide ? shot.height * tile.aspect : shot.width)
                                         height: Math.ceil(shot.wide ? shot.height : shot.width / tile.aspect)
-                                        captureSource: sw.visible && tile.toplevel ? tile.toplevel.wayland : null
-                                        live: sw.open
-                                        visible: preview.seen || preview.hasContent
-                                        onHasContentChanged: {
-                                            if (preview.hasContent)
-                                                preview.seen = true;
-
-                                        }
+                                        toplevel: tile.toplevel
+                                        capturing: tile.captureMode !== 0
+                                        live: tile.captureMode === 2
+                                        visible: preview.hasContent
                                     }
 
                                     IconImage {
@@ -927,7 +1013,7 @@ PanelWindow {
                     elide: Text.ElideLeft
                     role: "labelMedium"
                     color: Theme.subtextDim
-                    text: sw.count > 0 ? I18n.tr("Tab to move  ·  Enter to switch  ·  Del to close  ·  Esc to cancel") : I18n.tr("Esc to close")
+                    text: sw.count > 0 ? (sw.releaseToSwitch ? I18n.tr("Tab to move  ·  Release Alt to switch  ·  Del to close  ·  Esc to cancel") : I18n.tr("Tab to move  ·  Enter to switch  ·  Del to close  ·  Esc to cancel")) : I18n.tr("Esc to close")
                 }
 
             }

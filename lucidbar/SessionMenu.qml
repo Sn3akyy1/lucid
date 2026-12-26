@@ -22,7 +22,7 @@ BarPill {
     property bool canHibernate: false
     readonly property var catalogue: [{
         "id": "lock",
-        "label": I18n.tr("Lock"),
+        "label": I18n.trc("verb", "Lock"),
         "icon": "lock",
         "confirm": false
     }, {

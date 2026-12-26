@@ -30,7 +30,7 @@ Item {
             return " ";
 
         if (t.indexOf("/") !== -1)
-            return "A name can't contain “/”";
+            return I18n.tr("A name cannot contain “/”.");
 
         if (t === "." || t === "..")
             return I18n.tr("That name is reserved");

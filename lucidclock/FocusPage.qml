@@ -102,7 +102,7 @@ Item {
                 bits.push(page.doneToday + (page.doneToday === 1 ? I18n.tr(" session") : I18n.tr(" sessions")) + I18n.tr(" today"));
 
             if (page.focusedToday > 0)
-                bits.push(I18n.tr("%1 focused", CM.span(page.focusedToday)));
+                bits.push(I18n.tr("%1 focused", CM.span(page.focusedToday, I18n)));
 
             if ((page.p.pomodoroGoal || 0) > 0)
                 bits.push(page.doneToday >= page.p.pomodoroGoal ? I18n.tr("goal reached") : I18n.tr("goal %1", page.p.pomodoroGoal));

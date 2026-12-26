@@ -31,6 +31,25 @@ class Homonyms(unittest.TestCase):
     def test_hotspot_start_is_a_verb(self):
         self.assertIn('I18n.trc("verb", "Start")', read("lucidprefs/NetworkPage.qml"))
 
+    def test_network_open_is_a_state_and_memory_free_is_capacity(self):
+        self.assertIn('I18n.trc("network", "Open")', read("Net.qml"))
+        self.assertIn('I18n.trc("memory", "Free")', read("lucidmonitor/ResourcesPage.qml"))
+        tr = json.loads(read("i18n/tr.json"))
+        self.assertNotEqual(tr["network|Open"], tr["Open"])
+        self.assertNotEqual(tr["memory|Free"], tr["Free"])
+
+
+class Commands(unittest.TestCase):
+    def test_examples_keep_executable_names_and_arguments(self):
+        examples = {"Optional, e.g. pgrep -x sunshine": "pgrep -x sunshine",
+                    "Optional, e.g. tailscale down": "tailscale down",
+                    "grim exited with %1": "grim"}
+        for language in ("tr", "de", "es", "ru"):
+            cat = json.loads(read("i18n/" + language + ".json"))
+            for source, command in examples.items():
+                with self.subTest(language=language, source=source):
+                    self.assertIn(command, cat[source])
+
 
 
 class Unwrapped(unittest.TestCase):
@@ -65,6 +84,22 @@ class Locale(unittest.TestCase):
                 if n.endswith(".qml") and "Qt.locale()" in read(os.path.join(rel, n)):
                     left.append(os.path.join(rel, n))
         self.assertEqual(left, [])
+
+    def test_visible_dates_do_not_use_qt_default_locale(self):
+        left = []
+        for path, text in shell_qml():
+            for line in text.splitlines():
+                # ISO keys are data, used for persistence and calendar lookups.
+                if re.search(r"Qt\.format(?:Date|Time|DateTime)\(", line) and '"yyyy-MM-dd"' not in line:
+                    left.append(path + ": " + line.strip())
+        self.assertEqual(left, [])
+
+    def test_helper_returned_ui_messages_are_translated(self):
+        examples = {"lucidprefs/BluetoothPage.qml": "bluetoothd isn't running.",
+                    "lucidlumen/LumenDialog.qml": "A name can't contain “/”",
+                    "lucidwidgets/BatteryWidget.qml": "estimating…"}
+        for path, text in examples.items():
+            self.assertNotIn('return "' + text + '"', read(path))
 
 
 class LanguagePicker(unittest.TestCase):
@@ -115,7 +150,7 @@ class DateFormats(unittest.TestCase):
                     used.update(re.findall(r'I18n\.tr\("((?:[^"\\]|\\.)*)"\)', line))
         formats = {k for k in used if re.fullmatch(r"[dMyHhmsztAPap :,./\-]+", k) and re.search(r"[dMyHhm]", k)}
         self.assertTrue(formats)
-        for code in ("es", "ru"):
+        for code in ("es", "ru", "de", "tr"):
             cat = json.loads(read(f"i18n/{code}.json"))
             for k in sorted(formats):
                 v = cat.get(k, "")

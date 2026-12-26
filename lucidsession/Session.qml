@@ -20,7 +20,7 @@ PanelWindow {
     property real reveal: ses.open ? 1 : 0
     readonly property var actions: [{
         "id": "lock",
-        "label": I18n.tr("Lock"),
+        "label": I18n.trc("verb", "Lock"),
         "icon": "lock",
         "shape": "cookie4",
         "key": Qt.Key_L,

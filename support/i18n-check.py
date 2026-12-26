@@ -252,7 +252,13 @@ def compare(keys, cat, name):
         if info["kind"] == "tr" and isinstance(v, dict):
             errors.append(f"{info['where']}: plural: {json.dumps(key, ensure_ascii=False)} is not a plural ({name})")
             continue
-        forms = [v.get("one", ""), v.get("other", "")] if isinstance(v, dict) else [v]
+        if not isinstance(v, (str, dict)):
+            errors.append(f"{info['where']}: type: {json.dumps(key, ensure_ascii=False)} must be text or plural forms ({name})")
+            continue
+        forms = [v.get("one", ""), v.get("other", "")] + [f for k, f in v.items() if k not in ("one", "other")] if isinstance(v, dict) else [v]
+        if any(not isinstance(f, str) for f in forms):
+            errors.append(f"{info['where']}: type: {json.dumps(key, ensure_ascii=False)} has a non-text plural form ({name})")
+            continue
         if any(f == "" for f in forms):
             empty.append(f"{info['where']}: empty: {json.dumps(key, ensure_ascii=False)} ({name})")
         for f in forms:

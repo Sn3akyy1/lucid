@@ -47,6 +47,8 @@ plays_videos() {
 }
 
 install_entry() {
+    local desktop_exec="$here/lens"
+    if [[ $desktop_exec == *[[:space:]]* ]]; then desktop_exec="\"$desktop_exec\""; fi
     local types=$mimes
     if [[ ${1:-} == videos ]] || plays_videos; then
         types+=$videos
@@ -58,7 +60,7 @@ Type=Application
 Name=Lens
 GenericName=Image Viewer
 Comment=View, slide through and edit your pictures and videos
-Exec="$here/lens" %U
+Exec=$desktop_exec %U
 Icon=$here/lens.svg
 Terminal=false
 Categories=Graphics;Viewer;Photography;2DGraphics;RasterGraphics;

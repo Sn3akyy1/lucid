@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "../I18nCore.js" as Core
 
 // m3 grouped list: a section label over items that carry their own containers,
 // separated by a hairline gap and rounded large only on the group's outer edges
@@ -13,18 +14,18 @@ Item {
     default property alias content: inner.data
     // pages shout their section titles; m3 wants sentence case
     readonly property var _keep: ({
-        "VPN": "VPN",
-        "WI-FI": "Wi-Fi",
-        "KDE": "KDE",
-        "DNS": "DNS",
-        "IP": "IP",
-        "IPV4": "IPv4",
-        "IPV6": "IPv6",
-        "MAC": "MAC",
-        "OSD": "OSD"
-    })
+            "VPN": "VPN",
+            "WI-FI": "Wi-Fi",
+            "KDE": "KDE",
+            "DNS": "DNS",
+            "IP": "IP",
+            "IPV4": "IPv4",
+            "IPV6": "IPv6",
+            "MAC": "MAC",
+            "OSD": "OSD"
+        })
     readonly property string prettyTitle: {
-        if (card.title === "" || card.title !== card.title.toUpperCase())
+        if (card.title === "" || card.title !== Core.upper(card.title, I18n.language))
             return card.title;
 
         var words = card.title.split(" ");
@@ -35,8 +36,8 @@ Item {
                 out.push(card._keep[w]);
                 continue;
             }
-            var lower = w.toLowerCase();
-            out.push(i === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower);
+            var lower = Core.lower(w, I18n.language);
+            out.push(i === 0 ? Core.upper(lower.charAt(0), I18n.language) + lower.slice(1) : lower);
         }
         return out.join(" ");
     }
@@ -49,7 +50,6 @@ Item {
             var c = kids[i];
             if (c && c.isGroupItem === true && c.visible)
                 items.push(c);
-
         }
         for (var j = 0; j < items.length; j++) {
             items[j].groupFirst = j === 0;
@@ -96,7 +96,6 @@ Item {
             bottomPadding: Theme.dp(12)
             visible: card.subtitle !== ""
         }
-
     }
 
     Column {
@@ -107,5 +106,4 @@ Item {
         spacing: card.gap
         onChildrenChanged: card.regroupLater()
     }
-
 }

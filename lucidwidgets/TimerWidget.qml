@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.lucidui
+import "../lucidclock/ClockMath.js" as CM
 
 WidgetBody {
     id: w
@@ -118,7 +119,7 @@ WidgetBody {
                         anchors.horizontalCenter: parent.horizontalCenter
                         role: "labelMedium"
                         color: w.inkDim
-                        text: w.preview ? I18n.tr("5 min timer") : (w.timer ? w.timer.label : "")
+                        text: w.preview ? I18n.tr("5 min timer") : (w.timer ? CM.timerLabel(w.timer, I18n) : "")
                     }
 
                     LText {

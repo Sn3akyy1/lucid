@@ -35,6 +35,8 @@ running() {
 }
 
 install_entry() {
+    local desktop_exec="$here/print"
+    if [[ $desktop_exec == *[[:space:]]* ]]; then desktop_exec="\"$desktop_exec\""; fi
     mkdir -p "$apps"
     cat > "$apps/lucid.print.desktop" <<DESKTOP
 [Desktop Entry]
@@ -45,7 +47,7 @@ GenericName=Printers
 GenericName[es]=Impresoras y escáner
 Comment=Your printers, what they are printing, adding one and its options, and scanning
 Comment[es]=Tus impresoras, lo que están imprimiendo, agregar una, sus opciones y escanear
-Exec="$here/print"
+Exec=$desktop_exec
 Icon=$here/print.svg
 Terminal=false
 Categories=Settings;HardwareSettings;Printing;
@@ -58,12 +60,12 @@ Actions=add;scan;
 [Desktop Action add]
 Name=Add a printer
 Name[es]=Agregar impresora
-Exec="$here/print" add
+Exec=$desktop_exec add
 
 [Desktop Action scan]
 Name=Scan
 Name[es]=Escanear
-Exec="$here/print" scan
+Exec=$desktop_exec scan
 DESKTOP
     update-desktop-database -q "$apps" 2>/dev/null || true
 }

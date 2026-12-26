@@ -72,6 +72,8 @@ Column {
 
     spacing: Theme.dp(26)
 
+    ReplaySettings { }
+
     Process {
         running: true
         command: ["sh", "-c", "tesseract --list-langs 2>/dev/null | tail -n +2"]

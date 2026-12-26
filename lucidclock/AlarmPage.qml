@@ -61,7 +61,7 @@ Item {
             "minute": minute,
             "days": []
         }, page.app.nowMs());
-        page.win.toast("Alarm set for " + CM.untilText(at - page.app.nowMs()).replace(/^in /, "") + " from now");
+        page.win.toast(I18n.tr("Alarm will ring %1", CM.untilText(at - page.app.nowMs(), I18n)));
     }
 
     function byId(id) {
@@ -132,7 +132,7 @@ Item {
             "minute": at.getMinutes(),
             "label": minutes < 60 ? I18n.tr("%1 min nap", minutes) : I18n.tr("Nap")
         });
-        page.win.toast(I18n.tr("Alarm set for %1", CM.time(at.getHours(), at.getMinutes(), page.app.h24)));
+        page.win.toast(I18n.tr("Alarm set for %1", CM.time(at.getHours(), at.getMinutes(), page.app.h24, I18n)));
     }
 
     function napMenu(anchor) {
@@ -300,7 +300,7 @@ Item {
                     if (!page.nextUp)
                         return "";
 
-                    const w = CM.dayWord(page.nextUp.at, page.app.nowMs());
+                    const w = CM.dayLabel(page.nextUp.at, page.app.nowMs(), I18n);
                     return w + (page.nextUp.alarm.label !== "" ? "  ·  " + page.nextUp.alarm.label : "");
                 }
             }
@@ -312,7 +312,7 @@ Item {
                 color: page.dotInk
                 text: {
                     page.tick;
-                    return page.nextUp ? CM.untilText(page.nextUp.at - page.app.nowMs()) : "";
+                    return page.nextUp ? CM.untilText(page.nextUp.at - page.app.nowMs(), I18n) : "";
                 }
             }
 

@@ -71,6 +71,22 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("placeholders", out)
 
+    def test_checks_few_and_many_plural_forms(self):
+        for form in ("few", "many"):
+            values = {"one": "%1 слово", "other": "%1 слова", form: "слова"}
+            rc, out = Tree({"a.qml": 'Text { text: I18n.trn("%1 word", "%1 words", n) }\n'},
+                           {"%1 word": values}).run()
+            self.assertEqual(rc, 1)
+            self.assertIn("placeholders", out)
+
+    def test_malformed_translation_does_not_crash_checker(self):
+        for value in (None, 42, ["Battery"], {"one": "%1 слово", "other": 3}):
+            source = 'Text { text: I18n.trn("%1 word", "%1 words", n) }\n' if isinstance(value, dict) else 'Text { text: I18n.tr("Battery") }\n'
+            key = "%1 word" if isinstance(value, dict) else "Battery"
+            rc, out = Tree({"a.qml": source}, {key: value}).run()
+            self.assertEqual(rc, 1)
+            self.assertIn("type:", out)
+
     def test_plural_needs_object(self):
         t = Tree({"a.qml": 'Text { text: I18n.trn("%1 update", "%1 updates", n) }\n'}, {"%1 update": "%1 actualización"})
         rc, out = t.run()

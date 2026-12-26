@@ -52,6 +52,8 @@ Item {
         for (const zone of Prefs.barZones) {
             const keys = b.zoneKeys(zone);
             for (let i = 0; i + 1 < keys.length; i++) {
+                if (!Prefs.barModuleAt(keys[i]) || !Prefs.barModuleAt(keys[i + 1]))
+                    continue;
                 if (b.realWidthOf(keys[i]) > 0.5 && b.realWidthOf(keys[i + 1]) > 0.5)
                     out.push({
                     "a": keys[i],

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Lucid System Monitor: independent of the running desktop, supports Lucid 1.21.1+.
+set -euo pipefail
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+entry=$(dirname "$here")/monitor.qml
+export QS_APP_ID=lucid.monitor
+
+case "${1:-}" in
+    --install)
+        desktop_exec="$here/monitor"
+        if [[ $desktop_exec == *[[:space:]]* ]]; then desktop_exec="\"$desktop_exec\""; fi
+        apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+        mkdir -p "$apps"
+        cat > "$apps/lucid.monitor.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Name[tr]=Sistem Monitörü
+Name[de]=Systemmonitor
+Name[es]=Monitor del sistema
+Name[ru]=Системный монитор
+GenericName=System Monitor
+GenericName[tr]=Sistem Monitörü
+Comment=Live resource usage and running processes
+Comment[tr]=Canlı kaynak kullanımı ve çalışan süreçler
+Exec=$desktop_exec
+Icon=$here/monitor.svg
+Terminal=false
+Categories=System;Monitor;
+Keywords=system;monitor;task;process;cpu;memory;ram;sistem;süreç;görev;
+StartupNotify=true
+StartupWMClass=lucid.monitor
+DESKTOP
+        if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$apps" || true; fi
+        exit 0 ;;
+    --quit) exec quickshell ipc -p "$entry" call monitor quit ;;
+    --help|-h) echo "monitor [--install | --quit | --foreground]"; exit 0 ;;
+    --foreground) exec quickshell -p "$entry" -n ;;
+    "") ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+esac
+
+exec 9>"${XDG_RUNTIME_DIR:?}/lucid-monitor.lock"
+flock -w 10 9
+if quickshell ipc -p "$entry" call monitor open >/dev/null 2>&1; then exit 0; fi
+quickshell -p "$entry" -n -d 9>&-

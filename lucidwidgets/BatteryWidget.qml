@@ -86,11 +86,12 @@ WidgetBody {
 
         var secs = w.charging ? w.dev.timeToFull : w.dev.timeToEmpty;
         if (!secs || secs <= 0)
-            return "estimating…";
+            return I18n.tr("Estimating…");
 
-        var h = Math.floor(secs / 3600);
-        var m = Math.round((secs % 3600) / 60);
-        var body = h > 0 ? h + " h " + m + " m" : m + " m";
+        var minutes = Math.round(secs / 60);
+        var h = Math.floor(minutes / 60);
+        var m = minutes % 60;
+        var body = h > 0 ? I18n.tr("%1 h %2 min", h, m) : I18n.tr("%1 min", m);
         return w.charging ? I18n.tr("%1 to full", body) : I18n.tr("%1 left", body);
     }
 

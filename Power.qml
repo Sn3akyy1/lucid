@@ -11,7 +11,7 @@ Singleton {
     id: root
 
     readonly property var actions: [
-        { "id": "lock", "label": I18n.tr("Lock"), "icon": "lock" },
+        { "id": "lock", "label": I18n.trc("verb", "Lock"), "icon": "lock" },
         { "id": "suspend", "label": I18n.tr("Suspend"), "icon": "bedtime" },
         { "id": "logout", "label": I18n.tr("Log out"), "icon": "logout" },
         { "id": "reboot", "label": I18n.tr("Restart"), "icon": "restart_alt" },

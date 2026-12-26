@@ -306,7 +306,7 @@ Column {
             title: I18n.tr("Send it now")
             enabled: Prefs.lockLoginSync
             disabledReason: I18n.tr("The login screen is not being sent this layout.")
-            description: LockStyle.loginSyncedAt > 0 ? I18n.tr("Sent %1. Every change is sent on its own a moment after you make it.", Qt.formatTime(new Date(LockStyle.loginSyncedAt), Prefs.clock24h ? "HH:mm" : "h:mm AP")) : I18n.tr("Every change is sent on its own a moment after you make it.") // i18n-skip
+            description: LockStyle.loginSyncedAt > 0 ? I18n.tr("Sent %1. Every change is sent on its own a moment after you make it.", new Date(LockStyle.loginSyncedAt).toLocaleTimeString(I18n.locale, Prefs.clock24h ? I18n.tr("HH:mm") : I18n.tr("h:mm AP"))) : I18n.tr("Every change is sent on its own a moment after you make it.") // i18n-skip
             showDivider: false
 
             M3Button {
