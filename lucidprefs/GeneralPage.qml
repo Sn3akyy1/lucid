@@ -199,41 +199,41 @@ Column {
         }
 
         SettingRow {
-            title: I18n.tr("Jelly motion")
-            resetKey: "jellyMotion"
+            title: I18n.tr("Liquid edges")
+            resetKey: "liquidMotion"
             enabled: Prefs.motionScale > 0
             disabledReason: I18n.tr("Animation speed is set to Instant, so nothing moves.")
-            description: I18n.tr("Panels, menus, the dock and the launcher wobble softly as they open and land, and dock icons, buttons and switches squish under the pointer.")
+            description: I18n.tr("The bar, its open panels and the screen edges melt together like drops, their corners blending softly as a panel opens, closes or moves.")
 
             M3Switch {
-                checked: Prefs.jellyMotion
+                checked: Prefs.liquidMotion
                 enabled: Prefs.motionScale > 0
                 onToggled: (v) => {
-                    return Prefs.jellyMotion = v;
+                    return Prefs.liquidMotion = v;
                 }
             }
 
         }
 
         SettingRow {
-            title: I18n.tr("Wobble")
-            resetKey: "jellyAmount"
-            enabled: Prefs.jellyMotion && Prefs.motionScale > 0
-            disabledReason: Prefs.motionScale > 0 ? I18n.tr("Turn on Jelly motion first.") : I18n.tr("Animation speed is set to Instant, so nothing moves.")
-            description: I18n.tr("How far things bend, and how long they keep wobbling.")
+            title: I18n.tr("Fusion")
+            resetKey: "liquidAmount"
+            enabled: Prefs.liquidMotion && Prefs.motionScale > 0
+            disabledReason: Prefs.motionScale > 0 ? I18n.tr("Turn on Liquid edges first.") : I18n.tr("Animation speed is set to Instant, so nothing moves.")
+            description: I18n.tr("How far the edges reach and melt into one another.")
             showDivider: false
             stacked: true
 
             M3Slider {
                 width: parent.width
-                enabled: Prefs.jellyMotion && Prefs.motionScale > 0
+                enabled: Prefs.liquidMotion && Prefs.motionScale > 0
                 from: 0.5
                 to: 2
                 stepSize: 0.25
-                stepLabels: [I18n.tr("Subtle"), "75%", I18n.tr("As shipped"), "125%", "150%", "175%", I18n.tr("Bouncy")]
-                value: Prefs.jellyAmount
+                stepLabels: [I18n.tr("Subtle"), "75%", I18n.tr("As shipped"), "125%", "150%", "175%", I18n.tr("Wide")]
+                value: Prefs.liquidAmount
                 onMoved: (v) => {
-                    return Prefs.jellyAmount = Math.round(v * 100) / 100;
+                    return Prefs.liquidAmount = Math.round(v * 100) / 100;
                 }
             }
 

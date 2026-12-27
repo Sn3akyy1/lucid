@@ -53,7 +53,9 @@ Item {
 
         anchors.fill: parent
         source: avatar.ready && !avatar.framed ? avatar.source : ""
-        asynchronous: true
+        // never off the main thread: an icon theme source loaded
+        // asynchronously takes the whole shell down
+        asynchronous: false
         visible: !avatar.framed && avatar.ready && status === Image.Ready
     }
 

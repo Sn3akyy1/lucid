@@ -44,11 +44,69 @@ WITH_GUI=""
 b=$'\e[1m'; dim=$'\e[2m'; red=$'\e[31m'; grn=$'\e[32m'; ylw=$'\e[33m'; r=$'\e[0m'
 say()  { printf '%s\n' "$*"; }
 step() { printf '\n%s==>%s %s%s\n' "$grn" "$r" "$b" "$*$r"; }
-warn() { printf '%s warning:%s %s\n' "$ylw" "$r" "$*" >&2; }
-die()  { printf '%s error:%s %s\n' "$red" "$r" "$*" >&2; exit 1; }
+warn() { local p=warning:; [[ ${UI_ZH:-0} -eq 1 ]] && p=警告：; printf '%s%s%s %s\n' "$ylw" "$p" "$r" "$*" >&2; }
+die()  { local p=error:;   [[ ${UI_ZH:-0} -eq 1 ]] && p=错误：; printf '%s%s%s %s\n' "$red" "$p" "$r" "$*" >&2; exit 1; }
+
+# interface language from the system locale; LUCID_LANG=zh|en overrides it
+ui_locale="${LUCID_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+ui_locale="${ui_locale%%.*}"
+ui_locale="${ui_locale%%@*}"
+case "$ui_locale" in
+    zh|zh_*|zh-*) UI_ZH=1 ;;
+    *)            UI_ZH=0 ;;
+esac
+
+# English first, Chinese second; variables are already expanded in both
+tr2() { if [[ $UI_ZH -eq 1 ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+sayL()  { say  "$(tr2 "$1" "$2")"; }
+stepL() { step "$(tr2 "$1" "$2")"; }
+warnL() { warn "$(tr2 "$1" "$2")"; }
+dieL()  { die  "$(tr2 "$1" "$2")"; }
+askL()  { ask  "$(tr2 "$1" "$2")"; }
+
+ynflag() {
+    if [[ $1 -eq 1 ]]; then
+        [[ $UI_ZH -eq 1 ]] && printf '是' || printf 'yes'
+    else
+        [[ $UI_ZH -eq 1 ]] && printf '否（%s）' "$2" || printf 'no (%s)' "$2"
+    fi
+}
 
 usage() {
-    cat <<EOF
+    if [[ $UI_ZH -eq 1 ]]; then
+        cat <<EOF
+${b}Lucid $VERSION 安装程序${r}
+
+  ./install.sh [选项]
+
+  --no-theming   跳过调色板层；不触碰 ~/.config/lucid
+                 和 ~/.config/matugen
+  --no-look      不触碰 kitty.conf、starship.toml、fastfetch
+                 或 VSCode 设置
+  --no-hypr      保留你的 Hyprland 配置；不安装 Lucid 的
+                 按键绑定、窗口规则和模糊
+  --no-apps      不安装默认固定到停靠栏的应用
+                 （Zen、VSCodium、Spotify、Steam……）
+  --no-wallpapers
+                 不将内置壁纸复制到 ~/Pictures/wallpapers
+  --with-hypr    即使已有配置，也重新安装 Lucid 的 Hyprland 配置
+  --no-plugins   不构建倾斜光标 Hyprland 插件
+                 （hypr-dynamic-cursors）
+  --no-sddm      不安装登录界面主题
+  --login-screen 让 Lucid 的主题成为登录界面主题
+                 （/etc/sddm.conf 中 Current=lucid，先备份），
+                 并在 SDDM 不是登录界面时询问是否切换
+  --skip-deps    不安装软件包，只检查
+  -y, --yes      不询问，接受所有默认值
+  --gui          在窗口中完成：在那里选择要安装的内容，
+                 并用按钮回答问题。在 Wayland 会话中
+                 不带选项运行时为默认；附带选项会以
+                 这些选项启动
+  --terminal     留在终端
+  -h, --help     显示此消息
+EOF
+    else
+        cat <<EOF
 ${b}Lucid $VERSION installer${r}
 
   ./install.sh [options]
@@ -81,6 +139,7 @@ ${b}Lucid $VERSION installer${r}
   --terminal     stay in the terminal
   -h, --help     this message
 EOF
+    fi
     exit 0
 }
 
@@ -113,7 +172,7 @@ while [[ $# -gt 0 ]]; do
         --gui)        WITH_GUI=1 ;;
         --terminal)   WITH_GUI=0 ;;
         -h|--help)    usage ;;
-        *) die "unknown option: $1 (try --help)" ;;
+        *) dieL "unknown option: $1 (try --help)" "未知选项：$1（试试 --help）" ;;
     esac
     shift
 done
@@ -130,52 +189,77 @@ remember() {
     grep -qs "^$1=" "$BEFORE" || printf '%s=%s\n' "$1" "$2" >> "$BEFORE"
 }
 
+# quickshell warns on startup when the package was built against a different
+# Qt than the one now installed. it is not a warning to ignore: QML loading
+# breaks (for example the WlrLayershell attached type goes missing), the shell
+# exits before drawing anything and a Hyprland session is left with only a
+# cursor. any package can provide the quickshell name and so pass have_pkg -
+# illogical-impulse-quickshell-git does - which is why this asks the binary.
+# the warning is printed before the config is opened, so /dev/null is enough.
+QUICKSHELL_QT_REASON=""
+quickshell_qt_mismatch() {
+    QUICKSHELL_QT_REASON=""
+    command -v quickshell &>/dev/null || return 1
+    local out
+    out=$(timeout 5 quickshell -p /dev/null 2>&1) || true
+    [[ $out == *"Quickshell was built against Qt"* ]] || return 1
+    QUICKSHELL_QT_REASON=$(printf '%s\n' "$out" \
+        | sed -E $'s/\x1b\\[[0-9;]*m//g' \
+        | grep -m1 'Quickshell was built against Qt' || true)
+    [[ -n $QUICKSHELL_QT_REASON ]]
+}
+
 # ---------------------------------------------------------------------- gui
 
 # the window (installer.qml) runs this same script through lucidupdate/updater.py,
 # its switches as flags; only what the window itself needs is installed here
 if [[ $WITH_GUI -eq 1 ]]; then
     if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
-        warn "no Wayland session here, so the install carries on in the terminal"
+        warnL "no Wayland session here, so the install carries on in the terminal" "这里没有 Wayland 会话，安装继续在终端里进行"
     else
-        [[ -f /etc/arch-release ]] || die "this installer is Arch-only. see the README for a manual install."
-        [[ $EUID -ne 0 ]] || die "don't run this as root — it installs into your home directory"
+        [[ -f /etc/arch-release ]] || dieL "this installer is Arch-only. see the README for a manual install." "本安装程序仅支持 Arch。手动安装请见 README。"
+        [[ $EUID -ne 0 ]] || dieL "don't run this as root — it installs into your home directory" "不要以 root 运行——它安装到你的主目录"
         GUI_PKGS=(quickshell qt6-5compat qt6-declarative qt6-multimedia qt6-imageformats python)
         missing=()
         for p in "${GUI_PKGS[@]}"; do
             pacman -Q "$p" &>/dev/null || missing+=("$p")
         done
         if [[ ${#missing[@]} -gt 0 ]]; then
-            step "Installing what the installer window needs"
+            stepL "Installing what the installer window needs" "正在安装安装程序窗口所需的组件"
             say "  ${missing[*]}"
-            sudo pacman -S --needed "${missing[@]}" || die "could not install ${missing[*]}"
+            sudo pacman -S --needed "${missing[@]}" || dieL "could not install ${missing[*]}" "无法安装 ${missing[*]}"
         fi
-        say "  opening the installer window (./install.sh --terminal stays here)"
-        LUCID_INSTALL_ARGS="${GUI_ARGS[*]}" exec qs -p "$SRC/installer.qml"
+        if quickshell_qt_mismatch; then
+            warnL "  the installed quickshell was built against another Qt and cannot" "  已安装的 quickshell 针对另一个 Qt 构建，"
+            warnL "  load Lucid's shell — carrying on in the terminal" "  无法加载 Lucid 界面——继续在终端里安装"
+        else
+            sayL "  opening the installer window (./install.sh --terminal stays here)" "  正在打开安装程序窗口（./install.sh --terminal 留在此处）"
+            LUCID_INSTALL_ARGS="${GUI_ARGS[*]}" exec qs -p "$SRC/installer.qml"
+        fi
     fi
 fi
 
 # ---------------------------------------------------------------- preflight
 
-step "Checking the system"
+stepL "Checking the system" "正在检查系统"
 
-[[ -f /etc/arch-release ]] || die "this installer is Arch-only. see the README for a manual install."
-command -v pacman &>/dev/null || die "pacman not found"
-[[ $EUID -ne 0 ]] || die "don't run this as root — it installs into your home directory"
-[[ -f "$SRC/shell.qml" ]] || die "run this from inside the Lucid repo (no shell.qml next to install.sh)"
+[[ -f /etc/arch-release ]] || dieL "this installer is Arch-only. see the README for a manual install." "本安装程序仅支持 Arch。手动安装请见 README。"
+command -v pacman &>/dev/null || dieL "pacman not found" "未找到 pacman"
+[[ $EUID -ne 0 ]] || dieL "don't run this as root — it installs into your home directory" "不要以 root 运行——它安装到你的主目录"
+[[ -f "$SRC/shell.qml" ]] || dieL "run this from inside the Lucid repo (no shell.qml next to install.sh)" "请在 Lucid 仓库内运行（install.sh 旁边没有 shell.qml）"
 
 AUR=""
 for helper in paru yay; do
     command -v "$helper" &>/dev/null && { AUR="$helper"; break; }
 done
 
-say "  arch linux      ${grn}ok${r}"
-say "  aur helper      ${AUR:-${ylw}none${r}}"
-say "  install target  $SHELL_DIR"
-say "  theming layer   $([[ $WITH_THEMING -eq 1 ]] && echo yes || echo 'no (--no-theming)')"
-say "  hyprland config $([[ $WITH_HYPR   -eq 1 ]] && echo yes || echo 'no (--no-hypr)')"
-say "  dock apps       $([[ $WITH_APPS   -eq 1 ]] && echo yes || echo 'no (--no-apps)')"
-say "  wallpapers      $([[ $WITH_WALLPAPERS -eq 1 ]] && echo yes || echo 'no (--no-wallpapers)')"
+sayL "  arch linux      ${grn}ok${r}" "  Arch Linux      ${grn}正常${r}"
+sayL "  aur helper      ${AUR:-${ylw}none${r}}" "  AUR 助手        ${AUR:-${ylw}无${r}}"
+sayL "  install target  $SHELL_DIR" "  安装目标        $SHELL_DIR"
+sayL "  theming layer   $(ynflag $WITH_THEMING --no-theming)" "  主题层          $(ynflag $WITH_THEMING --no-theming)"
+sayL "  hyprland config $(ynflag $WITH_HYPR --no-hypr)" "  Hyprland 配置   $(ynflag $WITH_HYPR --no-hypr)"
+sayL "  dock apps       $(ynflag $WITH_APPS --no-apps)" "  停靠栏应用      $(ynflag $WITH_APPS --no-apps)"
+sayL "  wallpapers      $(ynflag $WITH_WALLPAPERS --no-wallpapers)" "  壁纸            $(ynflag $WITH_WALLPAPERS --no-wallpapers)"
 
 # ------------------------------------------------------------- dependencies
 
@@ -272,13 +356,13 @@ aur_prepare() {
     # the PKGBUILD's own, with a keyserver as the fallback
     [[ "$1" == spotify ]] || return 0
     gpg --list-keys "$SPOTIFY_KEY" &>/dev/null && return 0
-    say "  importing Spotify's package signing key"
+    sayL "  importing Spotify's package signing key" "  正在导入 Spotify 的软件包签名密钥"
     if curl -sS https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.gpg 2>/dev/null \
          | gpg --import - &>/dev/null; then
         return 0
     fi
     gpg --keyserver keyserver.ubuntu.com --recv-keys "$SPOTIFY_KEY" &>/dev/null \
-        || warn "  could not import Spotify's signing key — the build may fail"
+        || warnL "  could not import Spotify's signing key — the build may fail" "  无法导入 Spotify 的签名密钥——构建可能失败"
 }
 
 # true when the package, or anything standing in for it, is installed
@@ -327,17 +411,17 @@ steam_drivers() {
 missing=()
 DEPS_OK=1
 
-step "Resolving dependencies"
+stepL "Resolving dependencies" "正在解析依赖"
 
 # a never-synced pacman database makes every -Si lookup fail, so real repo
 # packages get misread as AUR and nothing installs. check against a package
 # that is guaranteed present rather than trusting the db exists.
 if ! pacman -Si bash &>/dev/null; then
-    warn "your pacman database is empty or stale — package lookups will fail."
-    warn "run this first, then re-run the installer:"
+    warnL "your pacman database is empty or stale — package lookups will fail." "你的 pacman 数据库为空或已过期——软件包查询将失败。"
+    warnL "run this first, then re-run the installer:" "请先运行以下命令，然后重新运行安装程序："
     warn "    sudo pacman -Syu"
-    if ! ask "  Continue anyway (dependencies will likely be skipped)?"; then
-        die "stopped. run 'sudo pacman -Syu' and try again."
+    if ! askL "  Continue anyway (dependencies will likely be skipped)?" "  仍要继续吗？（依赖很可能会被跳过）"; then
+        dieL "stopped. run 'sudo pacman -Syu' and try again." "已停止。请运行“sudo pacman -Syu”后重试。"
     fi
 fi
 
@@ -349,7 +433,7 @@ if [[ $WITH_APPS -eq 1 ]]; then
         # steam lives in multilib. with that repo off the lookup fails, the
         # name gets misread as an AUR package and the build fails much later
         if [[ "$p" == steam ]] && ! grep -q '^\[multilib\]' /etc/pacman.conf 2>/dev/null; then
-            say "  ${dim}skipping steam — the multilib repo is not enabled${r}"
+            sayL "  ${dim}skipping steam — the multilib repo is not enabled${r}" "  ${dim}跳过 Steam——未启用 multilib 仓库${r}"
             continue
         fi
         WANTED+=("$p")
@@ -376,10 +460,10 @@ for p in "${WANTED[@]}"; do
 done
 
 if [[ ${#missing[@]} -eq 0 ]]; then
-    say "  everything is already installed"
+    sayL "  everything is already installed" "  一切均已安装"
 elif [[ $SKIP_DEPS -eq 1 ]]; then
     DEPS_OK=0
-    say "  ${ylw}missing (--skip-deps, not installing):${r}"
+    sayL "  ${ylw}missing (--skip-deps, not installing):${r}" "  ${ylw}缺失（--skip-deps，不安装）：${r}"
     printf '    %s\n' "${missing[@]}"
 else
     # split by what the configured repos actually carry, so one unresolvable
@@ -389,8 +473,8 @@ else
         if pacman -Si "$p" &>/dev/null; then from_repo+=("$p"); else from_aur+=("$p"); fi
     done
 
-    [[ ${#from_repo[@]} -gt 0 ]] && say "  from the repos: ${from_repo[*]}"
-    [[ ${#from_aur[@]}  -gt 0 ]] && say "  not in your repos, will try the aur: ${from_aur[*]}"
+    [[ ${#from_repo[@]} -gt 0 ]] && sayL "  from the repos: ${from_repo[*]}" "  来自官方仓库：${from_repo[*]}"
+    [[ ${#from_aur[@]}  -gt 0 ]] && sayL "  not in your repos, will try the aur: ${from_aur[*]}" "  不在你的仓库中，将尝试 AUR：${from_aur[*]}"
 
     # the dock apps are the bulk of the download and the part people are most
     # likely to want out of, so name them rather than burying them in the list
@@ -399,17 +483,17 @@ else
         for m in "${missing[@]}"; do [[ "$m" == "$p" ]] && dock_missing+=("$p") && break; done
     done
     if (( ${#dock_missing[@]} )); then
-        say "  ${dim}of those, the dock's default apps: ${dock_missing[*]}${r}"
-        say "  ${dim}(several GB, mostly from the aur — pass --no-apps to skip them)${r}"
+        sayL "  ${dim}of those, the dock's default apps: ${dock_missing[*]}${r}" "  ${dim}其中，停靠栏的默认应用：${dock_missing[*]}${r}"
+        sayL "  ${dim}(several GB, mostly from the aur — pass --no-apps to skip them)${r}" "  ${dim}（数 GB，大多来自 AUR——加 --no-apps 可跳过）${r}"
     fi
 
-    if ask "  install these now?"; then
+    if askL "  install these now?" "  现在安装这些吗？"; then
         if [[ ${#from_repo[@]} -gt 0 ]]; then
             if sudo pacman -S --needed --noconfirm "${from_repo[@]}"; then
-                say "  repo packages installed"
+                sayL "  repo packages installed" "  官方仓库软件包已安装"
             else
                 DEPS_OK=0
-                warn "some repo packages failed to install — continuing anyway"
+                warnL "some repo packages failed to install — continuing anyway" "部分官方仓库软件包安装失败——继续"
             fi
         fi
         if [[ ${#from_aur[@]} -gt 0 ]]; then
@@ -418,33 +502,86 @@ else
                 for p in "${from_aur[@]}"; do
                     aur_prepare "$p"
                     "$AUR" -S --needed --noconfirm "$p" || {
-                        DEPS_OK=0; warn "could not install $p"
+                        DEPS_OK=0; warnL "could not install $p" "无法安装 $p"
                     }
                 done
             else
                 DEPS_OK=0
-                warn "no AUR helper (paru/yay) — install manually: ${from_aur[*]}"
+                warnL "no AUR helper (paru/yay) — install manually: ${from_aur[*]}" "没有 AUR 助手（paru/yay）——请手动安装：${from_aur[*]}"
             fi
         fi
     else
         DEPS_OK=0
-        warn "skipping. features backed by the missing packages will not work."
+        warnL "skipping. features backed by the missing packages will not work." "已跳过。依赖缺失软件包的功能将无法使用。"
+    fi
+fi
+
+# an installed quickshell is not enough: one built for an older Qt still
+# answers to the name (any package providing it passes have_pkg), but it
+# cannot load Lucid's shell and a Hyprland session started with it shows only
+# a cursor. replace it with the repo build, or rebuild the AUR one, here
+if quickshell_qt_mismatch; then
+    qs_pkg="$(pacman -Qq quickshell 2>/dev/null | head -n 1 || true)"
+    warnL "  quickshell${qs_pkg:+ ($qs_pkg)} is stale: $QUICKSHELL_QT_REASON" "  quickshell${qs_pkg:+（$qs_pkg）}已过期：$QUICKSHELL_QT_REASON"
+    sayL "  it cannot load Lucid's shell — a Hyprland session shows only a cursor." "  它无法加载 Lucid 界面——Hyprland 会话只会显示一个光标。"
+    if [[ $SKIP_DEPS -eq 1 ]]; then
+        DEPS_OK=0
+        sayL "  ${ylw}not replacing it (--skip-deps)${r}" "  ${ylw}不替换（--skip-deps）${r}"
+    elif pacman -Si quickshell &>/dev/null; then
+        # the repo package is built against the repo's Qt, and pacman
+        # replaces a conflicting provider such as illogical-impulse-quickshell-git
+        if askL "  Replace it with the repo's quickshell?" "  用官方仓库的 quickshell 替换它吗？"; then
+            if sudo pacman -S --noconfirm quickshell; then
+                if quickshell_qt_mismatch; then
+                    DEPS_OK=0
+                    warnL "  quickshell still reports a Qt mismatch: $QUICKSHELL_QT_REASON" "  quickshell 仍报告 Qt 不匹配：$QUICKSHELL_QT_REASON"
+                else
+                    sayL "  quickshell replaced with the repo's build" "  quickshell 已替换为官方仓库版本"
+                fi
+            else
+                DEPS_OK=0
+                warnL "  could not replace quickshell — run: sudo pacman -S quickshell" "  无法替换 quickshell——请运行：sudo pacman -S quickshell"
+            fi
+        else
+            DEPS_OK=0
+            warnL "  skipping — the shell will not start until quickshell is rebuilt" "  已跳过——在 quickshell 重建前，界面无法启动"
+        fi
+    elif [[ -n $AUR && -n $qs_pkg ]]; then
+        if askL "  Rebuild $qs_pkg now?" "  现在重建 $qs_pkg 吗？"; then
+            if "$AUR" -S --noconfirm --rebuild "$qs_pkg"; then
+                if quickshell_qt_mismatch; then
+                    DEPS_OK=0
+                    warnL "  quickshell still reports a Qt mismatch: $QUICKSHELL_QT_REASON" "  quickshell 仍报告 Qt 不匹配：$QUICKSHELL_QT_REASON"
+                else
+                    sayL "  $qs_pkg rebuilt" "  $qs_pkg 已重建"
+                fi
+            else
+                DEPS_OK=0
+                warnL "  could not rebuild $qs_pkg — run: $AUR -S --rebuild $qs_pkg" "  无法重建 $qs_pkg——请运行：$AUR -S --rebuild $qs_pkg"
+            fi
+        else
+            DEPS_OK=0
+            warnL "  skipping — the shell will not start until $qs_pkg is rebuilt" "  已跳过——在 $qs_pkg 重建前，界面无法启动"
+        fi
+    else
+        DEPS_OK=0
+        warnL "  rebuild quickshell for the installed Qt (or install quickshell from the repos)" "  请针对当前 Qt 重建 quickshell（或从官方仓库安装 quickshell）"
     fi
 fi
 
 # --------------------------------------------------------------- the shell
 
-step "Installing the shell"
+stepL "Installing the shell" "正在安装界面"
 
 # the desktop to send you back to. under Hyprland it says Hyprland was all
 [[ -z "${XDG_CURRENT_DESKTOP:-}" ]] || remember desktop "${XDG_CURRENT_DESKTOP##*:}"
 
 if [[ "$SRC" == "$SHELL_DIR" ]]; then
-    say "  already at $SHELL_DIR, installing in place"
+    sayL "  already at $SHELL_DIR, installing in place" "  已位于 $SHELL_DIR，就地安装"
 else
     if [[ -e "$SHELL_DIR" ]]; then
         BACKUP="$SHELL_DIR.backup-$STAMP"
-        say "  existing config found, moving it to ${dim}$BACKUP${r}"
+        sayL "  existing config found, moving it to ${dim}$BACKUP${r}" "  发现现有配置，正在移至 ${dim}$BACKUP${r}"
         mv "$SHELL_DIR" "$BACKUP"
     fi
     mkdir -p "$SHELL_DIR"
@@ -472,7 +609,7 @@ else
         --exclude='./lucidwidgets/widgets.json' \
         --exclude='./luciddesktop/icons.json' \
         . | tar -C "$SHELL_DIR" -xf -
-    say "  shell files -> $SHELL_DIR"
+    sayL "  shell files -> $SHELL_DIR" "  界面文件 -> $SHELL_DIR"
 fi
 
 # a git checkout knows its commit, so the in-shell updater can tell whether a
@@ -491,8 +628,8 @@ fi
 # one still answering would leave the portal with no file dialogs at all
 if [[ -x "$SHELL_DIR/lucidlumen/lumen" ]]; then
     "$SHELL_DIR/lucidlumen/lumen" --quit-if-idle || true
-    "$SHELL_DIR/lucidlumen/lumen" --default && say "  lumen -> app launcher, opens folders"
-    "$SHELL_DIR/lucidlumen/lumen" --portal && say "  lumen -> every app's file dialog"
+    "$SHELL_DIR/lucidlumen/lumen" --default && sayL "  lumen -> app launcher, opens folders" "  Lumen -> 应用启动器，可打开文件夹"
+    "$SHELL_DIR/lucidlumen/lumen" --portal && sayL "  lumen -> every app's file dialog" "  Lumen -> 每个应用的文件对话框"
 fi
 
 # lens, lucid's picture viewer, is a quickshell of its own as well. its desktop
@@ -500,7 +637,7 @@ fi
 # running with no window holds the old files, so it goes first
 if [[ -x "$SHELL_DIR/lucidlens/lens" ]]; then
     "$SHELL_DIR/lucidlens/lens" --quit-if-idle || true
-    "$SHELL_DIR/lucidlens/lens" --default && say "  lens -> app launcher, opens pictures"
+    "$SHELL_DIR/lucidlens/lens" --default && sayL "  lens -> app launcher, opens pictures" "  Lens -> 应用启动器，可打开图片"
 fi
 
 # clock, lucid's clock app, is a quickshell of its own too. alarms, timers and
@@ -509,13 +646,13 @@ fi
 # holds the old files, so it goes first
 if [[ -x "$SHELL_DIR/lucidclock/clock" ]]; then
     "$SHELL_DIR/lucidclock/clock" --quit-if-idle || true
-    "$SHELL_DIR/lucidclock/clock" --install && say "  clock -> app launcher"
+    "$SHELL_DIR/lucidclock/clock" --install && sayL "  clock -> app launcher" "  时钟 -> 应用启动器"
 fi
 
 # print, the printers app, the same way
 if [[ -x "$SHELL_DIR/lucidprint/print" ]]; then
     "$SHELL_DIR/lucidprint/print" --quit-if-idle || true
-    "$SHELL_DIR/lucidprint/print" --install && say "  print -> app launcher"
+    "$SHELL_DIR/lucidprint/print" --install && sayL "  print -> app launcher" "  打印 -> 应用启动器"
 fi
 
 # the settings window is part of the shell's own process, so it carries
@@ -536,7 +673,7 @@ Terminal=false
 Categories=Settings;DesktopSettings;
 Keywords=settings;preferences;options;configure;
 EOF
-    say "  lucid settings -> app launcher, its own icon"
+    sayL "  lucid settings -> app launcher, its own icon" "  Lucid 设置 -> 应用启动器，独立图标"
 fi
 
 # the shell loads its bundled font itself, but the apps the environment page
@@ -548,7 +685,7 @@ if [[ -f "$SRC/assets/fonts/GoogleSansFlex.ttf" ]]; then
     install -m644 "$SRC/assets/fonts/GoogleSansFlex.ttf" "$FONT_DIR/GoogleSansFlex.ttf"
     install -m644 "$SRC/assets/fonts/OFL-GoogleSansFlex.txt" "$FONT_DIR/OFL-GoogleSansFlex.txt"
     fc-cache -f "$FONT_DIR" &>/dev/null || true
-    say "  google sans flex -> $FONT_DIR"
+    sayL "  google sans flex -> $FONT_DIR" "  Google Sans Flex -> $FONT_DIR"
 fi
 
 # the launcher sits outside the shell tree so autostart can reach it whether or
@@ -557,9 +694,9 @@ fi
 if [[ -f "$SRC/support/lucid/launch-shell.sh" ]]; then
     mkdir -p "$LUCID_DIR"
     install -m755 "$SRC/support/lucid/launch-shell.sh" "$LUCID_DIR/launch-shell.sh"
-    say "  shell launcher -> $LUCID_DIR/launch-shell.sh"
+    sayL "  shell launcher -> $LUCID_DIR/launch-shell.sh" "  界面启动器 -> $LUCID_DIR/launch-shell.sh"
 else
-    warn "support/lucid/launch-shell.sh missing, autostart will run quickshell directly"
+    warnL "support/lucid/launch-shell.sh missing, autostart will run quickshell directly" "缺少 support/lucid/launch-shell.sh，自启动将直接运行 quickshell"
 fi
 
 # state files. a re-run keeps your settings: anything already in place wins,
@@ -569,13 +706,13 @@ seed() {
     local src="$SRC/defaults/$1" dest="$SHELL_DIR/$2"
     mkdir -p "$(dirname "$dest")"
     if [[ -s "$dest" ]]; then
-        say "  ${dim}keeping existing $2${r}"
+        sayL "  ${dim}keeping existing $2${r}" "  ${dim}保留现有 $2${r}"
     elif [[ -n "$BACKUP" && -s "$BACKUP/$2" ]]; then
         cp "$BACKUP/$2" "$dest"
-        say "  carried over $2"
+        sayL "  carried over $2" "  已沿用 $2"
     else
         cp "$src" "$dest"
-        say "  seeded $2"
+        sayL "  seeded $2" "  已写入默认 $2"
     fi
 }
 
@@ -645,17 +782,17 @@ seed_pinned() {
     local dest="$SHELL_DIR/luciddocks/pinned.json"
     mkdir -p "$(dirname "$dest")"
     if [[ -s "$dest" ]]; then
-        say "  ${dim}keeping existing luciddocks/pinned.json${r}"
+        sayL "  ${dim}keeping existing luciddocks/pinned.json${r}" "  ${dim}保留现有 luciddocks/pinned.json${r}"
     elif [[ -n "$BACKUP" && -s "$BACKUP/luciddocks/pinned.json" ]]; then
         cp "$BACKUP/luciddocks/pinned.json" "$dest"
-        say "  carried over luciddocks/pinned.json"
+        sayL "  carried over luciddocks/pinned.json" "  已沿用 luciddocks/pinned.json"
     elif detect_pinned > "$dest.tmp" 2>/dev/null && [[ -s "$dest.tmp" ]]; then
         mv "$dest.tmp" "$dest"
-        say "  pinned $(grep -c '"appId"' "$dest") installed apps to the dock"
+        sayL "  pinned $(grep -c '"appId"' "$dest") installed apps to the dock" "  已将 $(grep -c '"appId"' "$dest") 个已安装应用固定到停靠栏"
     else
         rm -f "$dest.tmp"
         cp "$SRC/defaults/pinned.json" "$dest"
-        say "  seeded luciddocks/pinned.json (defaults)"
+        sayL "  seeded luciddocks/pinned.json (defaults)" "  已写入默认 luciddocks/pinned.json"
     fi
 }
 
@@ -695,7 +832,7 @@ apps[at] = {"appId": "lucid.lumen", "appKey": "lucid.lumen", "command": cmd,
             "iconName": keys.get("Icon", "lucid.lumen"), "name": keys.get("Name", "Lumen")}
 json.dump(d, open(pins, "w", encoding="utf-8"), indent=4)
 PY
-    say "  the dock's files pin is lumen now (it was nautilus)"
+    sayL "  the dock's files pin is lumen now (it was nautilus)" "  停靠栏的文件固定项已改为 Lumen（原为 Nautilus）"
 }
 migrate_files_pin
 seed usage.json            luciddocks/usage.json
@@ -711,7 +848,7 @@ for state in luciddesktop/icons.json lucidbar/chrono.json lucidbar/alarms.json; 
     if [[ ! -s "$SHELL_DIR/$state" && -n "$BACKUP" && -s "$BACKUP/$state" ]]; then
         mkdir -p "$(dirname "$SHELL_DIR/$state")"
         cp "$BACKUP/$state" "$SHELL_DIR/$state"
-        say "  carried over $state"
+        sayL "  carried over $state" "  已沿用 $state"
     fi
 done
 
@@ -724,13 +861,13 @@ CAVA_CFG="$HOME/.config/cava/quickshell.conf"
 mkdir -p "$(dirname "$CAVA_CFG")"
 if [[ ! -f "$CAVA_CFG" ]]; then
     cp "$SRC/support/cava/quickshell.conf" "$CAVA_CFG"
-    say "  cava visualiser config -> ~/.config/cava/quickshell.conf"
+    sayL "  cava visualiser config -> ~/.config/cava/quickshell.conf" "  Cava 可视化配置 -> ~/.config/cava/quickshell.conf"
 elif cmp -s "$SRC/support/cava/quickshell.conf" "$CAVA_CFG"; then
-    say "  ${dim}keeping cava/quickshell.conf${r}"
+    sayL "  ${dim}keeping cava/quickshell.conf${r}" "  ${dim}保留 cava/quickshell.conf${r}"
 else
     cp "$CAVA_CFG" "$CAVA_CFG.backup-$STAMP"
     cp "$SRC/support/cava/quickshell.conf" "$CAVA_CFG"
-    say "  cava/quickshell.conf refreshed (yours -> quickshell.conf.backup-$STAMP)"
+    sayL "  cava/quickshell.conf refreshed (yours -> quickshell.conf.backup-$STAMP)" "  cava/quickshell.conf 已更新（你的版本 -> quickshell.conf.backup-$STAMP）"
 fi
 
 # the Environment page writes the Qt half of the appearance - style, icon theme
@@ -743,13 +880,13 @@ fi
 # through the portal, like every other app's (lucidlumen/lumen --portal).
 QT6CT_CFG="$HOME/.config/qt6ct/qt6ct.conf"
 if ! command -v qt6ct &>/dev/null; then
-    say "  ${dim}qt6ct is not installed - the Environment page will skip Qt${r}"
+    sayL "  ${dim}qt6ct is not installed - the Environment page will skip Qt${r}" "  ${dim}未安装 qt6ct——环境页面将跳过 Qt${r}"
 elif [[ -f "$QT6CT_CFG" ]]; then
-    say "  ${dim}keeping qt6ct/qt6ct.conf${r}"
+    sayL "  ${dim}keeping qt6ct/qt6ct.conf${r}" "  ${dim}保留 qt6ct/qt6ct.conf${r}"
 else
     mkdir -p "$(dirname "$QT6CT_CFG")"
     printf '[Appearance]\nstyle=Fusion\nstandard_dialogs=xdgdesktopportal\n' > "$QT6CT_CFG"
-    say "  qt6ct.conf -> ~/.config/qt6ct/qt6ct.conf"
+    sayL "  qt6ct.conf -> ~/.config/qt6ct/qt6ct.conf" "  qt6ct.conf -> ~/.config/qt6ct/qt6ct.conf"
 fi
 
 # --------------------------------------------------- notification ownership
@@ -761,7 +898,7 @@ fi
 # session. Lose that race and Lucid's toasts silently never appear: you get the
 # other daemon's notification instead, while the bar looks perfectly fine.
 
-step "Checking who serves notifications"
+stepL "Checking who serves notifications" "正在检查通知服务归属"
 
 NOTIFY_RIVALS=()
 for f in /usr/share/dbus-1/services/*.service "$HOME/.local/share/dbus-1/services/"*.service; do
@@ -772,39 +909,39 @@ for f in /usr/share/dbus-1/services/*.service "$HOME/.local/share/dbus-1/service
 done
 
 if [[ ${#NOTIFY_RIVALS[@]} -eq 0 ]]; then
-    say "  ${dim}nothing else claims the name — Lucid's notifications win${r}"
+    sayL "  ${dim}nothing else claims the name — Lucid's notifications win${r}" "  ${dim}没有其他程序占用该名称——由 Lucid 的通知胜出${r}"
 else
     for f in "${NOTIFY_RIVALS[@]}"; do
         unit=$(sed -n 's/^SystemdService=//p' "$f" | head -n1)
         exe=$(sed -n 's/^Exec=//p' "$f" | head -n1 | awk '{print $1}')
-        say "  ${ylw}$(basename "$exe")${r} also claims org.freedesktop.Notifications"
+        sayL "  ${ylw}$(basename "$exe")${r} also claims org.freedesktop.Notifications" "  ${ylw}$(basename "$exe")${r} 也占用了 org.freedesktop.Notifications"
         say "  ${dim}($f)${r}"
     done
-    say "  D-Bus starts it on the first notification, and it then keeps the"
-    say "  name for the session — Lucid's own notifications never show."
+    sayL "  D-Bus starts it on the first notification, and it then keeps the" "  D-Bus 会在第一条通知到来时启动它，随后它会一直占用该名称"
+    sayL "  name for the session — Lucid's own notifications never show." "  直到会话结束——Lucid 自己的通知永远不会显示。"
 
-    if ask "  Stop it taking over?"; then
+    if askL "  Stop it taking over?" "  阻止它抢占吗？"; then
         for f in "${NOTIFY_RIVALS[@]}"; do
             unit=$(sed -n 's/^SystemdService=//p' "$f" | head -n1)
             exe=$(sed -n 's/^Exec=//p' "$f" | head -n1 | awk '{print $1}')
             base=$(basename "$exe")
             if [[ -n "$unit" ]] && command -v systemctl &>/dev/null; then
                 systemctl --user mask "$unit" &>/dev/null \
-                    && say "  masked $unit (undo: systemctl --user unmask $unit)" \
-                    || warn "  could not mask $unit — uninstall $base instead"
+                    && sayL "  masked $unit (undo: systemctl --user unmask $unit)" "  已屏蔽 $unit（撤销：systemctl --user unmask $unit）" \
+                    || warnL "  could not mask $unit — uninstall $base instead" "  无法屏蔽 $unit——请改为卸载 $base"
             else
-                warn "  $base has no systemd unit to mask — uninstall it to be rid of it"
+                warnL "  $base has no systemd unit to mask — uninstall it to be rid of it" "  $base 没有可屏蔽的 systemd 单元——卸载它才能摆脱"
             fi
             # it may already hold the name in this session; the mask only
             # stops the next activation, so drop the running one too
             if pgrep -x "$base" &>/dev/null; then
                 pkill -x "$base" &>/dev/null || true
-                say "  stopped the running $base"
+                sayL "  stopped the running $base" "  已停止正在运行的 $base"
             fi
         done
-        say "  ${dim}restart Lucid (or log back in) so it claims the name${r}"
+        sayL "  ${dim}restart Lucid (or log back in) so it claims the name${r}" "  ${dim}重启 Lucid（或重新登录）以让它占用该名称${r}"
     else
-        warn "  left alone — expect its notifications instead of Lucid's"
+        warnL "  left alone — expect its notifications instead of Lucid's" "  已保持原样——你将看到它的通知，而不是 Lucid 的"
     fi
 fi
 
@@ -825,12 +962,12 @@ add_hypr_module() {
     mkdir -p "$HYPR_DIR/modules"
     cp "$from" "$HYPR_DIR/modules/$name.lua"
     if grep -qF "require(\"modules.$name\")" "$HYPR_DIR/hyprland.lua"; then
-        say "  ${dim}hyprland.lua already requires modules.$name${r}"
+        sayL "  ${dim}hyprland.lua already requires modules.$name${r}" "  ${dim}hyprland.lua 已引入 modules.$name${r}"
     else
         [[ -f "$HYPR_DIR/hyprland.lua.backup-$STAMP" ]] \
             || cp "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprland.lua.backup-$STAMP"
         printf '\nrequire("modules.%s")\n' "$name" >> "$HYPR_DIR/hyprland.lua"
-        say "  hyprland.lua now requires modules.$name"
+        sayL "  hyprland.lua now requires modules.$name" "  hyprland.lua 现在引入 modules.$name"
     fi
 }
 
@@ -858,21 +995,21 @@ setup_cursor_plugin() {
     if [[ -f "$so" ]]; then
         if [[ $in_hypr -eq 1 ]]; then
             if "$CURSOR_PLUGIN" ensure; then
-                say "  cursor plugin up to date and loaded"
+                sayL "  cursor plugin up to date and loaded" "  光标插件已是最新并已加载"
             else
-                warn "  the cursor plugin did not load — see: $CURSOR_PLUGIN status"
+                warnL "  the cursor plugin did not load — see: $CURSOR_PLUGIN status" "  光标插件未能加载——请查看：$CURSOR_PLUGIN status"
             fi
         else
-            say "  ${dim}cursor plugin already built; it is loaded on login${r}"
+            sayL "  ${dim}cursor plugin already built; it is loaded on login${r}" "  ${dim}光标插件已构建；登录时会加载${r}"
         fi
         return 0
     fi
 
-    say "  modules/plugins.lua is set up for a cursor that tilts as it moves and"
-    say "  grows when you tap Ctrl to find it (hypr-dynamic-cursors). it is compiled"
-    say "  here, for your Hyprland."
-    ask "  Build it now (about a minute, no password needed)?" || {
-        say "  ${dim}skipped — later: $CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}"
+    sayL "  modules/plugins.lua is set up for a cursor that tilts as it moves and" "  modules/plugins.lua 已配置为让光标随移动倾斜，并在你轻按 Ctrl"
+    sayL "  grows when you tap Ctrl to find it (hypr-dynamic-cursors). it is compiled" "  寻找它时放大（hypr-dynamic-cursors）。它就在此处针对你的"
+    sayL "  here, for your Hyprland." "  Hyprland 编译。"
+    askL "  Build it now (about a minute, no password needed)?" "  现在构建吗？（约一分钟，无需密码）" || {
+        sayL "  ${dim}skipped — later: $CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}" "  ${dim}已跳过——稍后可运行：$CURSOR_PLUGIN build && $CURSOR_PLUGIN load${r}"
         return 0
     }
 
@@ -882,36 +1019,36 @@ setup_cursor_plugin() {
     command -v git &>/dev/null || need+=(git)
     if (( ${#need[@]} )); then
         if [[ $SKIP_DEPS -eq 1 ]]; then
-            warn "  the cursor plugin needs ${need[*]} (--skip-deps, not installing)"
+            warnL "  the cursor plugin needs ${need[*]} (--skip-deps, not installing)" "  光标插件需要 ${need[*]}（--skip-deps，不安装）"
             return 0
         fi
         sudo pacman -S --needed --noconfirm "${need[@]}" || {
-            warn "  could not install ${need[*]} — the cursor plugin is left out"
+            warnL "  could not install ${need[*]} — the cursor plugin is left out" "  无法安装 ${need[*]}——将省略光标插件"
             return 0
         }
     fi
 
     "$CURSOR_PLUGIN" build || {
-        warn "  the cursor plugin did not build — everything else is unaffected"
+        warnL "  the cursor plugin did not build — everything else is unaffected" "  光标插件未构建成功——其他一切不受影响"
         return 0
     }
     if [[ $in_hypr -eq 0 ]]; then
-        say "  cursor plugin built; modules/autostart.lua loads it on login"
+        sayL "  cursor plugin built; modules/autostart.lua loads it on login" "  光标插件已构建；登录时 modules/autostart.lua 会加载它"
     elif "$CURSOR_PLUGIN" load; then
-        say "  cursor plugin loaded; modules/autostart.lua loads it on every login"
+        sayL "  cursor plugin loaded; modules/autostart.lua loads it on every login" "  光标插件已加载；每次登录时 modules/autostart.lua 都会加载它"
     else
-        warn "  the cursor plugin built but did not load — see: $CURSOR_PLUGIN status"
+        warnL "  the cursor plugin built but did not load — see: $CURSOR_PLUGIN status" "  光标插件已构建但未加载——请查看：$CURSOR_PLUGIN status"
     fi
 
     # a copy hyprpm still has would be loaded a second time by anyone who
     # runs hyprpm reload at login
     if [[ -f "/var/cache/hyprpm/$USER/dynamic-cursors/state.toml" ]]; then
-        say "  ${dim}hyprpm has a copy of this plugin too; it is no longer needed (hyprpm remove dynamic-cursors)${r}"
+        sayL "  ${dim}hyprpm has a copy of this plugin too; it is no longer needed (hyprpm remove dynamic-cursors)${r}" "  ${dim}hyprpm 也有一份该插件的副本；不再需要（hyprpm remove dynamic-cursors）${r}"
     fi
 }
 
 if [[ $WITH_HYPR -eq 1 ]]; then
-    step "Setting up Hyprland"
+    stepL "Setting up Hyprland" "正在设置 Hyprland"
 
     HAS_HYPR_CFG=0
     [[ -f "$HYPR_DIR/hyprland.lua" || -f "$HYPR_DIR/hyprland.conf" ]] && HAS_HYPR_CFG=1
@@ -926,13 +1063,13 @@ if [[ $WITH_HYPR -eq 1 ]]; then
 
     DO_HYPR=1
     if [[ $HYPR_IS_LUCID -eq 1 ]]; then
-        say "  ${dim}already Lucid's — refreshing it${r}"
+        sayL "  ${dim}already Lucid's — refreshing it${r}" "  ${dim}已是 Lucid 的配置——正在刷新${r}"
     elif [[ $HAS_HYPR_CFG -eq 1 && $HYPR_FORCE -eq 0 ]]; then
-        say "  you already have a Hyprland config. Lucid's brings the binds,"
-        say "  window rules, blur and animations, and yours is backed up first."
-        if ! ask "  Replace it with Lucid's?"; then
+        sayL "  you already have a Hyprland config. Lucid's brings the binds," "  你已有 Hyprland 配置。Lucid 的配置会带来按键绑定、"
+        sayL "  window rules, blur and animations, and yours is backed up first." "  窗口规则、模糊和动画，并会先备份你的配置。"
+        if ! askL "  Replace it with Lucid's?" "  要用 Lucid 的配置替换吗？"; then
             DO_HYPR=0
-            say "  ${dim}left alone — re-run with --with-hypr to change your mind${r}"
+            sayL "  ${dim}left alone — re-run with --with-hypr to change your mind${r}" "  ${dim}已保持原样——想改变主意可加 --with-hypr 重新运行${r}"
         fi
     fi
 
@@ -946,10 +1083,10 @@ if [[ $WITH_HYPR -eq 1 ]]; then
         if [[ -n "$HYPR_VER" ]]; then
             IFS=. read -r hv_major hv_minor _ <<< "$HYPR_VER"
             if (( hv_major == 0 && hv_minor < 55 )); then
-                warn "  Hyprland $HYPR_VER predates the lua config (0.55+) — it will ignore hyprland.lua"
-                if ! ask "  Install it anyway?"; then
+                warnL "  Hyprland $HYPR_VER predates the lua config (0.55+) — it will ignore hyprland.lua" "  Hyprland $HYPR_VER 早于 lua 配置（0.55+）——它会忽略 hyprland.lua"
+                if ! askL "  Install it anyway?" "  仍要安装吗？"; then
                     DO_HYPR=0
-                    say "  ${dim}left alone — update Hyprland, then re-run with --with-hypr${r}"
+                    sayL "  ${dim}left alone — update Hyprland, then re-run with --with-hypr${r}" "  ${dim}已保持原样——请更新 Hyprland，再加 --with-hypr 重新运行${r}"
                 fi
             fi
         fi
@@ -965,7 +1102,7 @@ if [[ $WITH_HYPR -eq 1 ]]; then
     if [[ $DO_HYPR -eq 1 ]]; then
         if [[ $HAS_HYPR_CFG -eq 1 ]]; then
             cp -r "$HYPR_DIR" "$HYPR_DIR.backup-$STAMP"
-            say "  your hypr config -> $HYPR_DIR.backup-$STAMP"
+            sayL "  your hypr config -> $HYPR_DIR.backup-$STAMP" "  你的 Hypr 配置 -> $HYPR_DIR.backup-$STAMP"
         fi
         # none: Hyprland writes its own default once Lucid's is moved aside
         if [[ $HYPR_IS_LUCID -eq 0 ]]; then
@@ -1019,14 +1156,14 @@ if [[ $WITH_HYPR -eq 1 ]]; then
         # xkb names only, since they go into a sed and a lua string
         if [[ $KB_LAYOUT =~ ^[A-Za-z0-9_,-]+$ && $KB_VARIANT =~ ^[A-Za-z0-9_,-]*$ && "$KB_LAYOUT/$KB_VARIANT" != "us/" ]]; then
             sed -i -E "s/^([[:space:]]*kb_layout  = )\"[^\"]*\"/\1\"$KB_LAYOUT\"/; s/^([[:space:]]*kb_variant = )\"[^\"]*\"/\1\"$KB_VARIANT\"/" "$HYPR_DIR/modules/input.lua"
-            say "  keyboard        $KB_LAYOUT, as on this system"
+            sayL "  keyboard        $KB_LAYOUT, as on this system" "  键盘布局        $KB_LAYOUT，与本系统一致"
         fi
         # a hyprland.conf left beside hyprland.lua is ambiguous - Hyprland
         # reads one of them and you cannot tell which, so the install looks
         # like it did nothing. the full directory is already backed up above
         if [[ -f "$HYPR_DIR/hyprland.conf" ]]; then
             mv "$HYPR_DIR/hyprland.conf" "$HYPR_DIR/hyprland.conf.replaced-$STAMP"
-            say "  hyprland.conf -> hyprland.conf.replaced-$STAMP (lua config wins now)"
+            sayL "  hyprland.conf -> hyprland.conf.replaced-$STAMP (lua config wins now)" "  hyprland.conf -> hyprland.conf.replaced-$STAMP（现在由 lua 配置生效）"
             # a lua config cannot source a .conf, so whatever the old config
             # pulled in - hyprmod's hyprland-gui.conf, a file of your own -
             # stops being read here. name them, so the settings that vanish
@@ -1039,26 +1176,26 @@ if [[ $WITH_HYPR -eq 1 ]]; then
                         "$HYPR_DIR/hyprland.conf.replaced-$STAMP" \
                      | sed -E 's/[[:space:]]*#.*$//; s/[[:space:]]+$//' || true)
             if (( ${#sourced[@]} )); then
-                warn "  it sourced ${#sourced[@]} file(s) that hyprland.lua will not read:"
+                warnL "  it sourced ${#sourced[@]} file(s) that hyprland.lua will not read:" "  它引用了 ${#sourced[@]} 个 hyprland.lua 不会读取的文件："
                 for f in "${sourced[@]}"; do
                     say "    $f"
                 done
-                say "  ${dim}a lua config cannot source .conf files. whatever wrote those needs a lua module instead — hyprmod: re-run it and accept its require(\"hyprland-gui\") line${r}"
+                sayL "  ${dim}a lua config cannot source .conf files. whatever wrote those needs a lua module instead — hyprmod: re-run it and accept its require(\"hyprland-gui\") line${r}" "  ${dim}lua 配置无法引用 .conf 文件。写入这些文件的东西需要改用 lua 模块——hyprmod：重新运行它并接受它的 require(\"hyprland-gui\") 行${r}"
             fi
         fi
         HYPR_LUA_INSTALLED=1
         if [[ $HYPR_IS_LUCID -eq 1 ]]; then
-            say "  checked all $(ls "$SRC/support/hypr/modules/"*.lua | wc -l) modules: $hypr_same already current"
-            (( ${#hypr_new[@]} )) && say "  new:     ${hypr_new[*]}"
-            (( ${#hypr_changed[@]} )) && say "  updated: ${hypr_changed[*]}"
+            sayL "  checked all $(ls "$SRC/support/hypr/modules/"*.lua | wc -l) modules: $hypr_same already current" "  已检查全部 $(ls "$SRC/support/hypr/modules/"*.lua | wc -l) 个模块：$hypr_same 个已是最新"
+            (( ${#hypr_new[@]} )) && sayL "  new:     ${hypr_new[*]}" "  新增：   ${hypr_new[*]}"
+            (( ${#hypr_changed[@]} )) && sayL "  updated: ${hypr_changed[*]}" "  更新：   ${hypr_changed[*]}"
             if (( ${#hypr_edited[@]} )); then
-                warn "  you had edited ${hypr_edited[*]} — now Lucid's again"
-                say "  ${dim}your versions are in $HYPR_DIR.backup-$STAMP/modules${r}"
+                warnL "  you had edited ${hypr_edited[*]} — now Lucid's again" "  你修改过 ${hypr_edited[*]}——现已恢复为 Lucid 的版本"
+                sayL "  ${dim}your versions are in $HYPR_DIR.backup-$STAMP/modules${r}" "  ${dim}你的版本在 $HYPR_DIR.backup-$STAMP/modules${r}"
             fi
         else
-            say "  hyprland.lua + $(ls "$SRC/support/hypr/modules/"*.lua | wc -l) modules -> $HYPR_DIR"
+            sayL "  hyprland.lua + $(ls "$SRC/support/hypr/modules/"*.lua | wc -l) modules -> $HYPR_DIR" "  hyprland.lua + $(ls "$SRC/support/hypr/modules/"*.lua | wc -l) 个模块 -> $HYPR_DIR"
         fi
-        say "  ${dim}binds, window rules, blur, animations and autostart come with it${r}"
+        sayL "  ${dim}binds, window rules, blur, animations and autostart come with it${r}" "  ${dim}按键绑定、窗口规则、模糊、动画和自启动一并提供${r}"
         # a refresh replaces hyprland.lua whole, but a require added to it
         # since the last run - hyprmod's require("hyprland-gui"), a module
         # of your own - is not Lucid's to drop. those lines go back in,
@@ -1077,7 +1214,7 @@ if [[ $WITH_HYPR -eq 1 ]]; then
                     printf '\n-- kept by the Lucid installer: these were added to hyprland.lua after it was installed\n'
                     printf '%s\n' "${carried[@]}"
                 } >> "$HYPR_DIR/hyprland.lua"
-                say "  kept ${#carried[@]} require line(s) added to hyprland.lua since the last install"
+                sayL "  kept ${#carried[@]} require line(s) added to hyprland.lua since the last install" "  保留了自上次安装以来添加到 hyprland.lua 的 ${#carried[@]} 行 require"
             fi
         fi
 
@@ -1085,7 +1222,7 @@ if [[ $WITH_HYPR -eq 1 ]]; then
         # edits. an existing one is yours and survives the refresh
         mkdir -p "$LUCID_DIR"
         if [[ -s "$LUCID_DIR/keybinds.json" ]]; then
-            say "  ${dim}keeping existing $LUCID_DIR/keybinds.json${r}"
+            sayL "  ${dim}keeping existing $LUCID_DIR/keybinds.json${r}" "  ${dim}保留现有 $LUCID_DIR/keybinds.json${r}"
             # SUPER+E ran nautilus before lumen. still set to that it is the old
             # default rather than a choice, so it opens lumen now; a file manager
             # you picked yourself stays
@@ -1110,9 +1247,9 @@ if not any(isinstance(b, dict) and b.get("id") == "files" and b.get("cmd") == lu
 open(path, "w", encoding="utf-8").write(text)
 PY
                 then
-                    say "  SUPER+E opens lumen now (it opened nautilus)"
+                    sayL "  SUPER+E opens lumen now (it opened nautilus)" "  SUPER+E 现在打开 Lumen（原先打开 Nautilus）"
                 else
-                    say "  ${dim}SUPER+E still opens nautilus; Settings > Keybinds can point it at lumen${r}"
+                    sayL "  ${dim}SUPER+E still opens nautilus; Settings > Keybinds can point it at lumen${r}" "  ${dim}SUPER+E 仍打开 Nautilus；可在 设置 > 按键绑定 中指向 Lumen${r}"
                 fi
             fi
             # SUPER+V only toggled floating before it gave a window a size. still
@@ -1133,7 +1270,7 @@ json.loads(text)
 open(path, "w", encoding="utf-8").write(text)
 PY
             then
-                say "  floating a window now sets it to 1366x768, centred"
+                sayL "  floating a window now sets it to 1366x768, centred" "  浮动窗口现在会设为 1366×768 并居中"
             fi
             # Media keys used bare playerctl, whose implicit player is just the
             # first MPRIS name. With a paused browser before Spotify, play/pause
@@ -1174,7 +1311,7 @@ for bind_id in changed:
 open(path, "w", encoding="utf-8").write(text)
 PY
             then
-                say "  media keys follow Lucid's active player now"
+                sayL "  media keys follow Lucid's active player now" "  媒体键现在跟随 Lucid 的当前播放器"
             fi
             # Region capture used SUPER+SHIFT+S before the scratchpad took that
             # combination. If it is still the exact old capture default, move it
@@ -1206,11 +1343,11 @@ if not any(isinstance(b, dict) and b.get("id") == "snap-region"
 open(path, "w", encoding="utf-8").write(text)
 PY
             then
-                say "  region capture moved from SUPER+SHIFT+S to Print; the scratchpad keeps SUPER+SHIFT+S"
+                sayL "  region capture moved from SUPER+SHIFT+S to Print; the scratchpad keeps SUPER+SHIFT+S" "  区域截图已从 SUPER+SHIFT+S 移到 Print；暂存区仍使用 SUPER+SHIFT+S"
             fi
         else
             cp "$SRC/support/hypr/keybinds.json" "$LUCID_DIR/keybinds.json"
-            say "  keybinds -> $LUCID_DIR/keybinds.json"
+            sayL "  keybinds -> $LUCID_DIR/keybinds.json" "  按键绑定 -> $LUCID_DIR/keybinds.json"
         fi
 
         # modules/plugins.lua carries the settings for Hyprland plugins; each
@@ -1218,25 +1355,25 @@ PY
         if [[ $WITH_PLUGINS -eq 1 ]]; then
             setup_cursor_plugin
         else
-            say "  ${dim}cursor plugin skipped (--no-plugins)${r}"
+            sayL "  ${dim}cursor plugin skipped (--no-plugins)${r}" "  ${dim}已跳过光标插件（--no-plugins）${r}"
         fi
 
         # the binds shell out to these, so a missing one is a dead key rather
         # than a visible error. worth saying now, not after the first F-key
         for c in kitty playerctl gnome-calculator wpctl brightnessctl; do
-            command -v "$c" &>/dev/null || warn "  $c is missing — the binds that use it will do nothing"
+            command -v "$c" &>/dev/null || warnL "  $c is missing — the binds that use it will do nothing" "  缺少 $c——使用它的按键绑定将不起作用"
         done
 
     fi
 else
-    step "Skipping the Hyprland config (--no-hypr)"
-    say "  ${dim}the Lucid binds and window rules are not installed${r}"
+    stepL "Skipping the Hyprland config (--no-hypr)" "跳过 Hyprland 配置（--no-hypr）"
+    sayL "  ${dim}the Lucid binds and window rules are not installed${r}" "  ${dim}未安装 Lucid 的按键绑定和窗口规则${r}"
 fi
 
 # ------------------------------------------------------------------ theming
 
 if [[ $WITH_THEMING -eq 1 ]]; then
-    step "Installing the theming layer"
+    stepL "Installing the theming layer" "正在安装主题层"
 
     mkdir -p "$LUCID_DIR/themes" "$MATUGEN_DIR/templates" "$WALL_SCRIPT_DIR" "$HOME/.cache/quickshell"
 
@@ -1255,12 +1392,24 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     install -m755 "$SRC/support/lucid/gen-light-palette.py" "$LUCID_DIR/gen-light-palette.py"
     install -m755 "$SRC/support/lucid/app-palette.py"      "$LUCID_DIR/app-palette.py"
     install -m755 "$SRC/support/lucid/set-mode.sh"         "$LUCID_DIR/set-mode.sh"
+    install -m755 "$SRC/support/lucid/chrome-launch.sh"    "$LUCID_DIR/chrome-launch.sh"
     install -m755 "$SRC/support/lucid/sync-sddm.sh"        "$LUCID_DIR/sync-sddm.sh"
     install -m755 "$SRC/support/lucid/sync-starship.sh"    "$LUCID_DIR/sync-starship.sh"
     install -m755 "$SRC/support/lucid/setup-zen.sh"        "$LUCID_DIR/setup-zen.sh"
     mkdir -p "$LUCID_DIR/zen" && cp -r "$SRC/support/zen/." "$LUCID_DIR/zen/"
     install -m644 "$SRC/support/lucid/lucid_palette.py"    "$LUCID_DIR/lucid_palette.py"
     install -m755 "$SRC/support/wallpaper/set-wallpaper.sh" "$WALL_SCRIPT_DIR/set-wallpaper.sh"
+    # google chrome: a root-owned BrowserThemeColor policy left by another
+    # shell pins its frame to one colour; the launcher masks that policy file in
+    # a private namespace so Chrome follows the system light/dark mode
+    if [[ -f /usr/share/applications/google-chrome.desktop ]]; then
+        CHROME_APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+        mkdir -p "$CHROME_APPS" "$HOME/.local/bin"
+        sed "s#/usr/bin/google-chrome-stable#$LUCID_DIR/chrome-launch.sh#g" \
+            /usr/share/applications/google-chrome.desktop > "$CHROME_APPS/google-chrome.desktop"
+        ln -sfn "$LUCID_DIR/chrome-launch.sh" "$HOME/.local/bin/google-chrome-stable"
+        sayL "  google chrome -> follows the light/dark mode" "  Google Chrome -> 跟随明暗模式"
+    fi
     # rules you wrote are yours: only ever placed when there are none
     [[ -f "$LUCID_DIR/wallpaper-outputs.conf" ]] || install -m644 "$SRC/support/lucid/wallpaper-outputs.conf" "$LUCID_DIR/wallpaper-outputs.conf"
     # the sddm theme lives outside $HOME, so it is the one thing here that
@@ -1289,7 +1438,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     SDDM_SWITCH=0
     if [[ $WITH_SDDM -eq 1 && $CUR_DM != sddm ]]; then
         if [[ $SDDM_CURRENT -eq 1 || $ASSUME_YES -eq 0 ]] \
-            && ask "  Make SDDM your login screen${DM_NAME:+ instead of $DM_NAME}, with Lucid's theme? (from the next restart)"; then
+            && askL "  Make SDDM your login screen${DM_NAME:+ instead of $DM_NAME}, with Lucid's theme? (from the next restart)" "  要把 SDDM 设为登录界面${DM_NAME:+（替换 $DM_NAME）}并应用 Lucid 主题吗？（下次重启起生效）"; then
             # enable -f takes over the display-manager alias; the running one is left alone
             if sudo pacman -S --needed --noconfirm sddm && sudo systemctl enable -f sddm.service \
                 && { [[ ${#EXTRA_DM[@]} -eq 0 ]] || sudo systemctl disable "${EXTRA_DM[@]}"; }; then
@@ -1299,12 +1448,12 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                 DM_BEFORE=$(echo $DM_UNIT "${EXTRA_DM[@]}")
                 remember dm "${DM_BEFORE:-none}"
             else
-                warn "could not switch the login screen to sddm; skipping its theme"
+                warnL "could not switch the login screen to sddm; skipping its theme" "无法将登录界面切换为 SDDM；跳过其主题"
                 WITH_SDDM=0
             fi
         else
             WITH_SDDM=0
-            say "  ${dim}login screen left as it is${DM_NAME:+ ($DM_NAME)}, without Lucid's theme${r}"
+            sayL "  ${dim}login screen left as it is${DM_NAME:+ ($DM_NAME)}, without Lucid's theme${r}" "  ${dim}登录界面保持原样${DM_NAME:+（$DM_NAME）}，不使用 Lucid 主题${r}"
         fi
     fi
     if [[ $WITH_SDDM -eq 1 ]]; then
@@ -1315,14 +1464,14 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         if [[ -e /usr/lib/security/pam_fprintd.so ]]; then
             if grep -q '^# >>> lucid: fingerprint login' /etc/pam.d/sddm 2>/dev/null; then
                 SDDM_FINGER=(--fingerprint)
-            elif ask "  Let the login screen take a fingerprint too? (two lines in /etc/pam.d/sddm, backed up first)"; then
+            elif askL "  Let the login screen take a fingerprint too? (two lines in /etc/pam.d/sddm, backed up first)" "  也让登录界面支持指纹吗？（会在 /etc/pam.d/sddm 中加两行，先备份）"; then
                 SDDM_FINGER=(--fingerprint)
             fi
         fi
         SDDM_SET=()
         [[ $SDDM_CURRENT -eq 0 ]] || SDDM_SET=(--current)
         if sudo bash "$SRC/support/sddm/install-theme.sh" "$SDDM_THEME_DIR" "${SDDM_FINGER[@]}" "${SDDM_SET[@]}"; then
-            say "  sddm theme      -> $SDDM_THEME_DIR"
+            sayL "  sddm theme      -> $SDDM_THEME_DIR" "  SDDM 主题       -> $SDDM_THEME_DIR"
             # the theme no longer carries a shared wallpaper, so paint this
             # account's corner now rather than at its next login. it reads
             # the palette through qs, which needs the session's display
@@ -1332,23 +1481,23 @@ if [[ $WITH_THEMING -eq 1 ]]; then
             # /etc/sddm.conf outranks /etc/sddm.conf.d, so point at the file
             # that actually wins rather than at the tidier-looking drop-in
             if [[ $SDDM_SWITCH -eq 1 ]]; then
-                say "    sddm is your login screen from the next restart, with this theme"
+                sayL "    sddm is your login screen from the next restart, with this theme" "    从下次重启起，SDDM 将作为登录界面并使用此主题"
             elif [[ $SDDM_CURRENT -eq 1 ]]; then
-                say "    the login screen shows it from the next login"
+                sayL "    the login screen shows it from the next login" "    登录界面将从下次登录起显示此主题"
             else
-                say "    enable it with: Current=lucid under [Theme] in /etc/sddm.conf (or --login-screen)"
+                sayL "    enable it with: Current=lucid under [Theme] in /etc/sddm.conf (or --login-screen)" "    启用方法：在 /etc/sddm.conf 的 [Theme] 下设置 Current=lucid（或使用 --login-screen）"
             fi
         else
-            warn "could not install the sddm theme (needs sudo); skipping"
+            warnL "could not install the sddm theme (needs sudo); skipping" "无法安装 SDDM 主题（需要 sudo）；已跳过"
         fi
     fi
 
-    say "  theme palettes  -> $LUCID_DIR/themes"
-    say "  theme scripts   -> $LUCID_DIR"
-    say "  wallpaper hook  -> $WALL_SCRIPT_DIR/set-wallpaper.sh"
+    sayL "  theme palettes  -> $LUCID_DIR/themes" "  主题调色板  -> $LUCID_DIR/themes"
+    sayL "  theme scripts   -> $LUCID_DIR" "  主题脚本    -> $LUCID_DIR"
+    sayL "  wallpaper hook  -> $WALL_SCRIPT_DIR/set-wallpaper.sh" "  壁纸钩子    -> $WALL_SCRIPT_DIR/set-wallpaper.sh"
 
     cp -r "$SRC/support/matugen/templates/." "$MATUGEN_DIR/templates/"
-    say "  matugen templates -> $MATUGEN_DIR/templates/"
+    sayL "  matugen templates -> $MATUGEN_DIR/templates/" "  Matugen 模板 -> $MATUGEN_DIR/templates/"
 
     MATUGEN_CFG="$MATUGEN_DIR/config.toml"
     [[ -f "$MATUGEN_CFG" ]] && cp "$MATUGEN_CFG" "$MATUGEN_CFG.backup-$STAMP"
@@ -1381,7 +1530,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     # start with no window makes the profile its first launch would have
     if [[ -z "$ZEN_PROFILE" ]] && "$LUCID_DIR/setup-zen.sh" first-run 2>/dev/null; then
         ZEN_PROFILE=$("$LUCID_DIR/setup-zen.sh" profile 2>/dev/null || true)
-        say "  zen -> made its profile, so it opens in your colours"
+        sayL "  zen -> made its profile, so it opens in your colours" "  Zen -> 已创建配置文件，将以你的配色打开"
     fi
 
     # zen's colours used to be rendered straight into userChrome.css, which
@@ -1471,9 +1620,9 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                 install -m644 "$SRC/support/spicetify/Lucid/$f" "$SPICE_THEME/$f"
             done
             [[ -f "$SPICE_THEME/color.ini" ]] || install -m644 "$SRC/support/spicetify/Lucid/color.ini" "$SPICE_THEME/color.ini"
-            say "  spotify theme   -> $SPICE_THEME"
+            sayL "  spotify theme   -> $SPICE_THEME" "  Spotify 主题    -> $SPICE_THEME"
         else
-            warn "  $SPICE_THEME is another theme of that name; Lucid's stays in support/spicetify/Lucid"
+            warnL "  $SPICE_THEME is another theme of that name; Lucid's stays in support/spicetify/Lucid" "  $SPICE_THEME 是另一个同名主题；Lucid 的仍保留在 support/spicetify/Lucid"
         fi
     fi
     add_template spicetify-lucid "$TPL/spicetify-colors.ini"   '~/.config/spicetify/Themes/Lucid/color.ini' "dir:$HOME/.config/spicetify/Themes/Lucid" \
@@ -1487,22 +1636,22 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     if [[ -n "$ZEN_PROFILE" ]]; then
         add_template zen "$TPL/zen-userchrome.css" "$ZEN_PROFILE/chrome/lucid-zen.css"
         add_template zen-sites "$TPL/zen-sites.css" "$ZEN_PROFILE/chrome/lucid-sites.css"
-        "$LUCID_DIR/setup-zen.sh" install || warn "could not point zen's userChrome.css at Lucid's colours"
+        "$LUCID_DIR/setup-zen.sh" install || warnL "could not point zen's userChrome.css at Lucid's colours" "无法让 Zen 的 userChrome.css 指向 Lucid 的配色"
         # colours that change while zen runs need fx-autoconfig's loader in
         # zen's own folder. it runs whatever lands in the profile's chrome/JS
         # with the browser's rights, so it is asked for
         "$LUCID_DIR/setup-zen.sh" program --check && ZEN_LOADER=0 || ZEN_LOADER=$?
         if (( ZEN_LOADER == 1 )) \
-            && ask "  Let Zen change colours while it runs? (puts fx-autoconfig's loader in Zen's folder, needs sudo)"; then
-            "$LUCID_DIR/setup-zen.sh" program || warn "could not add zen's loader; its colours change when it restarts"
+            && askL "  Let Zen change colours while it runs? (puts fx-autoconfig's loader in Zen's folder, needs sudo)" "  要让 Zen 在运行时切换配色吗？（会把 fx-autoconfig 的加载器放进 Zen 的目录，需要 sudo）"; then
+            "$LUCID_DIR/setup-zen.sh" program || warnL "could not add zen's loader; its colours change when it restarts" "无法添加 Zen 的加载器；其配色将在重启后改变"
         fi
     else
         MG_SKIPPED+=(zen)
     fi
 
-    (( ${#MG_ADDED[@]} ))   && say "  matugen added:   ${MG_ADDED[*]}"                                || true
-    (( ${#MG_KEPT[@]} ))    && say "  ${dim}matugen kept:    ${MG_KEPT[*]}${r}"                       || true
-    (( ${#MG_SKIPPED[@]} )) && say "  ${dim}matugen skipped: ${MG_SKIPPED[*]} (not installed)${r}"    || true
+    (( ${#MG_ADDED[@]} ))   && sayL "  matugen added:   ${MG_ADDED[*]}" "  Matugen 已添加：${MG_ADDED[*]}"                                || true
+    (( ${#MG_KEPT[@]} ))    && sayL "  ${dim}matugen kept:    ${MG_KEPT[*]}${r}" "  ${dim}Matugen 已保留：${MG_KEPT[*]}${r}"                       || true
+    (( ${#MG_SKIPPED[@]} )) && sayL "  ${dim}matugen skipped: ${MG_SKIPPED[*]} (not installed)${r}" "  ${dim}Matugen 已跳过：${MG_SKIPPED[*]}（未安装）${r}"    || true
 
     # put keys under [section] of an ini file, creating the section - or the
     # file - when it isn't there
@@ -1526,11 +1675,11 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     QT6CT_CFG="$HOME/.config/qt6ct/qt6ct.conf"
     if command -v qt6ct &>/dev/null && grep -q '^\[templates\.qt6ct\]' "$MATUGEN_CFG"; then
         if grep -qE '^(custom_palette|color_scheme_path)=' "$QT6CT_CFG" 2>/dev/null; then
-            say "  ${dim}qt6ct already has a palette${r}"
+            sayL "  ${dim}qt6ct already has a palette${r}" "  ${dim}qt6ct 已有调色板${r}"
         else
             ini_add_keys "$QT6CT_CFG" Appearance \
                 "color_scheme_path=$HOME/.config/qt6ct/colors/lucid.conf"$'\n'"custom_palette=true"
-            say "  qt6ct now uses the theme's palette"
+            sayL "  qt6ct now uses the theme's palette" "  qt6ct 现在使用主题调色板"
         fi
     fi
 
@@ -1541,10 +1690,10 @@ if [[ $WITH_THEMING -eq 1 ]]; then
     KDEGLOBALS="$HOME/.config/kdeglobals"
     if command -v qt6ct &>/dev/null && grep -q '^\[templates\.kde\]' "$MATUGEN_CFG"; then
         if grep -q '^ColorScheme=' "$KDEGLOBALS" 2>/dev/null; then
-            say "  ${dim}kdeglobals already names a colour scheme${r}"
+            sayL "  ${dim}kdeglobals already names a colour scheme${r}" "  ${dim}kdeglobals 已指定配色方案${r}"
         else
             ini_add_keys "$KDEGLOBALS" UiSettings "ColorScheme=Lucid"
-            say "  KDE apps now use the theme's colour scheme"
+            sayL "  KDE apps now use the theme's colour scheme" "  KDE 应用现在使用主题配色方案"
         fi
     fi
 
@@ -1553,18 +1702,18 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         gtkdir="$HOME/.config/gtk-$gtkver"
         mkdir -p "$gtkdir"
         if [[ -f "$gtkdir/gtk.css" ]] && grep -q "colors.css" "$gtkdir/gtk.css"; then
-            say "  ${dim}gtk-$gtkver already imports colors.css${r}"
+            sayL "  ${dim}gtk-$gtkver already imports colors.css${r}" "  ${dim}gtk-$gtkver 已引入 colors.css${r}"
         else
             [[ -f "$gtkdir/gtk.css" ]] && cp "$gtkdir/gtk.css" "$gtkdir/gtk.css.backup-$STAMP"
             printf "@import url('colors.css');\n" >> "$gtkdir/gtk.css"
-            say "  gtk-$gtkver now imports colors.css"
+            sayL "  gtk-$gtkver now imports colors.css" "  gtk-$gtkver 现在引入 colors.css"
         fi
     done
 
     # --- the look: terminal + prompt + blur -------------------------------
     # each piece is additive and backed up first, because these are files the
     # user owns and may already have tuned
-    if [[ $WITH_LOOK -eq 1 ]] && ask "  Apply the Lucid look (kitty, starship prompt, fastfetch, VSCode and Spotify themes, GTK theme + icons)?"; then
+    if [[ $WITH_LOOK -eq 1 ]] && askL "  Apply the Lucid look (kitty, starship prompt, fastfetch, VSCode and Spotify themes, GTK theme + icons)?" "  要应用 Lucid 观感吗？（kitty、starship 提示符、fastfetch、VSCode 和 Spotify 主题、GTK 主题 + 图标）"; then
 
         # --- gtk theme + icons --------------------------------------------
         # gtk reads three places and they disagree happily. under hyprland
@@ -1596,21 +1745,21 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         # the two directories there are exactly the theme names set below
         ICONS_DIR="$HOME/.local/share/icons"
         if [[ -d "$ICONS_DIR/$ICON_THEME_NAME" ]]; then
-            say "  ${dim}keeping the FairyWren icons already in $ICONS_DIR${r}"
+            sayL "  ${dim}keeping the FairyWren icons already in $ICONS_DIR${r}" "  ${dim}保留 $ICONS_DIR 中现有的 FairyWren 图标${r}"
         elif ! command -v git &>/dev/null; then
-            warn "  git is not installed — skipping the FairyWren icon theme"
+            warnL "  git is not installed — skipping the FairyWren icon theme" "  未安装 git——跳过 FairyWren 图标主题"
             ICON_THEME_NAME=""
         else
-            say "  fetching the FairyWren icon theme (~140MB, one-time)"
+            sayL "  fetching the FairyWren icon theme (~140MB, one-time)" "  正在获取 FairyWren 图标主题（约 140MB，一次性）"
             FW_TMP=$(mktemp -d)
             if git clone --depth 1 https://gitlab.com/FreshDoctor/FairyWren-Icons.git \
                  "$FW_TMP/fw" &>/dev/null \
                && [[ -d "$FW_TMP/fw/FairyWren_Dark" && -d "$FW_TMP/fw/FairyWren_Light" ]]; then
                 mkdir -p "$ICONS_DIR"
                 cp -r "$FW_TMP/fw/FairyWren_Dark" "$FW_TMP/fw/FairyWren_Light" "$ICONS_DIR/"
-                say "  FairyWren icons -> $ICONS_DIR"
+                sayL "  FairyWren icons -> $ICONS_DIR" "  FairyWren 图标 -> $ICONS_DIR"
             else
-                warn "  could not fetch the FairyWren icons — leaving the icon theme alone"
+                warnL "  could not fetch the FairyWren icons — leaving the icon theme alone" "  无法获取 FairyWren 图标——不改动图标主题"
                 ICON_THEME_NAME=""
             fi
             rm -rf "$FW_TMP"
@@ -1627,7 +1776,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         # adw-gtk3-dark ships inside adw-gtk-theme rather than as its own
         # package, so check the theme directory, not the package name
         if [[ ! -d /usr/share/themes/$GTK_THEME_NAME && ! -d "$HOME/.themes/$GTK_THEME_NAME" ]]; then
-            warn "  $GTK_THEME_NAME is not installed — install adw-gtk-theme"
+            warnL "  $GTK_THEME_NAME is not installed — install adw-gtk-theme" "  未安装 $GTK_THEME_NAME——请安装 adw-gtk-theme"
         fi
 
         for gtkver in 3.0 4.0; do
@@ -1637,7 +1786,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
             ini_set "$gtkini" gtk-application-prefer-dark-theme 1
             [[ -n "$ICON_THEME_NAME" ]] && ini_set "$gtkini" gtk-icon-theme-name "$ICON_THEME_NAME"
         done
-        say "  gtk-3.0 and gtk-4.0 settings.ini -> $GTK_THEME_NAME${ICON_THEME_NAME:+ + $ICON_THEME_NAME}"
+        sayL "  gtk-3.0 and gtk-4.0 settings.ini -> $GTK_THEME_NAME${ICON_THEME_NAME:+ + $ICON_THEME_NAME}" "  gtk-3.0 和 gtk-4.0 的 settings.ini -> $GTK_THEME_NAME${ICON_THEME_NAME:+ + $ICON_THEME_NAME}"
 
         # gnome apps, portals and anything reading dconf take these instead
         if command -v gsettings &>/dev/null; then
@@ -1651,9 +1800,9 @@ if [[ $WITH_THEMING -eq 1 ]]; then
             gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
             [[ -n "$ICON_THEME_NAME" ]] && \
                 gsettings set org.gnome.desktop.interface icon-theme "$ICON_THEME_NAME" 2>/dev/null || true
-            say "  gsettings -> $GTK_THEME_NAME, prefer-dark${ICON_THEME_NAME:+, $ICON_THEME_NAME}"
+            sayL "  gsettings -> $GTK_THEME_NAME, prefer-dark${ICON_THEME_NAME:+, $ICON_THEME_NAME}" "  gsettings -> $GTK_THEME_NAME，偏好深色${ICON_THEME_NAME:+，$ICON_THEME_NAME}"
         else
-            warn "  gsettings not found — GNOME apps may ignore the theme"
+            warnL "  gsettings not found — GNOME apps may ignore the theme" "  未找到 gsettings——GNOME 应用可能忽略主题"
         fi
 
         # kitty - the include is what makes matugen's colours apply at all
@@ -1674,22 +1823,22 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         if [[ -f "$KITTY_CFG" ]] && ! cmp -s "$KITTY_CFG" "$SRC/support/look/kitty.conf" && kitty_is_lucids "$KITTY_CFG"; then
             cp "$KITTY_CFG" "$KITTY_CFG.backup-$STAMP"
             cp "$SRC/support/look/kitty.conf" "$KITTY_CFG"
-            say "  kitty.conf -> the current Lucid one (the old copy: kitty.conf.backup-$STAMP)"
+            sayL "  kitty.conf -> the current Lucid one (the old copy: kitty.conf.backup-$STAMP)" "  kitty.conf -> 当前 Lucid 版本（旧副本：kitty.conf.backup-$STAMP）"
         fi
 
         if [[ -f "$HOME/.config/kitty/kitty.conf" ]]; then
             if grep -q "matugen-colors.conf" "$HOME/.config/kitty/kitty.conf"; then
-                say "  ${dim}kitty.conf already includes matugen-colors.conf${r}"
+                sayL "  ${dim}kitty.conf already includes matugen-colors.conf${r}" "  ${dim}kitty.conf 已引入 matugen-colors.conf${r}"
             else
                 cp "$HOME/.config/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf.backup-$STAMP"
                 printf '\n# added by Lucid — colours follow the active theme\ninclude ./matugen-colors.conf\n' \
                     >> "$HOME/.config/kitty/kitty.conf"
-                say "  kitty.conf now includes matugen-colors.conf"
+                sayL "  kitty.conf now includes matugen-colors.conf" "  kitty.conf 现在引入 matugen-colors.conf"
             fi
         else
             mkdir -p "$HOME/.config/kitty"
             cp "$SRC/support/look/kitty.conf" "$HOME/.config/kitty/kitty.conf"
-            say "  kitty.conf -> ~/.config/kitty/kitty.conf"
+            sayL "  kitty.conf -> ~/.config/kitty/kitty.conf" "  kitty.conf -> ~/.config/kitty/kitty.conf"
         fi
 
         # background_opacity follows the Glass slider, out of a file the shell
@@ -1698,16 +1847,16 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         if [[ ! -f "$HOME/.config/kitty/lucid-glass.conf" ]]; then
             printf '# generated by lucid settings\ndynamic_background_opacity yes\nbackground_opacity 1.00\n' \
                 > "$HOME/.config/kitty/lucid-glass.conf"
-            say "  lucid-glass.conf -> ~/.config/kitty/lucid-glass.conf"
+            sayL "  lucid-glass.conf -> ~/.config/kitty/lucid-glass.conf" "  lucid-glass.conf -> ~/.config/kitty/lucid-glass.conf"
         fi
         if grep -q "lucid-glass.conf" "$KITTY_CFG"; then
-            say "  ${dim}kitty.conf already includes lucid-glass.conf${r}"
+            sayL "  ${dim}kitty.conf already includes lucid-glass.conf${r}" "  ${dim}kitty.conf 已引入 lucid-glass.conf${r}"
         else
             [[ $KITTY_EXISTED -eq 1 && ! -f "$KITTY_CFG.backup-$STAMP" ]] \
                 && cp "$KITTY_CFG" "$KITTY_CFG.backup-$STAMP"
             printf '\n# added by Lucid — opacity follows the Glass slider\ninclude ./lucid-glass.conf\n' \
                 >> "$KITTY_CFG"
-            say "  kitty.conf now follows the Glass slider"
+            sayL "  kitty.conf now follows the Glass slider" "  kitty.conf 现在跟随玻璃效果滑块"
         fi
 
         # kitty opens fish rather than the login shell. only wired when fish is
@@ -1715,16 +1864,16 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         # exec, and that reads as "the terminal keybind is broken"
         if command -v fish &>/dev/null; then
             if grep -qE '^[[:space:]]*shell[[:space:]]+' "$KITTY_CFG"; then
-                say "  ${dim}kitty.conf already sets a shell${r}"
+                sayL "  ${dim}kitty.conf already sets a shell${r}" "  ${dim}kitty.conf 已设置 shell${r}"
             else
                 [[ $KITTY_EXISTED -eq 1 && ! -f "$KITTY_CFG.backup-$STAMP" ]] \
                     && cp "$KITTY_CFG" "$KITTY_CFG.backup-$STAMP"
                 printf '\n# added by Lucid\nshell fish\n' >> "$KITTY_CFG"
-                say "  kitty.conf now opens fish"
+                sayL "  kitty.conf now opens fish" "  kitty.conf 现在打开 fish"
             fi
         else
             sed -i '/^# kitty opens fish rather than the login shell$/d; /^shell fish$/d' "$KITTY_CFG"
-            warn "  fish is not installed — kitty will use your login shell"
+            warnL "  fish is not installed — kitty will use your login shell" "  未安装 fish——kitty 将使用你的登录 shell"
         fi
 
         # vscode / vscodium - matugen writes the colour files, but they do
@@ -1733,19 +1882,19 @@ if [[ $WITH_THEMING -eq 1 ]]; then
             local cli=$1 cfg=$2
             command -v "$cli" &>/dev/null || return 0
             if "$cli" --list-extensions 2>/dev/null | grep -i "matugen-theme" >/dev/null; then
-                say "  ${dim}$cli already has the Matugen theme${r}"
+                sayL "  ${dim}$cli already has the Matugen theme${r}" "  ${dim}$cli 已有 Matugen 主题${r}"
             elif "$cli" --install-extension haikalllp.matugen-theme &>/dev/null; then
-                say "  installed the Matugen theme extension for $cli"
+                sayL "  installed the Matugen theme extension for $cli" "  已为 $cli 安装 Matugen 主题扩展"
             else
-                warn "  could not install the Matugen theme for $cli — do it by hand"
+                warnL "  could not install the Matugen theme for $cli — do it by hand" "  无法为 $cli 安装 Matugen 主题——请手动安装"
             fi
 
             mkdir -p "$(dirname "$cfg")"
             if [[ ! -f "$cfg" ]]; then
                 printf '{\n  "workbench.colorTheme": "Matugen"\n}\n' > "$cfg"
-                say "  $cli settings.json -> Matugen theme"
+                sayL "  $cli settings.json -> Matugen theme" "  $cli 的 settings.json -> Matugen 主题"
             elif grep -q '"workbench.colorTheme"' "$cfg"; then
-                say "  ${dim}$cli already sets workbench.colorTheme${r}"
+                sayL "  ${dim}$cli already sets workbench.colorTheme${r}" "  ${dim}$cli 已设置 workbench.colorTheme${r}"
             else
                 cp "$cfg" "$cfg.backup-$STAMP"
                 # settings.json is jsonc - trailing commas are legal there - so
@@ -1753,10 +1902,10 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                 awk 'ins != 1 && /\{/ { print; print "  \"workbench.colorTheme\": \"Matugen\","; ins = 1; next } 1' \
                     "$cfg" > "$cfg.lucid-tmp" && mv "$cfg.lucid-tmp" "$cfg"
                 if grep -q '"workbench.colorTheme"' "$cfg"; then
-                    say "  $cli now uses the Matugen theme"
+                    sayL "  $cli now uses the Matugen theme" "  $cli 现在使用 Matugen 主题"
                 else
                     cp "$cfg.backup-$STAMP" "$cfg"
-                    warn "  couldn't edit $cli settings.json — set the Matugen theme by hand"
+                    warnL "  couldn't edit $cli settings.json — set the Matugen theme by hand" "  无法编辑 $cli 的 settings.json——请手动设置 Matugen 主题"
                 fi
             fi
         }
@@ -1780,7 +1929,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                     # spicetify reads the prefs file spotify writes on its first
                     # start, and patches nothing before it: a spotify installed a
                     # minute ago has none yet
-                    say "  ${dim}spotify takes Lucid's theme after its first start: open it once, close it, then${r}"
+                    sayL "  ${dim}spotify takes Lucid's theme after its first start: open it once, close it, then${r}" "  ${dim}Spotify 首次启动后才能应用 Lucid 主题：打开一次，关闭，然后运行${r}"
                     if [[ -w "$spice_app/Apps" ]]; then
                         say "  ${dim}  spicetify backup apply${r}"
                     else
@@ -1788,23 +1937,23 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                     fi
                 elif [[ -n "$spice_app" && -d "$spice_app/Apps" ]]; then
                     if [[ ! -w "$spice_app/Apps" ]] \
-                        && ask "  Let Spicetify theme Spotify? (makes you the owner of $spice_app/Apps, needs sudo)"; then
-                        sudo chown -R "$USER" "$spice_app/Apps" || warn "  could not take $spice_app/Apps"
+                        && askL "  Let Spicetify theme Spotify? (makes you the owner of $spice_app/Apps, needs sudo)" "  要让 Spicetify 为 Spotify 应用主题吗？（会让你成为 $spice_app/Apps 的所有者，需要 sudo）"; then
+                        sudo chown -R "$USER" "$spice_app/Apps" || warnL "  could not take $spice_app/Apps" "  无法取得 $spice_app/Apps"
                     fi
                     if [[ -w "$spice_app/Apps" ]]; then
                         # a patched Spotify takes the theme with apply; a
                         # stock one needs its backup made first
                         if spicetify -q -n apply &>/dev/null || spicetify -q -n backup apply &>/dev/null; then
-                            say "  spotify -> Lucid's theme (it shows once Spotify restarts)"
+                            sayL "  spotify -> Lucid's theme (it shows once Spotify restarts)" "  Spotify -> Lucid 主题（Spotify 重启后显示）"
                         else
-                            warn "  spicetify could not patch Spotify; run: spicetify backup apply"
+                            warnL "  spicetify could not patch Spotify; run: spicetify backup apply" "  Spicetify 无法修补 Spotify；请运行：spicetify backup apply"
                         fi
                     else
-                        warn "  Spotify's folder isn't yours, so it keeps its own look; for Lucid's: sudo chown -R \$USER $spice_app/Apps && spicetify backup apply"
+                        warnL "  Spotify's folder isn't yours, so it keeps its own look; for Lucid's: sudo chown -R \$USER $spice_app/Apps && spicetify backup apply" "  Spotify 的目录不归你所有，因此会保留原样；若要使用 Lucid 主题：sudo chown -R \$USER $spice_app/Apps && spicetify backup apply"
                     fi
                 fi
             else
-                say "  ${dim}spicetify uses $spice_theme; Lucid's: spicetify config current_theme Lucid color_scheme lucid && spicetify apply${r}"
+                sayL "  ${dim}spicetify uses $spice_theme; Lucid's: spicetify config current_theme Lucid color_scheme lucid && spicetify apply${r}" "  ${dim}Spicetify 使用 $spice_theme；Lucid 主题：spicetify config current_theme Lucid color_scheme lucid && spicetify apply${r}"
             fi
         fi
 
@@ -1829,7 +1978,7 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                     "--ozone-platform=wayland" >> "$spotify_flags"
                 spotify_added+=(wayland)
             fi
-            (( ${#spotify_added[@]} )) && say "  spotify flags   -> $spotify_flags (${spotify_added[*]})"
+            (( ${#spotify_added[@]} )) && sayL "  spotify flags   -> $spotify_flags (${spotify_added[*]})" "  Spotify 参数    -> $spotify_flags（${spotify_added[*]}）"
         fi
 
         # starship - the prompt shape ships here; sync-starship.sh rewrites
@@ -1842,32 +1991,32 @@ if [[ $WITH_THEMING -eq 1 ]]; then
         STARSHIP_OLD_SHAPES="45f0cc0634e505763613a1c4b8bbdbc5 fc6cc84e525ac275570158a41d7dfc66"
         if [[ ! -f "$STARSHIP_CFG" ]]; then
             cp "$SRC/support/look/starship.toml" "$STARSHIP_CFG"
-            say "  starship.toml -> ~/.config/starship.toml"
+            sayL "  starship.toml -> ~/.config/starship.toml" "  starship.toml -> ~/.config/starship.toml"
         elif grep -q '^\[palettes.colors\]' "$STARSHIP_CFG"; then
             shape=$(starship_shape "$STARSHIP_CFG")
             if [[ $shape == "$(starship_shape "$SRC/support/look/starship.toml")" ]]; then
                 # its colours are whatever the current theme painted, so
                 # re-copying would only reset them to the seed
-                say "  ${dim}keeping your starship.toml (already the Lucid prompt)${r}"
+                sayL "  ${dim}keeping your starship.toml (already the Lucid prompt)${r}" "  ${dim}保留你的 starship.toml（已是 Lucid 提示符）${r}"
             elif [[ " $STARSHIP_OLD_SHAPES " == *" $shape "* ]]; then
                 # an earlier release's prompt, untouched: the new one goes in
                 # and takes the current theme's colours straight away
                 cp "$STARSHIP_CFG" "$STARSHIP_CFG.backup-$STAMP"
                 cp "$SRC/support/look/starship.toml" "$STARSHIP_CFG"
                 [[ -x "$LUCID_DIR/sync-starship.sh" ]] && "$LUCID_DIR/sync-starship.sh" &>/dev/null || true
-                say "  starship.toml -> the new Lucid prompt (the old one: starship.toml.backup-$STAMP)"
+                sayL "  starship.toml -> the new Lucid prompt (the old one: starship.toml.backup-$STAMP)" "  starship.toml -> 新的 Lucid 提示符（旧版本：starship.toml.backup-$STAMP）"
             else
                 # a Lucid prompt someone has made their own
-                say "  ${dim}keeping your starship.toml; the new Lucid prompt is support/look/starship.toml${r}"
+                sayL "  ${dim}keeping your starship.toml; the new Lucid prompt is support/look/starship.toml${r}" "  ${dim}保留你的 starship.toml；新的 Lucid 提示符在 support/look/starship.toml${r}"
             fi
         else
             cp "$STARSHIP_CFG" "$STARSHIP_CFG.backup-$STAMP"
             cp "$SRC/support/look/starship.toml" "$STARSHIP_CFG"
-            say "  your starship.toml -> starship.toml.backup-$STAMP"
-            say "  starship.toml -> ~/.config/starship.toml"
+            sayL "  your starship.toml -> starship.toml.backup-$STAMP" "  你的 starship.toml -> starship.toml.backup-$STAMP"
+            sayL "  starship.toml -> ~/.config/starship.toml" "  starship.toml -> ~/.config/starship.toml"
         fi
         command -v starship &>/dev/null \
-            || warn "  starship is not installed — the prompt config is in place but unused"
+            || warnL "  starship is not installed — the prompt config is in place but unused" "  未安装 starship——提示符配置已就位但未启用"
 
         # the config does nothing until the shell actually calls starship, and
         # the init line differs per shell. only ever appended, never rewritten.
@@ -1880,15 +2029,15 @@ if [[ $WITH_THEMING -eq 1 ]]; then
                 [[ "$shname" == "$LOGIN_SH" || $always -eq 1 ]] || return 0
                 mkdir -p "$(dirname "$rc")"
                 printf '# added by Lucid\n%s\n' "$line" > "$rc"
-                say "  created $(basename "$rc") to start starship"
+                sayL "  created $(basename "$rc") to start starship" "  已创建 $(basename "$rc") 以启动 starship"
                 return 0
             fi
             if grep -F 'starship init' "$rc" >/dev/null; then
-                say "  ${dim}$(basename "$rc") already starts starship${r}"
+                sayL "  ${dim}$(basename "$rc") already starts starship${r}" "  ${dim}$(basename "$rc") 已启动 starship${r}"
             else
                 cp "$rc" "$rc.backup-$STAMP"
                 printf '\n# added by Lucid\n%s\n' "$line" >> "$rc"
-                say "  $(basename "$rc") now starts starship"
+                sayL "  $(basename "$rc") now starts starship" "  $(basename "$rc") 现在启动 starship"
             fi
         }
         starship_init "$HOME/.bashrc"                  'eval "$(starship init bash)"'   bash
@@ -1908,17 +2057,17 @@ TRAPWINCH() { zle && { zle reset-prompt; zle -R } }'    zsh
         if [[ -f "$HOME/.config/fish/functions/fish_greeting.fish" ]] \
            || grep -qE '^SETUVAR fish_greeting:' "$HOME/.config/fish/fish_variables" 2>/dev/null \
            || grep -qE '^[[:space:]]*(set[[:space:]]+(-{1,2}[[:alpha:]]+[[:space:]]+)*fish_greeting([[:space:]]|$)|function[[:space:]]+fish_greeting)' "$FISH_CFG" 2>/dev/null; then
-            say "  ${dim}fish already has its greeting set${r}"
+            sayL "  ${dim}fish already has its greeting set${r}" "  ${dim}fish 已设置问候语${r}"
         elif [[ -f "$FISH_CFG" ]]; then
             [[ -f "$FISH_CFG.backup-$STAMP" ]] || cp "$FISH_CFG" "$FISH_CFG.backup-$STAMP"
             printf '\n# added by Lucid: no greeting when a terminal opens\nset -g fish_greeting\n' >> "$FISH_CFG"
-            say "  fish no longer greets every new terminal"
+            sayL "  fish no longer greets every new terminal" "  fish 不再为每个新终端显示问候语"
         fi
 
         # the prompt and kitty.conf are drawn with nerd font glyphs; without
         # the font every segment renders as a replacement box
         fc-list 2>/dev/null | grep -i 'JetBrainsMono Nerd Font' >/dev/null \
-            || warn "  JetBrainsMono Nerd Font is missing — the prompt will show boxes"
+            || warnL "  JetBrainsMono Nerd Font is missing — the prompt will show boxes" "  缺少 JetBrainsMono Nerd Font——提示符将显示方框"
 
         # fastfetch - its keys, title and logo are ANSI 32 (color2), which
         # every Lucid theme paints the primary, so it follows the theme. a
@@ -1927,17 +2076,17 @@ TRAPWINCH() { zle && { zle reset-prompt; zle -R } }'    zsh
         if [[ ! -f "$FASTFETCH_CFG" ]]; then
             mkdir -p "$(dirname "$FASTFETCH_CFG")"
             cp "$SRC/support/look/fastfetch.jsonc" "$FASTFETCH_CFG"
-            say "  fastfetch config -> ~/.config/fastfetch/config.jsonc"
+            sayL "  fastfetch config -> ~/.config/fastfetch/config.jsonc" "  fastfetch 配置 -> ~/.config/fastfetch/config.jsonc"
         elif cmp -s "$FASTFETCH_CFG" "$SRC/support/look/fastfetch.jsonc"; then
-            say "  ${dim}fastfetch config is already Lucid's${r}"
+            sayL "  ${dim}fastfetch config is already Lucid's${r}" "  ${dim}fastfetch 配置已是 Lucid 的${r}"
         else
-            say "  ${dim}keeping your fastfetch config; Lucid's is support/look/fastfetch.jsonc${r}"
+            sayL "  ${dim}keeping your fastfetch config; Lucid's is support/look/fastfetch.jsonc${r}" "  ${dim}保留你的 fastfetch 配置；Lucid 的在 support/look/fastfetch.jsonc${r}"
         fi
 
         # hyprland blur - skipped when the lua config went in above, since its
         # decorations module already carries the same blur
         if [[ $HYPR_LUA_INSTALLED -eq 1 ]]; then
-            say "  ${dim}blur comes from modules/decorations.lua${r}"
+            sayL "  ${dim}blur comes from modules/decorations.lua${r}" "  ${dim}模糊效果来自 modules/decorations.lua${r}"
         elif [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
             add_hypr_module lucid-look "$SRC/support/look/lucid-look.lua"
             # per-app glass rides along: Settings > Glass writes lucid-glass.lua
@@ -1950,16 +2099,16 @@ TRAPWINCH() { zle && { zle reset-prompt; zle -R } }'    zsh
         elif [[ -f "$HYPR_DIR/hyprland.conf" ]]; then
             cp "$SRC/support/look/lucid-look.conf" "$HYPR_DIR/lucid-look.conf"
             if grep -q "lucid-look.conf" "$HYPR_DIR/hyprland.conf"; then
-                say "  ${dim}hyprland.conf already sources lucid-look.conf${r}"
+                sayL "  ${dim}hyprland.conf already sources lucid-look.conf${r}" "  ${dim}hyprland.conf 已引入 lucid-look.conf${r}"
             else
                 cp "$HYPR_DIR/hyprland.conf" "$HYPR_DIR/hyprland.conf.backup-$STAMP"
                 printf '\nsource = ~/.config/hypr/lucid-look.conf\n' >> "$HYPR_DIR/hyprland.conf"
-                say "  hyprland.conf now sources lucid-look.conf"
+                sayL "  hyprland.conf now sources lucid-look.conf" "  hyprland.conf 现在引入 lucid-look.conf"
             fi
         else
             mkdir -p "$HYPR_DIR"
             cp "$SRC/support/look/lucid-look.conf" "$HYPR_DIR/lucid-look.conf"
-            warn "  no hyprland config found — source lucid-look.conf yourself"
+            warnL "  no hyprland config found — source lucid-look.conf yourself" "  未找到 Hyprland 配置——请自行引入 lucid-look.conf"
         fi
     fi
 
@@ -1967,11 +2116,11 @@ TRAPWINCH() { zle && { zle reset-prompt; zle -R } }'    zsh
     [[ -f "$HOME/.cache/current_theme" ]] || printf 'matugen' > "$HOME/.cache/current_theme"
     if [[ ! -s "$HOME/.cache/quickshell/matugen.json" ]]; then
         cp "$SRC/support/lucid/themes/nord/quickshell.json" "$HOME/.cache/quickshell/matugen.json"
-        say "  seeded a starter palette (nord) — pick a theme in Settings to change it"
+        sayL "  seeded a starter palette (nord) — pick a theme in Settings to change it" "  已写入初始调色板（Nord）——可在设置中选择主题进行更改"
     fi
 else
-    step "Skipping the theming layer (--no-theming)"
-    say "  the theme picker and wallpaper strip will not work until it is installed"
+    stepL "Skipping the theming layer (--no-theming)" "跳过主题层（--no-theming）"
+    sayL "  the theme picker and wallpaper strip will not work until it is installed" "  在安装主题层之前，主题选择器和壁纸条将无法使用"
 fi
 
 # -------------------------------------------------------------- wallpapers
@@ -1980,7 +2129,7 @@ fi
 # ~/Pictures/wallpapers/<theme>. yours are never overwritten or removed
 PICTURES_DIR="$HOME/Pictures/wallpapers"
 if [[ $WITH_WALLPAPERS -eq 1 && -d "$SRC/wallpapers" ]]; then
-    step "Installing the wallpapers"
+    stepL "Installing the wallpapers" "正在安装壁纸"
 
     WALL_NEW=0
     WALL_KEPT=0
@@ -2009,17 +2158,17 @@ if [[ $WITH_WALLPAPERS -eq 1 && -d "$SRC/wallpapers" ]]; then
         done
     done
 
-    say "  $WALL_NEW wallpapers -> $PICTURES_DIR"
-    [[ $WALL_KEPT -gt 0 ]] && say "  ${dim}$WALL_KEPT were already there, left as they are${r}"
-    say "  ${dim}the strip shows the folder for the theme you are on; SUPER+B opens it${r}"
+    sayL "  $WALL_NEW wallpapers -> $PICTURES_DIR" "  $WALL_NEW 张壁纸 -> $PICTURES_DIR"
+    [[ $WALL_KEPT -gt 0 ]] && sayL "  ${dim}$WALL_KEPT were already there, left as they are${r}" "  ${dim}$WALL_KEPT 张已经存在，保持原样${r}"
+    sayL "  ${dim}the strip shows the folder for the theme you are on; SUPER+B opens it${r}" "  ${dim}壁纸条显示当前主题的文件夹；按 SUPER+B 打开${r}"
 elif [[ $WITH_WALLPAPERS -eq 0 ]]; then
-    step "Skipping the wallpapers (--no-wallpapers)"
-    say "  ${dim}$PICTURES_DIR is left alone; the strip shows whatever is in it${r}"
+    stepL "Skipping the wallpapers (--no-wallpapers)" "跳过壁纸（--no-wallpapers）"
+    sayL "  ${dim}$PICTURES_DIR is left alone; the strip shows whatever is in it${r}" "  ${dim}$PICTURES_DIR 保持不变；壁纸条显示其中的内容${r}"
 fi
 
 # ---------------------------------------------------------------------- done
 
-step "Done"
+stepL "Done" "完成"
 
 # a running instance is still on the old files, so offer the restart that
 # actually puts the new version on screen.
@@ -2030,7 +2179,7 @@ step "Done"
 # producer's SIGPIPE as "not running". the in-shell updater (LUCID_UPDATER)
 # asks about the restart itself, once the install has finished
 if [[ -z "${LUCID_UPDATER:-}" ]] && qs list 2>/dev/null | grep -F "Config path: $SHELL_DIR/shell.qml" >/dev/null; then
-    if ask "  Lucid is running on the old files. Restart it now?"; then
+    if askL "  Lucid is running on the old files. Restart it now?" "  Lucid 正在使用旧文件运行。现在重启吗？"; then
         qs kill -p "$SHELL_DIR" 2>/dev/null || true
         sleep 1
         # through the launcher, as autostart does, so the new instance gets
@@ -2040,11 +2189,21 @@ if [[ -z "${LUCID_UPDATER:-}" ]] && qs list 2>/dev/null | grep -F "Config path: 
         else
             (setsid qs -d >/dev/null 2>&1 &) || true
         fi
-        say "  restarted"
+        sayL "  restarted" "  已重启"
     fi
 fi
 
-cat <<EOF
+if [[ $UI_ZH -eq 1 ]]; then
+    cat <<EOF
+
+  ${b}Lucid $VERSION${r} 已安装。
+
+  启动：      ${b}qs${r}
+  设置：      ${b}qs ipc call -- settings open${r}
+
+EOF
+else
+    cat <<EOF
 
   ${b}Lucid $VERSION${r} is installed.
 
@@ -2052,9 +2211,35 @@ cat <<EOF
   Settings:      ${b}qs ipc call -- settings open${r}
 
 EOF
+fi
 
 if [[ $HYPR_LUA_INSTALLED -eq 1 ]]; then
-    cat <<EOF
+    if [[ $UI_ZH -eq 1 ]]; then
+        cat <<EOF
+  Hyprland 已配置好：modules/binds.lua 提供按键绑定，窗口和图层规则已就位，
+  modules/autostart.lua 会在登录时启动界面。
+
+    SUPER            启动器          SUPER+W      工作区
+    SUPER+S          设置            SUPER+T      主题选择器
+    SUPER+period     表情            SUPER+B      壁纸
+    SUPER+P          命令            SUPER+E      文件
+    SUPER+C          关闭窗口        SUPER+V      浮动
+    SUPER+D / Print  截图            F10          锁定
+    SUPER+R          重载 Hypr       F9           终端
+    SUPER+Escape     会话            CTRL+ALT+TAB 切换窗口
+
+  特殊工作区会滑到你当前内容之上；同样的按键可将其隐藏：
+
+    SUPER+SHIFT+S    暂存区          SUPER+ALT+S  收起窗口
+    SUPER+SHIFT+M    音乐            SUPER+SHIFT+D 通讯
+    SUPER+SHIFT+R    待办            CTRL+SHIFT+ESC 系统监视器
+
+  ${b}新的按键绑定尚未生效${r}——请运行 ${b}hyprctl reload${r}，或注销后
+  重新登录，以同时启用自启动。
+
+EOF
+    else
+        cat <<EOF
   Hyprland is configured: modules/binds.lua carries the binds, the window
   and layer rules are in place, and modules/autostart.lua starts the shell
   on login.
@@ -2078,8 +2263,26 @@ if [[ $HYPR_LUA_INSTALLED -eq 1 ]]; then
   and back in to pick up the autostart too.
 
 EOF
+    fi
 else
-    cat <<EOF
+    if [[ $UI_ZH -eq 1 ]]; then
+        cat <<EOF
+  自启动：      将 ${b}exec-once = qs${r} 加入你的 Hyprland 配置
+
+  建议的 Hyprland 绑定：
+
+    bind = SUPER, SPACE,  exec, qs ipc call -- launcher toggle
+    bind = SUPER, E,      exec, qs ipc call -- moji toggle
+    bind = SUPER, L,      exec, qs ipc call -- lock lock
+    bind = SUPER, S,      exec, qs ipc call -- snap toggle
+    bind = SUPER, comma,  exec, qs ipc call -- settings open
+
+  保留双横线：只要调用带参数，就必须使用双横线。
+  或运行 ${b}./install.sh --with-hypr${r} 直接采用 Lucid 的整套配置。
+
+EOF
+    else
+        cat <<EOF
   Autostart:     add ${b}exec-once = qs${r} to your Hyprland config
 
   Suggested Hyprland binds:
@@ -2094,6 +2297,7 @@ else
   Or run ${b}./install.sh --with-hypr${r} to take Lucid's config wholesale.
 
 EOF
+    fi
     # the installer window says the same thing on its last page
     [[ -z "${LUCID_UPDATER:-}" ]] || printf '@@lucid:hypr-kept\n'
 fi
@@ -2102,19 +2306,19 @@ fi
 if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     HERE=${XDG_CURRENT_DESKTOP:-}
     if [[ -n "$HERE" ]]; then
-        say "  ${b}You are on ${HERE##*:} right now, and Lucid runs on Hyprland.${r}"
-        say "  Log out and choose Hyprland on the login screen."
+        sayL "  ${b}You are on ${HERE##*:} right now, and Lucid runs on Hyprland.${r}" "  ${b}你当前在 ${HERE##*:} 上，而 Lucid 运行于 Hyprland。${r}"
+        sayL "  Log out and choose Hyprland on the login screen." "  请注销并在登录界面选择 Hyprland。"
     else
-        say "  ${b}Lucid runs on Hyprland.${r} Start it with ${b}start-hyprland${r}, or"
-        say "  choose Hyprland on your login screen."
+        sayL "  ${b}Lucid runs on Hyprland.${r} Start it with ${b}start-hyprland${r}, or" "  ${b}Lucid 运行于 Hyprland。${r}用 ${b}start-hyprland${r} 启动，或"
+        sayL "  choose Hyprland on your login screen." "  在登录界面选择 Hyprland。"
     fi
-    [[ $HYPR_LUA_INSTALLED -eq 1 ]] || say "  Add the autostart line above to your config first."
-    [[ -z "$HERE" ]] || say "  ${HERE##*:} stays on that list to go back to."
-    say "  ./uninstall.sh takes Lucid out again."
+    [[ $HYPR_LUA_INSTALLED -eq 1 ]] || sayL "  Add the autostart line above to your config first." "  请先将上面的自启动行加入你的配置。"
+    [[ -z "$HERE" ]] || sayL "  ${HERE##*:} stays on that list to go back to." "  ${HERE##*:} 会留在该列表中，可随时切回。"
+    sayL "  ./uninstall.sh takes Lucid out again." "  ./uninstall.sh 可将 Lucid 卸载。"
     say ""
 fi
 
 if [[ $DEPS_OK -eq 0 ]]; then
-    warn "some dependencies are missing — the shell is installed, but the"
-    warn "features they back will not work until you install them."
+    warnL "some dependencies are missing — the shell is installed, but the" "部分依赖缺失——界面已安装，但"
+    warnL "features they back will not work until you install them." "在安装这些依赖之前，相关功能将无法使用。"
 fi

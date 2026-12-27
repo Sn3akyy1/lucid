@@ -367,7 +367,7 @@ BarPill {
                             weight: 600
                             color: Theme.alpha(root.timeInk, 0.7)
                             // the locale's own meridiem ("PM", "P.M.", "午後")
-                            text: root.now.toLocaleTimeString(I18n.locale, I18n.tr("AP"))
+                            text: root.now.toLocaleTimeString(I18n.locale, "AP") // i18n-skip: Qt meridiem token
                         }
 
                     }

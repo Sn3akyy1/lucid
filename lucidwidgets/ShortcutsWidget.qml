@@ -81,7 +81,9 @@ WidgetBody {
             anchors.fill: parent
             source: glyph.source
             visible: glyph.source !== ""
-            asynchronous: true
+            // never off the main thread: an icon theme source loaded
+            // asynchronously takes the whole shell down
+            asynchronous: false
         }
 
         LText {

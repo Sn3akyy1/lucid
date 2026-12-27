@@ -89,55 +89,59 @@ Region {
 
         return reg.mod.overlayRects;
     }
-    readonly property var op0: reg.oparts.length > 0 ? reg.oparts[0] : null
-    readonly property var op1: reg.oparts.length > 1 ? reg.oparts[1] : null
-    readonly property real o0x: reg.op0 ? reg.mod.x + reg.op0.x : 0
-    // the overlay layer counter-turns over the whole window height, so on the
-    // bottom edge its own coordinates already are the window's
-    readonly property real o0y: reg.op0 ? (reg.mirrored ? reg.op0.y : reg.mod.y + reg.op0.y) : 0
-    readonly property real o1x: reg.op1 ? reg.mod.x + reg.op1.x : 0
-    readonly property real o1y: reg.op1 ? (reg.mirrored ? reg.op1.y : reg.mod.y + reg.op1.y) : 0
 
+    function opart(i) {
+        return i < reg.oparts.length ? reg.oparts[i] : null;
+    }
+
+    // full-width single item, for modules that don't split their overlay
     Region {
         item: (reg.mod && reg.mod.overlayOpen && reg.mod.overlayRects === undefined) ? reg.mod.overlayItem : null
         radius: Theme.radiusSm
     }
 
-    Region {
-        x: reg.op0 ? reg.lo(reg.o0x + reg.inset) : 0
-        y: reg.op0 ? reg.lo(reg.o0y + reg.inset) : 0
-        width: reg.op0 ? Math.max(0, reg.hi(reg.o0x + reg.op0.w - reg.inset) - reg.lo(reg.o0x + reg.inset)) : 0
-        height: reg.op0 ? Math.max(0, reg.hi(reg.o0y + reg.op0.h - reg.inset) - reg.lo(reg.o0y + reg.inset)) : 0
-        radius: reg.op0 ? Math.max(0, reg.op0.r - reg.inset) : 0
+    // the parts: a fixed pool, since a region can't be bound to a list. six
+    // covers the notification stack: five cards plus the overflow pill
+    OverlayPartRegion {
+        mod: reg.mod
+        blur: reg.blur
+        mirrored: reg.mirrored
+        rect: reg.opart(0)
     }
 
-    Region {
-        x: reg.op0 ? reg.lo(reg.o0x + reg.op0.r) : 0
-        y: reg.op0 ? reg.lo(reg.o0y) : 0
-        width: (reg.blur && reg.op0) ? Math.max(0, reg.hi(reg.o0x + reg.op0.w - reg.op0.r) - reg.lo(reg.o0x + reg.op0.r)) : 0
-        height: reg.op0 ? Math.max(0, reg.hi(reg.o0y + reg.op0.h) - reg.lo(reg.o0y)) : 0
+    OverlayPartRegion {
+        mod: reg.mod
+        blur: reg.blur
+        mirrored: reg.mirrored
+        rect: reg.opart(1)
     }
 
-    Region {
-        x: reg.op0 ? reg.lo(reg.o0x) : 0
-        y: reg.op0 ? reg.lo(reg.o0y + reg.op0.r) : 0
-        width: (reg.blur && reg.op0) ? Math.max(0, reg.hi(reg.o0x + reg.op0.w) - reg.lo(reg.o0x)) : 0
-        height: reg.op0 ? Math.max(0, reg.hi(reg.o0y + reg.op0.h - reg.op0.r) - reg.lo(reg.o0y + reg.op0.r)) : 0
+    OverlayPartRegion {
+        mod: reg.mod
+        blur: reg.blur
+        mirrored: reg.mirrored
+        rect: reg.opart(2)
     }
 
-    Region {
-        x: reg.op1 ? reg.lo(reg.o1x + reg.inset) : 0
-        y: reg.op1 ? reg.lo(reg.o1y + reg.inset) : 0
-        width: reg.op1 ? Math.max(0, reg.hi(reg.o1x + reg.op1.w - reg.inset) - reg.lo(reg.o1x + reg.inset)) : 0
-        height: reg.op1 ? Math.max(0, reg.hi(reg.o1y + reg.op1.h - reg.inset) - reg.lo(reg.o1y + reg.inset)) : 0
-        radius: reg.op1 ? Math.max(0, reg.op1.r - reg.inset) : 0
+    OverlayPartRegion {
+        mod: reg.mod
+        blur: reg.blur
+        mirrored: reg.mirrored
+        rect: reg.opart(3)
     }
 
-    Region {
-        x: reg.op1 ? reg.lo(reg.o1x + reg.op1.r) : 0
-        y: reg.op1 ? reg.lo(reg.o1y) : 0
-        width: (reg.blur && reg.op1) ? Math.max(0, reg.hi(reg.o1x + reg.op1.w - reg.op1.r) - reg.lo(reg.o1x + reg.op1.r)) : 0
-        height: reg.op1 ? Math.max(0, reg.hi(reg.o1y + reg.op1.h) - reg.lo(reg.o1y)) : 0
+    OverlayPartRegion {
+        mod: reg.mod
+        blur: reg.blur
+        mirrored: reg.mirrored
+        rect: reg.opart(4)
+    }
+
+    OverlayPartRegion {
+        mod: reg.mod
+        blur: reg.blur
+        mirrored: reg.mirrored
+        rect: reg.opart(5)
     }
 
     readonly property var pop: (reg.mod && reg.mod.popupOpen) ? reg.mod.popupItem : null

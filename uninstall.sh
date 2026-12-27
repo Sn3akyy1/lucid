@@ -72,6 +72,14 @@ fi
 if [[ -d "$LUCID_DIR" ]] && ask "Remove the theming layer at $LUCID_DIR?"; then
     rm -rf "$LUCID_DIR"
     [[ -f "$WALL_SCRIPT" ]] && rm -f "$WALL_SCRIPT"
+    CHROME_WRAPPER="$HOME/.local/bin/google-chrome-stable"
+    if [[ -L "$CHROME_WRAPPER" && "$(readlink "$CHROME_WRAPPER")" == "$LUCID_DIR/chrome-launch.sh" ]]; then
+        rm -f "$CHROME_WRAPPER"
+    fi
+    CHROME_ENTRY="${XDG_DATA_HOME:-$HOME/.local/share}/applications/google-chrome.desktop"
+    if [[ -f "$CHROME_ENTRY" ]] && grep -qs "chrome-launch.sh" "$CHROME_ENTRY"; then
+        rm -f "$CHROME_ENTRY"
+    fi
     echo "  removed"
 fi
 

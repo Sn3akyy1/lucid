@@ -110,6 +110,7 @@ Item {
         anchors.fill: parent
         visible: block.carded
         radius: Theme.shapeLgInc
+        antialiasing: true
         color: Theme.withBlur(Theme.surfaceHigh)
     }
 

@@ -245,9 +245,9 @@ BarPill {
         const h = Math.floor((root.uptimeSecs % 86400) / 3600);
         const m = Math.floor((root.uptimeSecs % 3600) / 60);
         if (d > 0)
-            return "up " + d + "d " + h + "h";
+            return I18n.tr("up %1d %2h", d, h);
 
-        return h > 0 ? "up " + h + "h " + m + "m" : "up " + m + "m";
+        return h > 0 ? I18n.tr("up %1h %2m", h, m) : I18n.tr("up %1m", m);
     }
 
     function pushSample(historyArr, v, max) {
@@ -1213,7 +1213,7 @@ BarPill {
     function tileLabel(key) {
         switch (key) {
         case "wifi":
-            return wifiPanel.primaryIsEthernet ? I18n.tr("Ethernet") : "Wi-Fi";
+            return wifiPanel.primaryIsEthernet ? I18n.tr("Ethernet") : I18n.tr("Wi-Fi");
         case "location":
             return Prefs.gpsEnabled && Loc.busy ? I18n.tr("Locating") : I18n.tr("Location");
         case "record":
@@ -1877,6 +1877,7 @@ BarPill {
                 width: kbText.implicitWidth + Theme.barDp(10)
                 height: Theme.barDp(20)
                 radius: height / 2
+                antialiasing: true
                 color: kbArea.containsMouse ? Theme.alpha(Theme.text, 0.1) : "transparent"
 
                 LText {
@@ -2041,7 +2042,7 @@ BarPill {
                         LText {
                             role: "titleMedium"
                             weight: 600
-                            text: Qt.formatDate(root.nowDate, I18n.tr("dddd, d MMMM"))
+                            text: root.nowDate.toLocaleDateString(I18n.locale, I18n.tr("dddd, d MMMM"))
                         }
 
                         LText {
@@ -2662,6 +2663,7 @@ BarPill {
                 width: Theme.dp(32)
                 height: Theme.dp(32)
                 radius: Theme.dp(16)
+                antialiasing: true
                 color: root.volMuted ? Theme.errorContainer : (tipMute.hovered ? Theme.alpha(Theme.text, Theme.stateHover) : "transparent")
 
                 Icon {

@@ -28,13 +28,19 @@ import urllib.request
 from collections import deque
 
 # csi, osc, charset picks and keypad modes, then any stray control but \t \n \r
+# installer output shown in the window follows the same system language
+def L(en, zh):
+    code = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    return zh if code.split(".")[0].split("@")[0].lower().startswith("zh") else en
+
+
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>78]|[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f]")
-PASSWORD = re.compile(r"(?i)(password|passphrase)[^\n]{0,80}:\s*$")
+PASSWORD = re.compile(r"(?i)(password|passphrase|密码)[^\n]{0,80}[:：]\s*$")
 YESNO = re.compile(r"[\[(]\s*([Yy])\s*/\s*([Nn])\s*[\])]\s*[:?]?\s*$")
-TEXTISH = re.compile(r"[:?>]\s*$")
+TEXTISH = re.compile(r"[:?>：？]\s*$")
 # the shell asks about the restart itself; older installers still ask too
-RESTART = re.compile(r"Restart it now\?")
-STEP = re.compile(r'^\s*step "([^"$]+)"', re.M)
+RESTART = re.compile(r"Restart it now\?|现在重启")
+STEP = re.compile(r'^\s*stepL?\s+"([^"$]+)"(?:\s+"([^"$]+)")?', re.M)
 
 # the pty's first job: sudo once, keep it warm, then wait for the unpacked tree
 WRAPPER = r"""
@@ -217,7 +223,7 @@ class Runner:
             self.sent_src = True
             if self.result.get("ok"):
                 self.set_progress(0.16)
-                self.phase_to("install", "Installing")
+                self.phase_to("install", L("Installing", "正在安装"))
                 self.send(self.src + "\n")
             else:
                 self.stop()
@@ -291,9 +297,9 @@ class Runner:
             try:
                 self.prepare(os.path.abspath(self.a.src))
             except Exception as e:
-                self.result = {"ok": False, "reason": "unpack", "text": "This folder has no usable installer: " + str(e)}
+                self.result = {"ok": False, "reason": "unpack", "text": L("This folder has no usable installer: ", "此文件夹没有可用的安装程序：") + str(e)}
             return
-        self.phase_to("download", "Downloading " + self.a.label, known=False)
+        self.phase_to("download", L("Downloading ", "正在下载 ") + self.a.label, known=False)
         self.worker = threading.Thread(target=self.fetch, daemon=True)
         self.worker.start()
 
@@ -326,11 +332,11 @@ class Runner:
             self.result = {"ok": False, "reason": "cancelled"}
             return
         except Exception as e:
-            self.result = {"ok": False, "reason": "download", "text": "The download failed: " + str(e)}
+            self.result = {"ok": False, "reason": "download", "text": L("The download failed: ", "下载失败：") + str(e)}
             return
         try:
             self.set_progress(0.12)
-            self.phase_to("unpack", "Unpacking")
+            self.phase_to("unpack", L("Unpacking", "正在解包"))
             if os.path.isdir(dest):
                 shutil.rmtree(dest)
             os.makedirs(dest)
@@ -352,7 +358,7 @@ class Runner:
         except InterruptedError:
             self.result = {"ok": False, "reason": "cancelled"}
         except Exception as e:
-            self.result = {"ok": False, "reason": "unpack", "text": "The download could not be unpacked: " + str(e)}
+            self.result = {"ok": False, "reason": "unpack", "text": L("The download could not be unpacked: ", "下载内容无法解包：") + str(e)}
 
     # the tree the wrapper is handed: its steps give the bar its stages
     def prepare(self, src):
@@ -360,9 +366,10 @@ class Runner:
             if not os.path.isfile(os.path.join(src, need)):
                 raise ValueError("there is no " + need)
         with open(os.path.join(src, "install.sh"), encoding="utf-8", errors="replace") as f:
-            titles = STEP.findall(f.read())
-        self.steps = set(titles)
-        self.step_of = len([t for t in titles if not t.startswith("Skipping")])
+            found = STEP.findall(f.read())
+        # both the English and the Chinese title: the installer prints one of them
+        self.steps = {name for pair in found for name in pair if name}
+        self.step_of = len([en for en, _ in found if not en.startswith("Skipping")])
         version = ""
         vf = os.path.join(src, "VERSION")
         if os.path.isfile(vf):
@@ -378,7 +385,7 @@ class Runner:
         if self.cancelled:
             return
         self.cancelled = True
-        self.ev.emit("phase", phase="stopping", text="Stopping", p=self.progress, known=False)
+        self.ev.emit("phase", phase="stopping", text=L("Stopping", "正在停止"), p=self.progress, known=False)
         self.stop()
 
     def stop(self):
@@ -427,22 +434,22 @@ class Runner:
         errs = [l for l in last if re.search(r"(?i)\berror\b|failed|not found", l)]
         out = {"code": code, "backup": self.backup, "version": self.version, "hyprKept": self.hypr_kept}
         if self.cancelled:
-            out.update(ok=False, reason="cancelled", text="The install was stopped." if self.a.src else "The update was stopped.")
+            out.update(ok=False, reason="cancelled", text=L("The install was stopped.", "安装已停止。") if self.a.src else L("The update was stopped.", "更新已停止。"))
         elif self.result is not None and not self.result.get("ok"):
             out.update(ok=False, reason=self.result.get("reason", "download"), text=self.result.get("text", ""))
         elif code == 96:
-            out.update(ok=False, reason="nosudo", text="sudo is not installed, and the installer needs it.")
+            out.update(ok=False, reason="nosudo", text=L("sudo is not installed, and the installer needs it.", "未安装 sudo，而安装程序需要它。"))
         elif code == 97:
             reason = "timeout" if self.timed_out else "password"
-            text = "No password was given in time." if self.timed_out else "The password was not accepted."
+            text = L("No password was given in time.", "未在限时内输入密码。") if self.timed_out else L("The password was not accepted.", "密码未被接受。")
             out.update(ok=False, reason=reason, text=text)
         elif code == 98:
-            out.update(ok=False, reason="unpack", text="The downloaded release has no installer.")
+            out.update(ok=False, reason="unpack", text=L("The downloaded release has no installer.", "下载的版本中没有安装程序。"))
         elif code == 0:
             out.update(ok=True, reason="", text="")
             self.record()
         else:
-            out.update(ok=False, reason="install", text=(errs or last or ["The installer stopped with code %d." % code])[-1])
+            out.update(ok=False, reason="install", text=(errs or last or [L("The installer stopped with code %d.", "安装程序以代码 %d 停止。") % code])[-1])
         self.ev.emit("done", **out)
 
     def record(self):
@@ -497,7 +504,7 @@ def main():
 
     r = Runner(a)
     r.ev.emit("start", pid=os.getpid(), shell=a.shell_pid, channel=a.channel, ref=a.ref, label=a.label)
-    r.phase_to("auth", "Waiting for your password")
+    r.phase_to("auth", L("Waiting for your password", "正在等待你的密码"))
     r.spawn()
     code = r.loop(ffd)
     # an unpack still running would refill src/ after tidy() emptied it

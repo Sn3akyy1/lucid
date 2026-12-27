@@ -520,7 +520,7 @@ Rectangle {
                         }
 
                         Heading {
-                            text: I18n.tr("Light")
+                            text: I18n.trc("photo", "Light")
                         }
 
                         Adjuster {

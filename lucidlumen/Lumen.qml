@@ -701,13 +701,15 @@ Scope {
             app.jobFinished(Object.assign({}, cur));
             var made = m.made || [];
             var moved = m.moved || [], copied = m.copied || [];
-            var verb = moved.length === 0 && (copied.length > 0 || cur.mode === "copy") ? I18n.tr("Copied") : I18n.tr("Moved");
+            var copying = moved.length === 0 && (copied.length > 0 || cur.mode === "copy");
+            var action = copying ? I18n.tr("Copy") : I18n.tr("Move");
+            var verb = copying ? I18n.tr("Copied") : I18n.tr("Moved");
             if (m.tag === "undo" && m.state === "done" && (m.errors || []).length === 0)
                 app.notice(made.length === 1 ? I18n.tr("Put back “%1”", made[0].split("/").pop()) : I18n.tr("Put back %1 items", made.length), "", null);
             else if (m.state === "cancelled")
                 app.notice(moved.length === 0 && (copied.length > 0 || cur.mode === "copy") ? I18n.tr("Copying stopped") : I18n.tr("Moving stopped"), "", null);
             else if ((m.errors || []).length > 0)
-                app.notice((m.errors.length === 1 ? m.errors[0].error : I18n.tr("%1 items could not be %2", m.errors.length, verb.toLowerCase())), "", null);
+                app.notice((m.errors.length === 1 ? m.errors[0].error : I18n.tr("Could not %2 %1 items", m.errors.length, action.toLowerCase())), "", null);
             else if (made.length > 0) {
                 var entry = {
                     "kind": "transfer",

@@ -13,8 +13,12 @@ import qs.lucidui
 BarPill {
     id: root
 
-    // the look picked on the module's card: every app in a slot, or the stack
-    lookPref: Prefs.trayStyle
+    // the look picked on the module's card: every app in a slot, or the stack.
+    // in the stack, resting the pointer on the tray opens it into the slots and
+    // its interactions, then folds it back when the pointer leaves
+    readonly property bool collapsedStyle: Prefs.trayStyle === "collapsed"
+    readonly property bool peekHold: root.surfaceHovered || root.expanded || root.menuShown || root.menuVisible || root.tipOpen
+    lookPref: root.collapsedStyle && root.peekHold ? "icons" : Prefs.trayStyle
     readonly property bool iconFace: root.look === "icons"
 
     // the apps shown, in order: asking for attention, at work, idle; then by name

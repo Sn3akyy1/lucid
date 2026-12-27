@@ -29,6 +29,7 @@ Rectangle {
 
     height: tile.compact ? Theme.dp(48) : Theme.dp(64)
     radius: tile.filled || (tile.outline && tile.checked) ? Theme.shapeLgInc : height / 2
+    antialiasing: true
     color: tile.filled ? Theme.primary : (tile.outline ? (tile.checked ? Theme.alpha(Theme.primary, 0.16) : "transparent") : Theme.withBlur(Theme.surfaceHighest))
     border.width: tile.outline ? Math.max(1, Theme.dp(1.5)) : 0
     border.color: tile.checked ? Theme.primary : Theme.outline
@@ -66,6 +67,7 @@ Rectangle {
         width: tile.compact ? Theme.dp(34) : Theme.dp(44)
         height: width
         radius: width / 2
+        antialiasing: true
         color: tile.shape !== "" ? "transparent" : (tile.filled ? Theme.alpha(Theme.fgPrimary, 0.14) : (tile.outline && tile.checked ? Theme.primary : Theme.alpha(Theme.text, 0.08)))
 
         MaterialShape {

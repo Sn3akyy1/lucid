@@ -496,7 +496,7 @@ BarPill {
             "artist": track.subtitle || "",
             "album": root.metaValue(track, "Album"),
             "year": root.metaValue(track, "Released"),
-            "label": root.metaValue(track, I18n.tr("Label")),
+            "label": root.metaValue(track, "Label"), // i18n-skip: Shazam metadata field
             "genre": (track.genres && track.genres.primary) || "",
             "art": images.coverarthq || images.coverart || "",
             "url": track.url || (track.share && track.share.href) || "",

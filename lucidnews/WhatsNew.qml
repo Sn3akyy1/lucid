@@ -107,7 +107,7 @@ PanelWindow {
 
         // why it did or did not open by itself
         function status(): string {
-            return I18n.tr("notes v%1, shell v%2, seen v", notes.version, Updates.current) + (Updates.seen || "none") + (Lockscreen.locked ? I18n.tr(", locked") : "") + (sheet.open ? I18n.tr(", open") : "");
+            return I18n.tr("notes v%1, shell v%2, seen v%3", notes.version, Updates.current, Updates.seen || "none") + (Lockscreen.locked ? I18n.tr(", locked") : "") + (sheet.open ? I18n.tr(", open") : "");
         }
 
     }

@@ -595,12 +595,13 @@ makes workspaces of your own.
 ### Look and motion
 
 <details>
-<summary><b>Springs, Lucid's own icons and Lucid's own pointer</b></summary>
+<summary><b>Liquid edges, Lucid's own icons and Lucid's own pointer</b></summary>
 <br>
 
-- **Jelly motion.** Panels, pills, menus, the dock, the OSD and widgets settle
-  on a spring with a little wobble. *Settings → General → Motion* sets how much,
-  or turns it off.
+- **Liquid edges.** Panels, pills, menus, the OSD and widgets settle with plain
+  easing, and the bar, its open panels and the screen edges melt together like
+  drops as they open, close or move. *Settings → General → Motion* turns the
+  melting off or sets how far the edges reach.
 - **Icons.** Folders, files, places, drives and many apps share one tonal set
   drawn from your palette, in Lumen, on the desktop, in the dock and the
   launcher. An app the set doesn't know keeps its own icon.

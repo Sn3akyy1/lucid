@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Hyprland._FocusGrab
 import qs
+import qs.lucidui
 
 Item {
     id: pill
@@ -422,6 +423,36 @@ Item {
     readonly property real popupTopLeftRadius: shell.topLeftRadius
     readonly property real popupTopRightRadius: shell.topRightRadius
 
+    // the surfaces this pill offers LiquidEdge, in the bar's own coordinates
+    readonly property var liquidShapes: {
+        if (!pill.shown || pill.covered || !pill.visible || pill.opacity <= 0.01)
+            return [];
+
+        const out = [];
+        const add = (item, x, y) => {
+            if (!item.visible || item.width <= 0.5 || item.height <= 0.5)
+                return ;
+
+            out.push({
+                "x": pill.x + x,
+                "y": pill.y + y,
+                "w": item.width,
+                "h": item.height,
+                "tl": item.topLeftRadius,
+                "tr": item.topRightRadius,
+                "br": item.bottomRightRadius,
+                "bl": item.bottomLeftRadius
+            });
+        };
+        if (pill.popupMode) {
+            add(pillRect, pillRect.x, pillRect.y);
+            add(shell, shell.x, shell.y);
+        } else {
+            add(shell, shell.x, shell.y);
+        }
+        return out;
+    }
+
     // leaving, the contents fade first, then the pill fades and shrinks as the
     // gap closes on the standard curve; its height holds until it has gone, so
     // it never squashes up into the bar's edge. set in onShownChanged, the one
@@ -597,7 +628,8 @@ Item {
         y: 0
         width: pill.width + pill.hoverGrow * 2
         height: pill.compactHeight
-        color: pill.restingColor
+        property color fillColor: pill.restingColor
+        color: "transparent"
         clip: true
         radius: Prefs.barPillRadius
         topLeftRadius: pill.joinLeft ? 0 : pill.pillTopRadius
@@ -612,6 +644,27 @@ Item {
             anchorY: pill.jellyPinned ? 0 : 0.5
             spread: pill.jellyPinned ? 0 : pillJelly.naturalSpread
             frequency: 5
+        }
+
+        RoundedSurface {
+            anchors.fill: parent
+            color: pillRect.fillColor
+            radius: pillRect.radius
+            topLeftRadius: pillRect.topLeftRadius
+            topRightRadius: pillRect.topRightRadius
+            bottomLeftRadius: pillRect.bottomLeftRadius
+            bottomRightRadius: pillRect.bottomRightRadius
+
+            Behavior on color {
+                enabled: (pill.hostWindow ? pill.hostWindow.laidOut : false) && !Theme.paletteSwap
+
+                ColorAnimation {
+                    duration: Theme.barMs(260)
+                    easing.type: Easing.OutCubic
+                }
+
+            }
+
         }
 
         HoverHandler {
@@ -638,16 +691,6 @@ Item {
 
         }
 
-        Behavior on color {
-            enabled: (pill.hostWindow ? pill.hostWindow.laidOut : false) && !Theme.paletteSwap
-
-            ColorAnimation {
-                duration: Theme.barMs(260)
-                easing.type: Easing.OutCubic
-            }
-
-        }
-
     }
 
     Rectangle {
@@ -659,7 +702,9 @@ Item {
         x: pill.popupMode && pill.anyOpen ? pill.popupX : (pill.notchedPopup ? 0 : pill.restX)
         y: pill.popupMode && (pill.anyOpen || pill.notchedPopup) ? pill.compactHeight + (pill.notchedPopup ? 0 : Theme.dp(Prefs.barPopupGap)) : 0
         visible: !pill.popupMode || (pill.notchedPopup ? shell.height > 0.5 : shell.y > 0.5)
-        color: (pill.popupMode || pill.surfaceOpen) && !pill.bodyBelowStrip ? Theme.bg : pill.restingColor
+        property color fillColor: (pill.popupMode || pill.surfaceOpen) && !pill.bodyBelowStrip ? Theme.bg : pill.restingColor
+        color: "transparent"
+        antialiasing: true
         radius: pill.cornerRadius
         // opened in place, the panel hangs from its own stretch of the group: the
         // shared top corners stay square, the bottom ones round off below it
@@ -668,7 +713,10 @@ Item {
         bottomLeftRadius: pill.popupMode ? pill.cornerRadius : pill.capped(pill.hangSides, "bl", pill.capped(pill.hangCorners, "bl", pill.joinLeft && !pill.hangSides ? 0 : pill.cornerRadius))
         bottomRightRadius: pill.popupMode ? pill.cornerRadius : pill.capped(pill.hangSides, "br", pill.capped(pill.hangCorners, "br", pill.joinRight && !pill.hangSides ? 0 : pill.cornerRadius))
         clip: true
-        layer.enabled: pill.surfaceLayered
+        // a layer rasterises the surface at a fixed grid and then resamples it,
+        // which softens (or duplicates) the analytic edge at fractional scale;
+        // only pay for it while the jelly scale is actually moving
+        layer.enabled: pill.surfaceLayered && (pill.popupMode ? pillJelly.wobbling : jelly.wobbling)
         layer.samples: 4
         layer.smooth: jelly.wobbling
         readonly property bool jellyWobbling: jelly.wobbling
@@ -682,9 +730,30 @@ Item {
             frequency: pill.surfaceOpen ? 3.2 : 5
         }
 
+        RoundedSurface {
+            anchors.fill: parent
+            color: shell.fillColor
+            radius: shell.radius
+            topLeftRadius: shell.topLeftRadius
+            topRightRadius: shell.topRightRadius
+            bottomLeftRadius: shell.bottomLeftRadius
+            bottomRightRadius: shell.bottomRightRadius
+
+            Behavior on color {
+                enabled: (pill.hostWindow ? pill.hostWindow.laidOut : false) && !Theme.paletteSwap
+
+                ColorAnimation {
+                    duration: Theme.barMs(260)
+                    easing.type: Easing.OutCubic
+                }
+
+            }
+
+        }
+
         // the panel below the strip. it starts where the strip ends on screen, so a
         // bob of the jelly opens no gap between them
-        Rectangle {
+        RoundedSurface {
             visible: pill.bodyBelowStrip
             y: Math.min(shell.height, pill.compactHeight / Math.max(0.5, jelly.yScale))
             width: shell.width
@@ -782,7 +851,7 @@ Item {
             visible: opacity > 0.01
 
             // on the full bar, hover lifts the module's own island out of the strip
-            Rectangle {
+            RoundedSurface {
                 readonly property real inset: Theme.dp(4)
 
                 y: inset
@@ -804,7 +873,7 @@ Item {
             }
 
             // a joined pill or a notch doesn't grow on hover, so it lights up as its edge blends do
-            Rectangle {
+            RoundedSurface {
                 anchors.fill: parent
                 visible: (pill.joined || Prefs.barNotch) && opacity > 0
                 color: Theme.text
@@ -832,6 +901,7 @@ Item {
                 width: Math.max(1, Theme.dp(1))
                 height: Math.round(parent.height * 0.42)
                 radius: width / 2
+                antialiasing: true
                 color: Theme.alpha(Theme.text, 0.14)
             }
 

@@ -145,23 +145,38 @@ Singleton {
         return "";
     }
 
+    // dark and light often ship as two theme names; follow the active mode
+    // with the GTK and icon variants the user actually has installed. this is
+    // what makes GTK-based apps like Claude and Chrome repaint when the
+    // light/dark switch moves, including when wallpaper mode picks it.
+    function followColorScheme(mode) {
+        // only rewrite theme names Lucid is actually managing; un-adopted,
+        // these prefs describe the machine rather than drive it
+        if (!Prefs.envAdopted || !root.probed)
+            return ;
+
+        if (mode !== "light" && mode !== "dark")
+            return ;
+
+        var light = mode === "light";
+        var gtk = root.variantOf(Prefs.envGtkTheme, root.gtkThemes, light);
+        if (gtk !== "" && gtk !== Prefs.envGtkTheme)
+            Prefs.envGtkTheme = gtk;
+
+        var icons = root.variantOf(Prefs.envIconTheme, root.iconThemes, light);
+        if (icons !== "" && icons !== Prefs.envIconTheme)
+            Prefs.envIconTheme = icons;
+    }
+
     Connections {
-        // only fires from Prefs.setColorMode, so loading the cache file at
-        // startup never rewrites the user's theme choices behind their back
+        // a deliberate flip from the shell, and the cache file following a
+        // wallpaper change or a pick from the Environment page both end up here
         function onColorModeApplied(mode) {
-            // only rewrite theme names Lucid is actually managing; un-adopted,
-            // these prefs describe the machine rather than drive it
-            if (!Prefs.envAdopted || !root.probed)
-                return ;
+            root.followColorScheme(mode);
+        }
 
-            var light = mode === "light";
-            var gtk = root.variantOf(Prefs.envGtkTheme, root.gtkThemes, light);
-            if (gtk !== "")
-                Prefs.envGtkTheme = gtk;
-
-            var icons = root.variantOf(Prefs.envIconTheme, root.iconThemes, light);
-            if (icons !== "")
-                Prefs.envIconTheme = icons;
+        function onEnvColorSchemeChanged() {
+            root.followColorScheme(Prefs.envColorScheme);
         }
 
         target: Prefs
@@ -199,6 +214,7 @@ Singleton {
         Prefs.set("envMonoFont", cur.monoFont || "monospace");
         Prefs.set("envMonoFontSize", cur.monoFontSize || 10);
         Prefs.set("envAdopted", true);
+        root.followColorScheme(Prefs.envColorScheme);
     }
 
     function rescan() {
@@ -298,6 +314,7 @@ Singleton {
                     root.applied = root.payload;
                     adoptSettle.restart();
                 } else {
+                    root.followColorScheme(Prefs.envColorScheme);
                     root.apply();
                 }
             }

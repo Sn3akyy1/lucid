@@ -222,7 +222,7 @@ Column {
             return {
             "title": I18n.tr("Trash"),
             "body": I18n.tr("%1 you deleted, still taking up room.", page.count(it.count, "item", "items")),
-            "verb": I18n.tr("Empty"),
+            "verb": I18n.trc("verb", "Empty"),
             "ask": I18n.tr("Empty the trash?"),
             "askBody": I18n.tr("Everything in it is deleted for good. This cannot be undone.")
         };

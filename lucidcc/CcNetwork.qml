@@ -183,6 +183,7 @@ Item {
                 width: (parent.width - parent.spacing) / 2
                 height: parent.height
                 radius: Theme.shapeMd
+                antialiasing: true
                 color: Theme.alpha(modelData[2], 0.08)
                 clip: true
 

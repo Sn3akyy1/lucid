@@ -3031,7 +3031,9 @@ Item {
                                     anchors.fill: parent
                                     anchors.margins: Math.max(1, appBadge.iconSize * 0.1)
                                     source: thumb.iconSource
-                                    asynchronous: true
+                                    // never off the main thread: an icon theme source loaded
+                                    // asynchronously takes the whole shell down
+                                    asynchronous: false
                                 }
 
                             }

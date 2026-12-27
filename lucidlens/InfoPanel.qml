@@ -59,7 +59,7 @@ Rectangle {
         var shot = [e.aperture, e.shutter, e.iso, e.bias].filter(function(s) {
             return s;
         }).join("  ·  ");
-        return [panel.row(I18n.tr("Taken"), e.taken ? panel.app.takenText(e.taken) : ""), panel.row(I18n.tr("Camera"), e.camera), panel.row(I18n.tr("Lens"), e.lens), panel.row(I18n.tr("Exposure"), shot), panel.row(I18n.tr("Focal length"), e.focal), panel.row(I18n.tr("Flash"), e.flash), panel.row(I18n.tr("Software"), e.software), panel.row(I18n.tr("By"), e.artist), panel.row(I18n.tr("Caption"), e.caption), panel.row(I18n.tr("Copyright"), e.copyright)].filter(function(r) {
+        return [panel.row(I18n.tr("Taken"), e.taken ? panel.app.takenText(e.taken) : ""), panel.row(I18n.trc("photo", "Camera"), e.camera), panel.row(I18n.trc("photo", "Lens"), e.lens), panel.row(I18n.tr("Exposure"), shot), panel.row(I18n.tr("Focal length"), e.focal), panel.row(I18n.tr("Flash"), e.flash), panel.row(I18n.tr("Software"), e.software), panel.row(I18n.tr("By"), e.artist), panel.row(I18n.tr("Caption"), e.caption), panel.row(I18n.tr("Copyright"), e.copyright)].filter(function(r) {
             return r !== null;
         });
     }
@@ -340,7 +340,7 @@ Rectangle {
             }
 
             Section {
-                title: I18n.tr("Camera")
+                title: I18n.trc("photo", "Camera")
                 rows: panel.cameraRows
                 visible: panel.cameraRows.length > 0
             }

@@ -240,7 +240,10 @@ Rectangle {
                                 return card.fresh ? I18n.tr("All done") : I18n.tr("Update installed");
 
                             var what = card.fresh ? I18n.tr("Install") : I18n.tr("Update");
-                            return card.res.reason === "cancelled" ? I18n.tr("%1 stopped", what) : I18n.tr("%1 failed", what);
+                            if (card.res.reason === "cancelled")
+                                return I18n.tr("%1 stopped", what);
+
+                            return card.fresh ? I18n.tr("The install failed") : I18n.tr("The update failed");
                         }
                         color: {
                             if (card.view === "failed" || (card.view === "confirm" && card.beta))
@@ -317,13 +320,13 @@ Rectangle {
                 text: {
                     if (card.view === "confirm") {
                         var what = card.beta ? I18n.tr("This is the newest commit on main, not a release") + (Updates.betaTitle !== "" ? ": “" + Updates.betaTitle + "”" : "") + I18n.tr(". Lucid downloads it from GitHub") : I18n.tr("Lucid downloads v%1 from its GitHub release", Updates.latest);
-                        return what + " and runs the installer that comes with it. Your current setup is moved to a backup in ~/.config first, and your settings, pins and widgets carry over. It takes a few minutes, and the installer may ask you things along the way. Your password is needed next.";
+                        return what + I18n.tr(" and runs the installer that comes with it. Your current setup is moved to a backup in ~/.config first, and your settings, pins and widgets carry over. It takes a few minutes, and the installer may ask you things along the way. Your password is needed next.");
                     }
                     if (card.view === "auth")
                         return I18n.tr("The installer uses sudo to install packages and system files such as the login screen theme. The password goes to sudo once and is not kept.");
 
                     if (card.view === "restart" && card.fresh && card.elsewhere !== "")
-                        return I18n.tr("You are on %1 right now, and Lucid runs on Hyprland. Save what you have open, log out, and choose Hyprland on the login screen.", card.elsewhere) + (card.note !== "" ? I18n.tr(" Your Hyprland config was kept, so add this line to it first, or nothing starts Lucid there.") : I18n.tr(" Lucid starts with it.")) + " " + (card.elsewhere === "another desktop" ? I18n.tr("Your desktop") : card.elsewhere) + " stays on that list to go back to, and ./uninstall.sh, beside install.sh, takes Lucid out." + (card.res.backup ? I18n.tr(" Your previous setup is in %1.", card.tilde(card.res.backup)) : "");
+                        return I18n.tr("You are on %1 right now, and Lucid runs on Hyprland. Save what you have open, log out, and choose Hyprland on the login screen.", card.elsewhere === "?" ? I18n.tr("another desktop") : card.elsewhere) + (card.note !== "" ? I18n.tr(" Your Hyprland config was kept, so add this line to it first, or nothing starts Lucid there.") : I18n.tr(" Lucid starts with it.")) + " " + (card.elsewhere === "?" ? I18n.tr("Your desktop") : card.elsewhere) + I18n.tr(" stays on that list to go back to, and ./uninstall.sh, beside install.sh, takes Lucid out.") + (card.res.backup ? I18n.tr(" Your previous setup is in %1.", card.tilde(card.res.backup)) : "");
 
                     if (card.view === "restart" && card.fresh && card.note !== "")
                         return I18n.tr("Start it now. Your Hyprland config was kept, so nothing starts Lucid when you log in yet: add this line to it.") + (card.res.backup ? I18n.tr(" Your previous setup is in %1.", card.tilde(card.res.backup)) : "");

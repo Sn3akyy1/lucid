@@ -32,6 +32,7 @@ Shape {
     width: Theme.dp(48)
     height: Theme.dp(48)
     preferredRendererType: Shape.CurveRenderer
+    antialiasing: true
 
     ShapePath {
         fillColor: ms.color

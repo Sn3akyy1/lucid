@@ -263,7 +263,9 @@ Item {
                     sourceSize.width: Theme.dp(56)
                     sourceSize.height: Theme.dp(56)
                     fillMode: Image.PreserveAspectFit
-                    asynchronous: true
+                    // never off the main thread: an icon theme source loaded
+                    // asynchronously takes the whole shell down
+                    asynchronous: false
                     smooth: true
                     mipmap: true
                 }

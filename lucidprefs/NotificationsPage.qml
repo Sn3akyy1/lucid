@@ -14,7 +14,7 @@ Column {
         if (!Prefs.quietHours)
             return I18n.tr("Hold popups back between two times every day. They still collect in the list.");
 
-        var span = Prefs.minutesText(Prefs.quietFrom) + " to " + Prefs.minutesText(Prefs.quietTo);
+        var span = Prefs.minutesText(Prefs.quietFrom) + "–" + Prefs.minutesText(Prefs.quietTo);
         return page.quietNow ? I18n.tr("Quiet now — %1 every day.", span) : I18n.tr("Quiet from %1 every day.", span);
     }
     readonly property string clearLabel: Prefs.liveNotifCount === 0 ? I18n.tr("Nothing to clear") : (Prefs.liveNotifCount === 1 ? I18n.tr("Clear 1 notification") : I18n.tr("Clear %1 notifications", Prefs.liveNotifCount))

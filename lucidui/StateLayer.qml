@@ -31,6 +31,7 @@ MouseArea {
     Rectangle {
         anchors.fill: parent
         radius: sl.radius
+        antialiasing: true
         color: sl.tint
         opacity: sl.disabled ? 0 : (sl.pressed ? sl.pressOpacity : (sl.containsMouse ? sl.hoverOpacity : 0))
 
@@ -71,6 +72,7 @@ MouseArea {
                 width: wave.reach * 2 * wave.grow
                 height: width
                 radius: width / 2
+                antialiasing: true
                 color: sl.tint
                 opacity: 0.12 * wave.fade
 

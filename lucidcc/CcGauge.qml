@@ -51,6 +51,7 @@ Item {
         visible: g.look === "graph"
         anchors.fill: parent
         radius: Theme.shapeLg
+        antialiasing: true
         color: Theme.alpha(g.tone, 0.08)
         clip: true
 
@@ -275,6 +276,7 @@ Item {
         visible: g.look === "tiles"
         anchors.fill: parent
         radius: Theme.shapeLg
+        antialiasing: true
         color: Theme.alpha(g.tone, 0.12)
         clip: true
 
@@ -284,6 +286,7 @@ Item {
             anchors.bottom: parent.bottom
             height: parent.height * Math.max(0, Math.min(1, g.value))
             radius: parent.radius
+            antialiasing: true
             color: Theme.alpha(g.tone, 0.2)
 
             Behavior on height {

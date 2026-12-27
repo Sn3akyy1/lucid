@@ -201,6 +201,11 @@ PanelWindow {
     // dropped once a display is picked, or once that one is unplugged: a
     // surface sent to a dead display is never drawn
     readonly property var placement: Prefs.monitorShellScreen === "" && osdWindow.aimedScreen && Quickshell.screens.indexOf(osdWindow.aimedScreen) >= 0 ? osdWindow.aimedScreen : null
+    readonly property var osdMonitor: Hyprland.monitorFor(osdWindow.screen) || Hyprland.focusedMonitor
+    // the notch card and its flares must meet on whole device pixels: a
+    // fractional line at a 1.25x scale leaves a hairline of desktop between two
+    // soft edges, the same seam the dock's shell snaps away
+    readonly property real dpr: osdWindow.osdMonitor && osdWindow.osdMonitor.scale > 0 ? osdWindow.osdMonitor.scale : 1
 
     function trigger() {
         const fresh = !osdWindow.cardVisible;
@@ -314,10 +319,10 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     // remapped with the rest of the shell when displays change
     visible: Monitors.surfacesUp
-    // a notch's surface keeps even sides: centring rounds an odd parent's middle,
-    // which would leave the card's edges half a pixel off
-    implicitWidth: osdWindow.notch ? 2 * Math.ceil(Theme.dp(480) / 2) : Theme.dp(480)
-    implicitHeight: osdWindow.notch ? 2 * Math.ceil(Theme.dp(64) / 2) : Theme.dp(140)
+    // a notch's surface keeps even device pixels: centring rounds an odd parent's
+    // middle, which would leave the card's edges half a device pixel off
+    implicitWidth: osdWindow.notch ? 2 * Math.ceil(Theme.dp(480) * osdWindow.dpr / 2) / osdWindow.dpr : Theme.dp(480)
+    implicitHeight: osdWindow.notch ? 2 * Math.ceil(Theme.dp(64) * osdWindow.dpr / 2) / osdWindow.dpr : Theme.dp(140)
     // a notch stands on a bottom bar, ignoring its reserved strip; a card keeps
     // clear of it, so only the gap is added, less the room around the card
     margins.bottom: osdWindow.notch ? (osdWindow.barBelow ? Prefs.effectiveBarTopMargin + Theme.dp(Prefs.barHeight) : 0) : (osdWindow.barBelow ? Theme.dp(Prefs.barPopupGap) - Math.round((osdWindow.implicitHeight - card.height) / 2) : Theme.dp(96))
@@ -684,6 +689,11 @@ PanelWindow {
         readonly property real paintedY: card.y + cardJelly.shiftY + cardJelly.yScale * card.height * (1 - card.scale) / 2
         readonly property real paintedWidth: card.width * card.scale * cardJelly.xScale
         readonly property real paintedHeight: card.height * card.scale * cardJelly.yScale
+        // the card's sides on whole device pixels, where the notch's flares meet
+        // them: a fractional line leaves a hairline of desktop between the two
+        // soft edges. the dock snaps its shell and flares the same way
+        readonly property real snapLeft: Math.round(osdBlurRegion.paintedX * osdWindow.dpr) / osdWindow.dpr
+        readonly property real snapRight: Math.round((osdBlurRegion.paintedX + osdBlurRegion.paintedWidth) * osdWindow.dpr) / osdWindow.dpr
         readonly property int blendSize: card.visible ? osdWindow.notchFlare : 0
         // up the side no further than it runs straight: past where the top corner
         // starts to round, the curve's tip would stand off it in a step, so a short
@@ -785,12 +795,14 @@ PanelWindow {
         // the bottom edge through the offset, and sinks past it to hide
         anchors.centerIn: parent
         // centring an odd-height card puts it on a half pixel, which left the
-        // notch's top and bottom rows half drawn; its offset is whole already
+        // notch's top and bottom rows half drawn; its offset is whole already.
+        // the notch's sides take an even number of device pixels, so the centred
+        // left edge lands on a whole one and its flares meet it cleanly
         anchors.alignWhenCentered: !osdWindow.notch
-        anchors.horizontalCenterOffset: osdWindow.notch ? Math.round((parent.width - card.width) / 2) - (parent.width - card.width) / 2 : 0
+        anchors.horizontalCenterOffset: 0
         anchors.verticalCenterOffset: osdWindow.notch ? (parent.height - card.height) / 2 + card.sunk * card.height : card.sunk * Theme.dp(16)
         height: osdWindow.targetHeight
-        width: osdWindow.notch ? 2 * Math.round(card.easedWidth / 2) : card.easedWidth
+        width: osdWindow.notch ? 2 * Math.round(card.easedWidth * osdWindow.dpr / 2) / osdWindow.dpr : card.easedWidth
         // follows Corner rounding like every other pill in the shell
         radius: Theme.pill(height)
         bottomLeftRadius: osdWindow.notch ? 0 : card.radius
@@ -888,7 +900,7 @@ PanelWindow {
             size: osdWindow.notchFlare
             depth: osdBlurRegion.blendDepth
             mirrored: isRight
-            x: isRight ? Math.round(osdBlurRegion.paintedX + osdBlurRegion.paintedWidth) : Math.round(osdBlurRegion.paintedX) - width
+            x: isRight ? osdBlurRegion.snapRight : osdBlurRegion.snapLeft - width
             y: osdBlurRegion.paintedY + osdBlurRegion.paintedHeight - height
             visible: card.visible
             opacity: card.opacity

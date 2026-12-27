@@ -82,7 +82,7 @@ ShellRoot {
     readonly property string launcher: "~/.config/lucid/launch-shell.sh"
     // the desktop the window opened on when it is not Hyprland: Lucid waits for a login into Hyprland
     readonly property string desktop: Quickshell.env("XDG_CURRENT_DESKTOP") || ""
-    readonly property string elsewhere: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? "" : (root.desktop.split(":").pop() || "another desktop")
+    readonly property string elsewhere: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? "" : (root.desktop.split(":").pop() || "?")
 
     // "light" or "dark" from the button, one of two schemes made with matugen; "" is the one in use
     property string mode: ""
@@ -165,9 +165,9 @@ ShellRoot {
     // the run outlives the window, but a question from the installer waits for it
     function windowClosed() {
         if (Updates.installing) {
-            var body = "Open the installer again (./install.sh) to see it. If it asks something, it waits there for your answer.";
+            var body = I18n.tr("Open the installer again (./install.sh) to see it. If it asks something, it waits there for your answer.");
             console.log("Lucid is still installing. " + body);
-            Quickshell.execDetached(["sh", "-c", "command -v notify-send >/dev/null && notify-send -a Lucid -i \"$1\" \"$2\" \"$3\"", "sh", Updates.iconPath, "Lucid is still installing", body]);
+            Quickshell.execDetached(["sh", "-c", "command -v notify-send >/dev/null && notify-send -a Lucid -i \"$1\" \"$2\" \"$3\"", "sh", Updates.iconPath, I18n.tr("Lucid is still installing"), body]);
         }
         Qt.quit();
     }

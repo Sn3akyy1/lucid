@@ -37,7 +37,7 @@ Item {
         width: bp.width - bp.u(3)
         height: bp.height
 
-        Rectangle {
+        RoundedSurface {
             anchors.fill: parent
             radius: 4.5 * bp.content
             color: bp.emptyColor
@@ -50,7 +50,7 @@ Item {
             height: body.height
             clip: true
 
-            Rectangle {
+            RoundedSurface {
                 width: body.width
                 height: body.height
                 radius: 4.5 * bp.content
@@ -104,7 +104,7 @@ Item {
 
     }
 
-    Rectangle {
+    RoundedSurface {
         anchors.left: body.right
         anchors.leftMargin: 1
         anchors.verticalCenter: parent.verticalCenter

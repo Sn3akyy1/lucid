@@ -293,12 +293,15 @@ PanelWindow {
     readonly property var morphCurve: [0.4, 0, 0.2, 1, 1, 1]
     // the shell's resize curve: the launcher's morph, or the osd's
     property var shellCurve: dockWindow.morphCurve
-    // the shell as painted, jelly and all, sides on whole pixels: a flare meeting
-    // one on a fractional line leaves a hairline of desktop between two soft edges
+    // the shell as painted, jelly and all, sides on whole device pixels: a flare
+    // meeting one on a fractional line leaves a hairline of desktop between two
+    // soft edges. QML pixels are still fractional on a 1.25x display, so snap
+    // through the monitor's scale rather than to whole QML units
+    readonly property real dpr: dockWindow.dockMonitor && dockWindow.dockMonitor.scale > 0 ? dockWindow.dockMonitor.scale : 1
     readonly property real rawPaintX: shell.x + dockJelly.shiftX
     readonly property real rawPaintW: shell.width * dockJelly.xScale
-    readonly property real paintX: Math.round(dockWindow.rawPaintX)
-    readonly property real paintW: Math.round(dockWindow.rawPaintX + dockWindow.rawPaintW) - dockWindow.paintX
+    readonly property real paintX: Math.round(dockWindow.rawPaintX * dockWindow.dpr) / dockWindow.dpr
+    readonly property real paintW: Math.round((dockWindow.rawPaintX + dockWindow.rawPaintW) * dockWindow.dpr) / dockWindow.dpr - dockWindow.paintX
     readonly property real paintSX: shell.width > 0 ? dockWindow.paintW / shell.width : 1
     readonly property real paintY: shell.y + dockJelly.shiftY
     readonly property real paintH: shell.height * dockJelly.yScale

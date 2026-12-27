@@ -828,9 +828,11 @@ Ciro, and thank you @SKetU-l and @naevui.
 
 ### Look and feel
 
-- **Jelly motion.** Panels, pills, menus, the dock and its icons, the OSD and
-  widgets settle on a spring, with a little wobble as they open and land.
-  *Settings → General → Motion* turns it off or sets how much.
+- **Liquid edges.** The bar, its open panels and the screen edges melt together
+  like drops, their corners blending softly as a panel opens, closes or moves.
+  Panels, pills, menus, the OSD and widgets settle with plain easing, with no
+  rebound. *Settings → General → Motion* turns it off or sets how far the edges
+  reach.
 - **A pointer of Lucid's own.** The arrow, the hand and every other shape take
   the colours of your palette, *Dark*, *Light* or *Accent*, and fade along when
   the palette changes. The shapes are Bibata Modern's: Lucid fetches its source

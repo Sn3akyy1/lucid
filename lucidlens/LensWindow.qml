@@ -1118,7 +1118,7 @@ FloatingWindow {
             else if (r.words === 0)
                 win.say(I18n.tr("There's no text to read in it"));
             else
-                win.say(I18n.tr("Copied %1", r.words) + (r.words === 1 ? I18n.tr(" word") : I18n.tr(" words")) + I18n.tr(" of text"));
+                win.say(I18n.tr("Copied %1", r.words) + (r.words === 1 ? I18n.tr(" word") : I18n.tr(" words")));
         });
     }
 

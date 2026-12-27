@@ -268,7 +268,9 @@ BarPill {
                 sourceSize.width: Theme.barDp(34)
                 sourceSize.height: Theme.barDp(34)
                 source: root.iconOf(root.active)
-                asynchronous: true
+                // never off the main thread: an icon theme source loaded
+                // asynchronously takes the whole shell down
+                asynchronous: false
                 smooth: true
             }
 
@@ -325,7 +327,9 @@ BarPill {
                         sourceSize.width: Theme.dp(60)
                         sourceSize.height: Theme.dp(60)
                         source: root.iconOf(root.active)
-                        asynchronous: true
+                        // never off the main thread: an icon theme source loaded
+                        // asynchronously takes the whole shell down
+                        asynchronous: false
                         smooth: true
                     }
 
@@ -490,7 +494,9 @@ BarPill {
                         sourceSize.width: Theme.dp(40)
                         sourceSize.height: Theme.dp(40)
                         source: root.iconOf(otherRow.modelData)
-                        asynchronous: true
+                        // never off the main thread: an icon theme source loaded
+                        // asynchronously takes the whole shell down
+                        asynchronous: false
                         smooth: true
                     }
 

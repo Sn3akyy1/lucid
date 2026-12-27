@@ -995,6 +995,57 @@ ShellRoot {
             readonly property int reorderTick: Prefs.barReorderTick
             property bool shuffling: false
 
+            // Settings > General > Liquid edges: the bar's surfaces, its open
+            // panels and (on a flush bar) the screen sides, for LiquidEdge to melt
+            readonly property bool liquidEdges: Theme.liquid > 0
+            readonly property real liquidSmoothing: bar.liquidEdges ? Theme.dp(Prefs.barNotchFlare) * 0.65 * Theme.liquid : 0
+            readonly property var liquidShapes: {
+                const out = [];
+                const flat = (x, y, w, h) => {
+                    if (w > 0.5 && h > 0.5)
+                        out.push({ "x": x, "y": y, "w": w, "h": h, "tl": 0, "tr": 0, "br": 0, "bl": 0 });
+
+                };
+                if (fullStrip.visible)
+                    flat(fullStrip.x, fullStrip.y, fullStrip.width, fullStrip.height);
+
+                if (coverStrip.visible && coverStrip.opacity > 0.01)
+                    flat(coverStrip.x, coverStrip.y, coverStrip.width, coverStrip.height);
+
+                if (wsSeat.visible && wsSeat.width > 0.5 && wsSeat.height > 0.5)
+                    out.push({
+                    "x": wsSeat.x,
+                    "y": wsSeat.y,
+                    "w": wsSeat.width,
+                    "h": wsSeat.height,
+                    "tl": wsSeat.topLeftRadius,
+                    "tr": wsSeat.topRightRadius,
+                    "br": wsSeat.bottomRightRadius,
+                    "bl": wsSeat.bottomLeftRadius
+                });
+                for (const m of bar.modules) {
+                    const parts = m.liquidShapes;
+                    if (!parts || !parts.length)
+                        continue;
+
+                    for (const part of parts)
+                        out.push(part);
+                }
+                const bridges = bar.hangPlan && bar.hangPlan.bridges ? bar.hangPlan.bridges : [];
+                for (const b of bridges)
+                    flat(b.x, b.y, b.w, b.h);
+
+                if (Prefs.barFull || (Prefs.barNotch && Prefs.barNotchEdge)) {
+                    const wallH = Math.max(Theme.dp(600), bar.height);
+                    out.push({ "x": -2000, "y": bar.rowY, "w": 2000, "h": wallH, "tl": 0, "tr": 0, "br": 0, "bl": 0 });
+                    out.push({ "x": bar.width, "y": bar.rowY, "w": 2000, "h": wallH, "tl": 0, "tr": 0, "br": 0, "bl": 0 });
+                }
+                return out;
+            }
+            // the notch bar's modules are one flowing top edge across their spacing;
+            // islands only blend surfaces that actually touch
+            readonly property real liquidJoinGap: Prefs.barNotch ? 1000000 : 1.5
+
             onReorderTickChanged: {
                 bar.shuffling = true;
                 shuffleTimer.restart();
@@ -1269,6 +1320,18 @@ ShellRoot {
                 x: coverStrip.x + coverStrip.width
                 y: bar.rowY
                 z: -2
+            }
+
+            // the liquid blend sits under the modules and over the strips, only
+            // filling the necks the plain shapes do not cover
+            LiquidEdge {
+                color: Theme.bg
+                smoothing: bar.liquidSmoothing
+                joinGap: bar.liquidJoinGap
+                shapes: bar.liquidShapes
+                boundWidth: bar.width
+                boundHeight: bar.height
+                z: -1
             }
 
             // rounded corners hanging off the strip where it meets the screen sides
@@ -1716,6 +1779,7 @@ ShellRoot {
                 topRightRadius: 0
                 bottomLeftRadius: wsSeat.capped("bl", bar.joinedLeftOf("workspaces") ? 0 : wsSeat.pillRadius)
                 bottomRightRadius: wsSeat.capped("br", bar.joinedRightOf("workspaces") ? 0 : wsSeat.pillRadius)
+                antialiasing: true
             }
 
             Workspaces {

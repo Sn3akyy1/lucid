@@ -120,13 +120,17 @@ hl.on("hyprland.start", function()
         end
     end
     -- what a desktop session manager such as uwsm does: systemd turns each
-    -- entry into a unit, honouring Hidden, OnlyShowIn and NotShowIn. when the
-    -- session already started the target, starting it again does nothing
+    -- entry into a unit, honouring Hidden, OnlyShowIn and NotShowIn. the
+    -- target itself has RefuseManualStart=yes, so it cannot be started by
+    -- hand; its generated units can, and every one the generator skipped or
+    -- conditioned is skipped or conditioned the same way here
     -- the units need the display, so the session's variables go to systemd in
     -- the same command rather than racing Hyprland's own export of them
     local xdg = cfg.xdg == true
     if xdg then
-        local start = "systemctl --user start xdg-desktop-autostart.target"
+        local start = "systemctl --user list-dependencies --plain --no-legend xdg-desktop-autostart.target"
+            .. " | sed -n 's/^ *//; /\\.service$/p'"
+            .. " | xargs -r -d '\\n' systemctl --user start"
         if to_systemd then
             start = "systemctl --user import-environment DISPLAY WAYLAND_DISPLAY"
                 .. " HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP; " .. start

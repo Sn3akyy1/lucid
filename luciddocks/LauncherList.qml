@@ -230,7 +230,7 @@ Item {
 
     }
 
-    function highlight(title) {
+    function highlight(title, accent) {
         var q = list.query.trim();
         if (q === "")
             return title;
@@ -239,7 +239,8 @@ Item {
         if (idx === -1)
             return title;
 
-        return title.substring(0, idx) + "<font color=\"" + Theme.toHex(Theme.accent) + "\">" + title.substring(idx, idx + q.length) + "</font>" + title.substring(idx + q.length);
+        var colour = accent !== undefined ? accent : Theme.accent;
+        return title.substring(0, idx) + "<font color=\"" + Theme.toHex(colour) + "\">" + title.substring(idx, idx + q.length) + "</font>" + title.substring(idx + q.length);
     }
 
     HoverHandler {
@@ -763,7 +764,7 @@ Item {
                         textFormat: Text.StyledText
                         role: "bodyLarge"
                         size: list.ts("bodyLarge")
-                        text: list.highlight(rowItem.title)
+                        text: list.highlight(rowItem.title, rowItem.mark)
                         color: rowItem.content
                     }
 

@@ -31,7 +31,8 @@ Item {
 
     implicitWidth: flare.size
     implicitHeight: flare.depth
-    visible: flare.size > 0 && flare.depth > 0
+    // Liquid edges draws the same junctions with a smooth-min blend instead
+    visible: Theme.liquid <= 0 && flare.size > 0 && flare.depth > 0
 
     Shape {
         anchors.fill: parent

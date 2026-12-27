@@ -161,6 +161,7 @@ Item {
                 width: parent.width
                 height: Theme.dp(48)
                 radius: prof.on ? height / 2 : Theme.shapeMd
+                antialiasing: true
                 color: prof.on ? Theme.withBlur(Theme.primaryContainer) : "transparent"
 
                 Behavior on radius {

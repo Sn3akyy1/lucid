@@ -36,6 +36,7 @@ Item {
         width: st.width
         height: st.width
         radius: st.square || (st.checked && st.shape === "") ? Theme.shapeLg : width / 2
+        antialiasing: true
         color: st.shape !== "" ? "transparent" : (st.checked ? Theme.primary : Theme.withBlur(Theme.surfaceHighest))
 
         Behavior on radius {
@@ -129,6 +130,7 @@ Item {
         width: tipText.implicitWidth + Theme.dp(16)
         height: Theme.dp(24)
         radius: height / 2
+        antialiasing: true
         color: Theme.inverseSurface
 
         LText {

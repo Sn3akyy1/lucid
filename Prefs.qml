@@ -180,41 +180,41 @@ Singleton {
         };
     }))
     readonly property var systemTileBuiltins: [
-        { "key": "wifi", "icon": "wifi", "name": "Wi-Fi" },
-        { "key": "bluetooth", "icon": "bluetooth", "name": "Bluetooth" },
-        { "key": "dnd", "icon": "do_not_disturb_on", "name": "Silence" },
-        { "key": "awake", "icon": "coffee", "name": "Awake" },
-        { "key": "dark", "icon": "dark_mode", "name": "Dark" },
-        { "key": "airplane", "icon": "flight", "name": "Airplane" },
-        { "key": "location", "icon": "location_on", "name": "Location" },
-        { "key": "mic", "icon": "mic", "name": "Mic" },
-        { "key": "capture", "icon": "screenshot_region", "name": "Capture" },
-        { "key": "record", "icon": "screen_record", "name": "Record" },
-        { "key": "picker", "icon": "colorize", "name": "Picker" },
-        { "key": "keyboard", "icon": "keyboard", "name": "Keyboard" },
-        { "key": "timer", "icon": "timer", "name": "Timer" },
-        { "key": "session", "icon": "power_settings_new", "name": "Session" },
-        { "key": "profile", "icon": "speed", "name": "Power" },
-        { "key": "gamemode", "icon": "sports_esports", "name": "Game" },
-        { "key": "nightlight", "icon": "nightlight", "name": "Night light" },
-        { "key": "sound", "icon": "volume_up", "name": "Sound" },
-        { "key": "vpn", "icon": "vpn_key", "name": "VPN" },
-        { "key": "dock", "icon": "dock_to_bottom", "name": "Dock" },
-        { "key": "clipboard", "icon": "content_paste", "name": "Clipboard" },
-        { "key": "emoji", "icon": "mood", "name": "Emoji" },
-        { "key": "wallpaper", "icon": "wallpaper", "name": "Wallpaper" },
-        { "key": "theme", "icon": "palette", "name": "Theme" },
-        { "key": "widgets", "icon": "widgets", "name": "Widgets" },
-        { "key": "lock", "icon": "lock", "name": "Lock" },
-        { "key": "screenshot", "icon": "screenshot_monitor", "name": "Screen" },
-        { "key": "ocr", "icon": "document_scanner", "name": "Scan text" },
-        { "key": "overview", "icon": "grid_view", "name": "Overview" },
-        { "key": "scratchpad", "icon": "stacks", "name": "Scratch" },
-        { "key": "stopwatch", "icon": "av_timer", "name": "Stopwatch" },
-        { "key": "phone", "icon": "phonelink_ring", "name": "Phone" },
-        { "key": "keybinds", "icon": "keyboard_command_key", "name": "Shortcuts" },
-        { "key": "settings", "icon": "settings", "name": "Settings" },
-        { "key": "clear", "icon": "clear_all", "name": "Clear" }
+        { "key": "wifi", "icon": "wifi", "name": I18n.tr("Wi-Fi") },
+        { "key": "bluetooth", "icon": "bluetooth", "name": I18n.tr("Bluetooth") },
+        { "key": "dnd", "icon": "do_not_disturb_on", "name": I18n.tr("Silence") },
+        { "key": "awake", "icon": "coffee", "name": I18n.tr("Awake") },
+        { "key": "dark", "icon": "dark_mode", "name": I18n.tr("Dark") },
+        { "key": "airplane", "icon": "flight", "name": I18n.tr("Airplane") },
+        { "key": "location", "icon": "location_on", "name": I18n.tr("Location") },
+        { "key": "mic", "icon": "mic", "name": I18n.tr("Mic") },
+        { "key": "capture", "icon": "screenshot_region", "name": I18n.tr("Capture") },
+        { "key": "record", "icon": "screen_record", "name": I18n.tr("Record") },
+        { "key": "picker", "icon": "colorize", "name": I18n.tr("Picker") },
+        { "key": "keyboard", "icon": "keyboard", "name": I18n.tr("Keyboard") },
+        { "key": "timer", "icon": "timer", "name": I18n.tr("Timer") },
+        { "key": "session", "icon": "power_settings_new", "name": I18n.tr("Session") },
+        { "key": "profile", "icon": "speed", "name": I18n.tr("Power") },
+        { "key": "gamemode", "icon": "sports_esports", "name": I18n.tr("Game") },
+        { "key": "nightlight", "icon": "nightlight", "name": I18n.tr("Night light") },
+        { "key": "sound", "icon": "volume_up", "name": I18n.tr("Sound") },
+        { "key": "vpn", "icon": "vpn_key", "name": I18n.tr("VPN") },
+        { "key": "dock", "icon": "dock_to_bottom", "name": I18n.tr("Dock") },
+        { "key": "clipboard", "icon": "content_paste", "name": I18n.tr("Clipboard") },
+        { "key": "emoji", "icon": "mood", "name": I18n.tr("Emoji") },
+        { "key": "wallpaper", "icon": "wallpaper", "name": I18n.tr("Wallpaper") },
+        { "key": "theme", "icon": "palette", "name": I18n.tr("Theme") },
+        { "key": "widgets", "icon": "widgets", "name": I18n.tr("Widgets") },
+        { "key": "lock", "icon": "lock", "name": I18n.tr("Lock") },
+        { "key": "screenshot", "icon": "screenshot_monitor", "name": I18n.tr("Screen") },
+        { "key": "ocr", "icon": "document_scanner", "name": I18n.tr("Scan text") },
+        { "key": "overview", "icon": "grid_view", "name": I18n.tr("Overview") },
+        { "key": "scratchpad", "icon": "stacks", "name": I18n.tr("Scratch") },
+        { "key": "stopwatch", "icon": "av_timer", "name": I18n.tr("Stopwatch") },
+        { "key": "phone", "icon": "phonelink_ring", "name": I18n.tr("Phone") },
+        { "key": "keybinds", "icon": "keyboard_command_key", "name": I18n.tr("Shortcuts") },
+        { "key": "settings", "icon": "settings", "name": I18n.tr("Settings") },
+        { "key": "clear", "icon": "clear_all", "name": I18n.tr("Clear") }
     ]
 
     // the user's own tiles, each keyed "own<id>". one with a command to turn
@@ -1076,8 +1076,8 @@ Singleton {
     property alias surfaceDarkness: s.surfaceDarkness
     property alias surfaceTint: s.surfaceTint
     property alias motionScale: s.motionScale
-    property alias jellyMotion: s.jellyMotion
-    property alias jellyAmount: s.jellyAmount
+    property alias liquidMotion: s.liquidMotion
+    property alias liquidAmount: s.liquidAmount
     property alias fontFamily: s.fontFamily
     property alias fontScale: s.fontScale
     property alias uiScale: s.uiScale
@@ -1711,8 +1711,8 @@ Singleton {
         "surfaceDarkness": -1,
         "surfaceTint": -1,
         "motionScale": 1,
-        "jellyMotion": true,
-        "jellyAmount": 1,
+        "liquidMotion": true,
+        "liquidAmount": 1,
         "fontFamily": "Google Sans",
         "fontScale": 1,
         "uiScale": 1,
@@ -2501,8 +2501,8 @@ Singleton {
             property real surfaceDarkness: -1
             property real surfaceTint: -1
             property real motionScale: 1
-            property bool jellyMotion: true
-            property real jellyAmount: 1
+            property bool liquidMotion: true
+            property real liquidAmount: 1
             property string fontFamily: "Google Sans"
             property real fontScale: 1
             property real uiScale: 1
